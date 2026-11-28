@@ -24,6 +24,8 @@ The UI should allow the user to:
   and wind speed
 - select temperature and humidity sensors per room
 - optionally select one or more binary window contacts per room
+- optionally invert selected contact states when a sensor's wiring or template
+  reports the physical state in reverse
 - define notification targets and the devices that should receive them
 - configure all entity references used by the integration
 - set notification cooldown
@@ -64,7 +66,7 @@ Expose one logical device that groups runtime state and controls:
 - notification target or delivery state
 - detailed debug attributes for the recommendation sensors
 - one room-level window-state sensor that reports `open`, `closed`,
-  `unavailable`, or `not_configured`
+  `unavailable`, `unknown`, or `not_configured`
 
 The optional global CO₂ sensor is used as the fallback for rooms without a
 room-specific CO₂ sensor. A room-specific sensor always takes precedence.
@@ -91,10 +93,15 @@ outdoor-data overrides.
 
 When window contacts are configured, VentWise aggregates them per room: the
 room is open when any contact is open and closed only when every contact is
-closed. It suppresses an open or brief-ventilation recommendation for an
-already open room and a close recommendation for an already closed room.
-Unavailable contacts do not change the advice; the room window-state entity
-shows `unavailable` so the user can assess the data quality.
+closed. Selected contacts can be inverted independently. It suppresses an
+open or brief-ventilation recommendation for an already open room and a close
+recommendation for an already closed room. Mixed or unavailable contact
+evidence is exposed as `unknown` and cannot prove that a room is safe to open.
+
+When a current or near-term forecast hard-safety constraint blocks opening, a
+known-open window receives an urgent close recommendation. A closed window
+receives no opening recommendation. Forecast evidence fails closed when a
+configured weather safety source has no usable, fresh forecast.
 
 ## Storage
 

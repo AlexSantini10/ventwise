@@ -143,6 +143,7 @@ deterministic and use these values:
 | CO₂ threshold | Bedroom CO₂ 1000 ppm | Threshold boundary |
 | Window already open | Open scenario plus one bedroom contact open | No repeated opening advice |
 | Multiple contacts | Open scenario plus both bedroom contacts open | Deterministic aggregate window state |
+| Forecast safety | Safe current weather with a near-term dangerous forecast | No opening advice; close a known-open window urgently |
 
 The buttons only change the isolated Lab helpers. They do not control real
 devices or the user's Home Assistant instance. The **Reset neutral** preset is
