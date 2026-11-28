@@ -396,6 +396,26 @@ def test_room_window_states_report_unknown_for_mixed_known_and_unknown_contacts(
     assert room_window_states(config, states.get) == {"Living room": "unknown"}
 
 
+def test_room_window_states_apply_per_contact_inversion() -> None:
+    config = build_integration_config(
+        {
+            CONF_ROOMS: [
+                {
+                    CONF_ROOM_NAME: "Living room",
+                    CONF_ROOM_TEMPERATURE_ENTITY_ID: "sensor.living_temperature",
+                    CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS: ["binary_sensor.living_window"],
+                    "window_sensor_inverted_entity_ids": ["binary_sensor.living_window"],
+                }
+            ]
+        }
+    )
+
+    assert room_window_states(
+        config,
+        {"binary_sensor.living_window": SimpleNamespace(state="on")}.get,
+    ) == {"Living room": "closed"}
+
+
 def test_window_states_gate_only_advice_already_satisfied_by_a_contact() -> None:
     recommendations = (
         RoomRecommendation(

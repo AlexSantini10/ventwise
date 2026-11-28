@@ -40,6 +40,7 @@ from custom_components.ventwise.const import (
     CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED,
     CONF_ROOM_TEMPERATURE_ENTITY_ID,
     CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS,
+    CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS,
     CONF_ROOMS,
     CONF_SOFT_OUTDOOR_THRESHOLD_C,
     CONF_STABILITY_MINUTES,
@@ -581,6 +582,25 @@ def test_normalize_room_config_accepts_multiple_window_contacts() -> None:
     assert data[CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS] == [
         "binary_sensor.bedroom_window_left",
         "binary_sensor.bedroom_window_right",
+    ]
+
+
+def test_normalize_room_config_keeps_only_inverted_configured_contacts() -> None:
+    data = normalize_room_config(
+        {
+            CONF_ROOM_NAME: "Bedroom",
+            CONF_ROOM_TEMPERATURE_ENTITY_ID: "sensor.bedroom_temp",
+            CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS: ["binary_sensor.bedroom_window"],
+            CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS: [
+                "binary_sensor.bedroom_window",
+                "binary_sensor.other_window",
+            ],
+        },
+        "room",
+    )
+
+    assert data[CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS] == [
+        "binary_sensor.bedroom_window"
     ]
 
 

@@ -95,6 +95,7 @@ from ...const import (
     CONF_ROOM_CO2_ENABLED,
     CONF_ROOM_CO2_ENTITY_ID,
     CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS,
+    CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS,
     CONF_ROOM_NAME,
     CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED,
     CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE,
@@ -186,6 +187,7 @@ class RoomConfig:
     co2_entity_id: str | None = None
     co2_unit: str | None = None
     window_sensor_entity_ids: tuple[str, ...] = ()
+    window_sensor_inverted_entity_ids: tuple[str, ...] = ()
     action_change_hold_minutes: int = DEFAULT_ROOM_ACTION_CHANGE_HOLD_MINUTES
     action_lockout_minutes: int = DEFAULT_ROOM_ACTION_LOCKOUT_MINUTES
 
@@ -343,6 +345,9 @@ def build_integration_config(data: Mapping[str, Any]) -> IntegrationConfig:
             co2_unit=_string_or_none(room.get(CONF_ROOM_CO2_UNIT)),
             window_sensor_entity_ids=_string_list(
                 room.get(CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS)
+            ),
+            window_sensor_inverted_entity_ids=_string_list(
+                room.get(CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS)
             ),
             action_change_hold_minutes=int(
                 room.get(
@@ -894,10 +899,11 @@ def room_window_state(room: RoomConfig, state_getter: Callable[[str], Any]) -> s
 
     if not room.window_sensor_entity_ids:
         return WINDOW_STATE_NOT_CONFIGURED
-    states = [
-        state_to_bool(state_getter(entity_id))
-        for entity_id in room.window_sensor_entity_ids
-    ]
+    inverted = set(room.window_sensor_inverted_entity_ids)
+    states = []
+    for entity_id in room.window_sensor_entity_ids:
+        state = state_to_bool(state_getter(entity_id))
+        states.append(not state if state is not None and entity_id in inverted else state)
     if any(state is True for state in states):
         return WINDOW_STATE_OPEN
     if all(state is False for state in states):

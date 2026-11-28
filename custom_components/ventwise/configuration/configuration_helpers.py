@@ -52,6 +52,7 @@ from ..const import (
     CONF_ROOM_CO2_ENABLED,
     CONF_ROOM_CO2_ENTITY_ID,
     CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS,
+    CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS,
     CONF_ROOM_KIND,
     CONF_ROOM_NAME,
     CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED,
@@ -697,6 +698,14 @@ def build_room_schema(
             ): EntitySelector(
                 EntitySelectorConfig(domain="binary_sensor", multiple=True)
             ),
+            vol.Optional(
+                CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS,
+                default=_default_entity_id_list(
+                    defaults.get(CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS)
+                ),
+            ): EntitySelector(
+                EntitySelectorConfig(domain="binary_sensor", multiple=True)
+            ),
             vol.Required(
                 CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES,
                 default=defaults.get(
@@ -1117,6 +1126,15 @@ def normalize_room_config(user_input: Mapping[str, object], room_kind: str) -> d
         CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS,
         domain="binary_sensor",
     )
+    data[CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS] = [
+        entity_id
+        for entity_id in _normalize_entity_id_list(
+            data.get(CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS),
+            CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS,
+            domain="binary_sensor",
+        )
+        if entity_id in data[CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS]
+    ]
     return data
 
 

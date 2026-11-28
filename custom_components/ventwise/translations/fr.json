@@ -148,6 +148,7 @@
           "co2_entity_id": "Capteur CO₂ de la pièce",
           "co2_enabled": "Utiliser le CO₂ pour cette pièce",
           "window_sensor_entity_ids": "Contacts de fenêtre",
+          "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
           "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
           "action_lockout_minutes": "Conserver les conseils sur la chambre pendant (minutes)",
           "target_humidity_percent_override": "Correction de l'humidité du confort de la pièce (%)"
@@ -182,6 +183,7 @@
           "co2_entity_id": "Capteur CO₂ de la pièce",
           "co2_enabled": "Utiliser le CO₂ pour cette pièce",
           "window_sensor_entity_ids": "Contacts de fenêtre",
+          "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
           "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
           "action_lockout_minutes": "Conserver les conseils sur la chambre pendant (minutes)",
           "target_temperature_c_override_enabled": "Activer le remplacement de la température ambiante",
@@ -220,6 +222,7 @@
           "co2_entity_id": "Capteur CO₂ de la zone",
           "co2_enabled": "Utiliser le CO₂ pour cette zone",
           "window_sensor_entity_ids": "Contacts de fenêtre",
+          "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
           "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
           "action_lockout_minutes": "Conserver les conseils sur la chambre pendant (minutes)",
           "target_humidity_percent_override": "Correction de l'humidité du confort de la pièce (%)"
@@ -254,6 +257,7 @@
           "co2_entity_id": "Capteur CO₂ de la zone",
           "co2_enabled": "Utiliser le CO₂ pour cette zone",
           "window_sensor_entity_ids": "Contacts de fenêtre",
+          "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
           "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
           "action_lockout_minutes": "Conserver les conseils sur la chambre pendant (minutes)",
           "target_temperature_c_override_enabled": "Activer le remplacement de la température ambiante",
@@ -493,6 +497,7 @@
           "humidity_entity_id": "Capteur d'humidité intérieure",
           "co2_entity_id": "Capteur CO₂ de la pièce",
           "window_sensor_entity_ids": "Contacts de fenêtre",
+          "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
           "target_temperature_c_override_enabled": "Activer le remplacement de la température ambiante",
           "target_temperature_c_override": "Dépassement de la température de confort de la pièce",
           "target_humidity_percent_override_enabled": "Activer le remplacement de l'humidité de la pièce",
@@ -526,6 +531,7 @@
           "humidity_entity_id": "Capteur d'humidité intérieure",
           "co2_entity_id": "Capteur CO₂ de la pièce",
           "window_sensor_entity_ids": "Contacts de fenêtre",
+          "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
           "target_temperature_c_override": "Dépassement de la température de confort de la pièce",
           "target_humidity_percent_override": "Correction de l'humidité du confort de la pièce (%)",
           "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
@@ -559,6 +565,7 @@
           "humidity_entity_id": "Capteur d'humidité intérieure",
           "co2_entity_id": "Capteur CO₂ de la zone",
           "window_sensor_entity_ids": "Contacts de fenêtre",
+          "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
           "target_temperature_c_override_enabled": "Activer le remplacement de la température ambiante",
           "target_temperature_c_override": "Dépassement de la température de confort de la pièce",
           "target_humidity_percent_override_enabled": "Activer le remplacement de l'humidité de la pièce",
@@ -592,6 +599,7 @@
           "humidity_entity_id": "Capteur d'humidité intérieure",
           "co2_entity_id": "Capteur CO₂ de la zone",
           "window_sensor_entity_ids": "Contacts de fenêtre",
+          "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
           "target_temperature_c_override": "Dépassement de la température de confort de la pièce",
           "target_humidity_percent_override": "Correction de l'humidité du confort de la pièce (%)",
           "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
@@ -791,7 +799,8 @@
           "open": "Ouvertes",
           "closed": "Fermées",
           "not_configured": "Non configuré",
-          "unavailable": "Indisponible"
+          "unavailable": "Indisponible",
+          "unknown": "Inconnu"
         }
       },
       "recommendation_score": {
