@@ -581,6 +581,16 @@ TEMPLATE_YAML = """- binary_sensor:
       wind_speed_template: "{{ states('input_number.ventwise_test_wind_speed') | float(2) }}"
       wind_speed_unit: "m/s"
       wind_gust_speed_template: "{{ states('input_number.ventwise_test_wind_gust') | float(2) }}"
+      forecast_hourly_template: >-
+        {{ [{
+          "datetime": (now() + timedelta(minutes=30)).isoformat(),
+          "condition": states('input_select.ventwise_test_weather_condition'),
+          "temperature": states('input_number.ventwise_test_outdoor_temperature') | float(23),
+          "humidity": states('input_number.ventwise_test_outdoor_humidity') | float(45),
+          "wind_speed": states('input_number.ventwise_test_wind_speed') | float(2),
+          "wind_gust_speed": states('input_number.ventwise_test_wind_gust') | float(2),
+          "precipitation_probability": 0 if is_state('input_select.ventwise_test_weather_condition', 'sunny') else 100
+        }] }}
 """
 
 DASHBOARD_CONFIG_YAML = """dashboards:
