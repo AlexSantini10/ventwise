@@ -30,6 +30,8 @@ from ..domain.constants import (
     DEFAULT_CO2_THRESHOLD_PPM,
     DEFAULT_CO2_WEIGHT,
     DEFAULT_FRESHNESS_SECONDS,
+    DEFAULT_FORECAST_FRESHNESS_SECONDS,
+    DEFAULT_FORECAST_PRECIPITATION_BLOCK_PERCENT,
     DEFAULT_GUST_BLOCK_M_S,
     DEFAULT_MEANINGFUL_BENEFIT,
     DEFAULT_TARGET_TEMPERATURE_C,
@@ -96,6 +98,8 @@ class DecisionConfig:
     wind_preference_m_s: float = DEFAULT_WIND_PREFERENCE_M_S
     wind_block_m_s: float = DEFAULT_WIND_BLOCK_M_S
     gust_block_m_s: float = DEFAULT_GUST_BLOCK_M_S
+    forecast_freshness_seconds: int = DEFAULT_FORECAST_FRESHNESS_SECONDS
+    forecast_precipitation_block_percent: float = DEFAULT_FORECAST_PRECIPITATION_BLOCK_PERCENT
     co2_enabled: bool = False
     co2_threshold_ppm: float = DEFAULT_CO2_THRESHOLD_PPM
     co2_weight: float = DEFAULT_CO2_WEIGHT
@@ -231,6 +235,42 @@ class DecisionEngine:
         outdoor = perceived_temperature_c(float(outdoor_t), outdoor_h_value, target, target_humidity)
         target_perceived = perceived_temperature_c(target, target_humidity, target, target_humidity)
         suggested = _suggested_temperature(target, outdoor)
+
+        forecast_block, forecast_reason = self._forecast_safety(snapshot)
+        if forecast_reason:
+            trace.append(TraceEntry(f"block.{forecast_reason}"))
+        if forecast_block:
+            if room.window_contact_configured and contact is None:
+                trace.append(TraceEntry("selection.contact_uncertain"))
+                return self._build_decision_result(
+                    room, RecommendationAction.NONE, RecommendationAction.NONE,
+                    CandidateScores(), 0.0, "contact_uncertain", trace, quality,
+                    target_perceived, indoor, outdoor, suggested,
+                    evaluated_at=snapshot.evaluated_at, snapshot=snapshot,
+                )
+            if contact is False:
+                trace.append(TraceEntry("selection.window_already_closed"))
+                return self._build_decision_result(
+                    room, RecommendationAction.NONE, RecommendationAction.NONE,
+                    CandidateScores(), 0.0, "window_already_closed", trace, quality,
+                    target_perceived, indoor, outdoor, suggested,
+                    evaluated_at=snapshot.evaluated_at, snapshot=snapshot,
+                )
+            action, guardrail_state, guardrail_reason = self._apply_guardrails(
+                room, RecommendationAction.CLOSE, snapshot, urgent=contact is True
+            )
+            if guardrail_reason:
+                trace.append(TraceEntry(f"guardrail.{guardrail_reason}"))
+            return self._build_decision_result(
+                room, action, action,
+                CandidateScores(close=1.0) if action is RecommendationAction.CLOSE else CandidateScores(),
+                1.0 if action is RecommendationAction.CLOSE else 0.0,
+                forecast_reason if action is RecommendationAction.CLOSE else guardrail_reason,
+                trace, quality, target_perceived, indoor, outdoor, suggested,
+                evaluated_at=snapshot.evaluated_at, snapshot=snapshot,
+                urgent=contact is True, guardrail_state=guardrail_state,
+            )
+
         inside_distance = max(0.0, abs(indoor - target_perceived) - self.config.comfort_band_c)
         outside_distance = max(0.0, abs(outdoor - target_perceived) - self.config.comfort_band_c)
         trace.append(TraceEntry("component.temperature", f"{max(inside_distance, outside_distance):.6f}"))
@@ -349,6 +389,44 @@ class DecisionEngine:
         if top < self.config.meaningful_benefit or top - ranked[1][0] < self.config.winner_margin:
             return RecommendationAction.NONE, "insufficient_or_tied_benefit"
         return action, {RecommendationAction.OPEN: "comfort_open", RecommendationAction.VENTILATE: "comfort_ventilate", RecommendationAction.CLOSE: "comfort_close"}[action]
+
+    def _forecast_safety(self, snapshot: DecisionSnapshot) -> tuple[bool, str | None]:
+        """Evaluate forecast only as a hard safety veto."""
+
+        if not snapshot.outdoor.safety_evidence_configured:
+            return False, None
+        forecast = snapshot.outdoor.forecast
+        if forecast is None or forecast.valid_at is None or forecast.observed_at is None:
+            return True, "forecast_uncertain"
+
+        observed_at = _comparable_datetime(forecast.observed_at, snapshot.evaluated_at)
+        evaluated_at = _comparable_datetime(snapshot.evaluated_at, forecast.observed_at)
+        if observed_at > evaluated_at:
+            return True, "forecast_uncertain"
+        if (evaluated_at - observed_at).total_seconds() > self.config.forecast_freshness_seconds:
+            return True, "forecast_uncertain"
+
+        valid_at = _comparable_datetime(forecast.valid_at, snapshot.evaluated_at)
+        if valid_at < _comparable_datetime(snapshot.evaluated_at, forecast.valid_at):
+            return True, "forecast_uncertain"
+
+        condition = (forecast.weather_condition or "").lower()
+        if any(token in condition for token in ("rain", "pouring", "thunder", "lightning", "storm", "hail")):
+            return True, "forecast_weather"
+        if (forecast.precipitation_probability or 0.0) >= self.config.forecast_precipitation_block_percent:
+            return True, "forecast_precipitation"
+
+        forecast_values = tuple(
+            value for value in (forecast.wind_speed_m_s, forecast.wind_gust_m_s)
+            if value is not None
+        )
+        forecast_wind = max(forecast_values, default=None)
+        if forecast_wind is not None and forecast_wind >= max(
+            self.config.wind_block_m_s,
+            self.config.gust_block_m_s if forecast.wind_gust_m_s is not None else 0.0,
+        ):
+            return True, "forecast_wind"
+        return False, None
 
     def _assess_candidates(self, room, snapshot, trace, baseline, scores):
         context = OptionEvaluationContext(

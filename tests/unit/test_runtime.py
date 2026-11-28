@@ -369,7 +369,31 @@ def test_room_window_states_report_unavailable_when_no_contact_is_open() -> None
         "binary_sensor.living_right": SimpleNamespace(state="unavailable"),
     }
 
-    assert room_window_states(config, states.get) == {"Living room": "unavailable"}
+    assert room_window_states(config, states.get) == {"Living room": "unknown"}
+
+
+def test_room_window_states_report_unknown_for_mixed_known_and_unknown_contacts() -> None:
+    config = build_integration_config(
+        {
+            CONF_ROOMS: [
+                {
+                    CONF_ROOM_NAME: "Living room",
+                    CONF_ROOM_TEMPERATURE_ENTITY_ID: "sensor.living_temperature",
+                    CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS: [
+                        "binary_sensor.living_left",
+                        "binary_sensor.living_right",
+                    ],
+                }
+            ]
+        }
+    )
+
+    states = {
+        "binary_sensor.living_left": SimpleNamespace(state="off"),
+        "binary_sensor.living_right": SimpleNamespace(state="unknown"),
+    }
+
+    assert room_window_states(config, states.get) == {"Living room": "unknown"}
 
 
 def test_window_states_gate_only_advice_already_satisfied_by_a_contact() -> None:

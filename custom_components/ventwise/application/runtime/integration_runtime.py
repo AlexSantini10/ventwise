@@ -873,6 +873,7 @@ def room_co2_status(
 WINDOW_STATE_NOT_CONFIGURED = "not_configured"
 WINDOW_STATE_OPEN = "open"
 WINDOW_STATE_CLOSED = "closed"
+WINDOW_STATE_UNKNOWN = "unknown"
 WINDOW_STATE_UNAVAILABLE = "unavailable"
 
 
@@ -901,7 +902,9 @@ def room_window_state(room: RoomConfig, state_getter: Callable[[str], Any]) -> s
         return WINDOW_STATE_OPEN
     if all(state is False for state in states):
         return WINDOW_STATE_CLOSED
-    return WINDOW_STATE_UNAVAILABLE
+    if all(state is None for state in states):
+        return WINDOW_STATE_UNAVAILABLE
+    return WINDOW_STATE_UNKNOWN
 
 
 def gate_room_recommendations(

@@ -10,6 +10,7 @@ from ventwise_core import (
     DecisionOutdoor,
     DecisionRoom,
     DecisionSnapshot,
+    ForecastObservation,
     Observation,
     ObjectiveContribution,
     RecommendationAction,
@@ -191,6 +192,85 @@ def test_known_open_window_gets_urgent_close_without_delivery_gates():
     assert result.core_action is RecommendationAction.CLOSE
     assert result.delivered_action is RecommendationAction.CLOSE
     assert result.urgent is True
+
+
+def test_dangerous_forecast_blocks_opening_as_a_safety_veto():
+    data = snapshot(indoor=28.0, outdoor=20.0)
+    forecast = ForecastObservation(
+        weather_condition="rainy",
+        valid_at=NOW + timedelta(minutes=30),
+        observed_at=NOW,
+    )
+    room = DecisionRoom(
+        "room", "Room", data.rooms[0].temperature_c, data.rooms[0].humidity_percent,
+        window_open=obs(False),
+        window_contact_configured=True,
+    )
+    result = DecisionEngine().evaluate(
+        DecisionSnapshot(
+            (room,),
+            DecisionOutdoor(
+                data.outdoor.temperature_c,
+                data.outdoor.humidity_percent,
+                weather_condition=data.outdoor.weather_condition,
+                forecast=forecast,
+                safety_evidence_configured=True,
+            ),
+            NOW,
+        )
+    ).room_results[0]
+    assert result.core_action is RecommendationAction.NONE
+    assert result.reason_code == "window_already_closed"
+    assert any(entry.code == "block.forecast_weather" for entry in result.trace)
+
+
+def test_dangerous_forecast_closes_a_known_open_window_urgently():
+    data = snapshot(context=DecisionRuntimeContext(quiet_hours_active=True, cooldown_active=True))
+    forecast = ForecastObservation(
+        precipitation_probability=90.0,
+        valid_at=NOW + timedelta(minutes=30),
+        observed_at=NOW,
+    )
+    room = DecisionRoom(
+        "room", "Room", data.rooms[0].temperature_c, data.rooms[0].humidity_percent,
+        window_open=obs(True),
+        window_contact_configured=True,
+    )
+    result = DecisionEngine().evaluate(
+        DecisionSnapshot(
+            (room,),
+            DecisionOutdoor(
+                data.outdoor.temperature_c,
+                data.outdoor.humidity_percent,
+                weather_condition=data.outdoor.weather_condition,
+                forecast=forecast,
+                safety_evidence_configured=True,
+            ),
+            NOW,
+            data.context,
+        )
+    ).room_results[0]
+    assert result.core_action is RecommendationAction.CLOSE
+    assert result.reason_code == "forecast_precipitation"
+    assert result.urgent is True
+
+
+def test_configured_missing_forecast_fails_closed():
+    data = snapshot(indoor=28.0, outdoor=20.0)
+    result = DecisionEngine().evaluate(
+        DecisionSnapshot(
+            data.rooms,
+            DecisionOutdoor(
+                data.outdoor.temperature_c,
+                data.outdoor.humidity_percent,
+                weather_condition=data.outdoor.weather_condition,
+                safety_evidence_configured=True,
+            ),
+            NOW,
+        )
+    ).room_results[0]
+    assert result.core_action is RecommendationAction.CLOSE
+    assert result.reason_code == "forecast_uncertain"
 
 
 def test_co2_is_scored_as_ventilation_influence_without_overriding_safety():
