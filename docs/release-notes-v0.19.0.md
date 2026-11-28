@@ -1,4 +1,4 @@
-# VentWise v0.19.0 release notes
+# VentWise v0.19.0-beta.1 release notes
 
 ## Safety-focused forecast and contact handling
 
