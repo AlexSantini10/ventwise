@@ -1,6 +1,7 @@
 """Conservative heuristic impact estimation."""
 
 from ..domain.decision_contracts import DecisionOption, DecisionRoom, DecisionSnapshot, RecommendationAction
+from ..domain.constants import VENTILATION_MOISTURE_EFFECT_FACTOR
 from ..domain.impacts import ImpactEstimate
 from ..calculations.psychrometrics import (
     absolute_humidity_g_m3,
@@ -25,7 +26,7 @@ class HeuristicImpactEstimator:
             return ImpactEstimate(self.horizon_minutes, confidence=1.0, assumptions=("window_remains_at_baseline",))
         indoor = room.temperature_c.value
         outdoor = snapshot.outdoor.temperature_c.value
-        effect_factor = 0.25 if candidate.action is RecommendationAction.VENTILATE else 1.0
+        effect_factor = VENTILATION_MOISTURE_EFFECT_FACTOR if candidate.action is RecommendationAction.VENTILATE else 1.0
         temperature_delta = (
             0.0
             if indoor is None or outdoor is None

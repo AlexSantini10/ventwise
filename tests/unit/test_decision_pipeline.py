@@ -3,6 +3,7 @@
 from datetime import datetime, timezone
 
 from ventwise_core import (
+    DecisionConfig,
     DecisionEngine,
     DecisionOutdoor,
     DecisionRoom,
@@ -19,7 +20,7 @@ def observation(value, unit):
     return Observation(value, unit, NOW, "test")
 
 
-def evaluate(indoor, outdoor, *, indoor_humidity=50.0, outdoor_humidity=50.0, weather="clear"):
+def evaluate(indoor, outdoor, *, indoor_humidity=50.0, outdoor_humidity=50.0, weather="clear", config=None):
     snapshot = DecisionSnapshot(
         rooms=(DecisionRoom("room", "Room", observation(indoor, "°C"), observation(indoor_humidity, "%")),),
         outdoor=DecisionOutdoor(
@@ -29,7 +30,7 @@ def evaluate(indoor, outdoor, *, indoor_humidity=50.0, outdoor_humidity=50.0, we
         ),
         evaluated_at=NOW,
     )
-    return DecisionEngine().evaluate(snapshot).room_results[0]
+    return DecisionEngine(config=config).evaluate(snapshot).room_results[0]
 
 
 def test_hot_room_with_cooler_outdoors_opens():
@@ -65,11 +66,30 @@ def test_reason_and_trace_are_stable_and_sanitized():
 
 
 def test_cold_high_rh_outdoors_can_still_provide_a_drying_moisture_signal():
-    result = evaluate(24.0, 5.0, indoor_humidity=50.0, outdoor_humidity=90.0)
+    result = evaluate(24.0, 5.0, indoor_humidity=70.0, outdoor_humidity=90.0)
     assert any(
         entry.code == "objective.moisture_exchange" and entry.detail == "drying"
         for entry in result.trace
     )
+
+
+def test_humidity_can_trigger_ventilation_inside_temperature_comfort_band():
+    result = evaluate(22.0, 22.0, indoor_humidity=80.0, outdoor_humidity=25.0)
+
+    assert result.core_action is RecommendationAction.VENTILATE
+    assert result.reason_code == "highest_net_benefit"
+
+
+def test_humidity_difference_that_worsens_target_does_not_trigger_ventilation():
+    result = evaluate(
+        22.0,
+        22.0,
+        indoor_humidity=45.0,
+        outdoor_humidity=80.0,
+        config=DecisionConfig(comfort_band_c=2.0),
+    )
+
+    assert result.core_action is RecommendationAction.NONE
 
 
 def test_missing_optional_humidity_keeps_thermal_decision_available():

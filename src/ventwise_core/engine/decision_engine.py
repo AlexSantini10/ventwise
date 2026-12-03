@@ -52,6 +52,7 @@ from ..domain.constants import (
     SMOOTHSTEP_HUMIDITY_EDGE_HIGH,
     SMOOTHSTEP_HUMIDITY_EDGE_LOW,
     VENTILATION_DISTANCE_LIMIT_C,
+    VENTILATION_MOISTURE_EFFECT_FACTOR,
     WIND_OPEN_SCORE_FACTOR,
     MAX_COMFORT_TEMPERATURE_C,
     MAX_CO2_PPM,
@@ -294,8 +295,14 @@ class DecisionEngine:
             outdoor_absolute = absolute_humidity_g_m3(float(outdoor_t), outdoor_h_value)
             moisture_delta = outdoor_absolute - indoor_absolute
             moisture_benefit = _clamp(abs(moisture_delta) / 4.0)
+            target_absolute = absolute_humidity_g_m3(float(indoor_t), target_humidity)
+            ventilation_absolute = indoor_absolute + moisture_delta * VENTILATION_MOISTURE_EFFECT_FACTOR
+            humidity_improves = min(
+                abs(ventilation_absolute - target_absolute),
+                abs(outdoor_absolute - target_absolute),
+            ) < abs(indoor_absolute - target_absolute)
             trace.append(TraceEntry("component.absolute_humidity", f"{moisture_delta:.6f}"))
-            if (inside_distance > 0.0 and abs(moisture_delta) > HUMIDITY_DELTA_THRESHOLD_G_M3):
+            if humidity_improves and abs(moisture_delta) > HUMIDITY_DELTA_THRESHOLD_G_M3:
                 open_score = _clamp(open_score + moisture_benefit * MOISTURE_OPEN_SCORE_WEIGHT)
                 ventilate_score = max(ventilate_score, moisture_benefit * MOISTURE_VENTILATION_SCORE_WEIGHT)
                 trace.append(TraceEntry("objective.moisture_exchange", "drying" if moisture_delta < -HUMIDITY_DELTA_THRESHOLD_G_M3 else "humidifying"))

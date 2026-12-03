@@ -779,8 +779,8 @@
       "moisture_exchange_direction": {
         "name": "Humidity - More humid zone",
         "state": {
-          "drying": "OUT",
-          "humidifying": "IN",
+          "drying": "IN",
+          "humidifying": "OUT",
           "neutral": "Equal"
         }
       },

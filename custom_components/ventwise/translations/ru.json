@@ -779,8 +779,8 @@
       "moisture_exchange_direction": {
         "name": "Влажность - Где влажнее",
         "state": {
-          "drying": "OUT (снаружи)",
-          "humidifying": "IN (в помещении)",
+          "drying": "IN (в помещении)",
+          "humidifying": "OUT (снаружи)",
           "neutral": "Одинаково"
         }
       },
