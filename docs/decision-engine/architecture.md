@@ -1,32 +1,93 @@
 # Target decision architecture
 
-## Boundary and contracts
+**Phase:** 1 design contract. No code change is authorized by this document. The target replaces the score engine after behavior is frozen; active HA currently uses `engine/decision_engine.py`, not the isolated rule/temporal modules.
 
-`HA sources → validated observations → room/environment snapshot → physical directional effects → needs and constraints → ordered policy → room decision → aggregate view → HA entities → independent notification policy → delivery`.
+## 1. Dependency direction and data flow
 
-The pure core accepts an explicit evaluation instant and immutable canonical snapshot. It performs no I/O, clock reads, HA calls, notification delivery or persistence. Each observation carries value, unit, source, observation time, validity and provenance. A room decision carries needs with severity, directional ventilative effects, hard constraints, selected action/strategy, confidence/quality and stable reason codes. The adapter owns source acquisition, config migration, scheduling and durable state. The notification layer consumes decisions without changing them.
+```text
+Home Assistant entities and config entry
+        │ source state, options, time events
+        ▼
+Adapter: validate source identity, state, units, timestamps and quality
+        ▼
+Canonical effective configuration + immutable observation snapshot
+        ▼
+Pure domain core
+  1. room needs (indoor-only)
+  2. directional physical contributions (indoor/outdoor)
+  3. hard constraints and operating limits
+  4. explicit categorical policy/conflict resolution
+  5. temporal reconciliation and per-room decisions
+        ▼
+Per-room decision set + aggregate display projection + next deadlines
+        ├─────────────► HA entities / diagnostics
+        ▼
+Independent notification eligibility and delivery adapter
+```
 
-## Model distinctions
+Dependencies point inward from Home Assistant to the core. The core imports no Home Assistant package, coordinator, network, filesystem, notifier, implicit clock, mutable global configuration or random source. It accepts explicit inputs and returns immutable typed outputs. It performs no persistence; the adapter owns versioned serialization and restores only validated state.
 
-- **Physical action:** open, keep open or close a window; contact state determines which is meaningful.
-- **Strategy:** sustained exchange or bounded ventilation session with reassessment. Strategy is not an actuator command.
-- **Recommendation:** `OPEN`, `VENTILATE`, `CLOSE`, `NONE`; `VENTILATE` means a bounded session with recheck, not a predicted duration or guaranteed effect.
-- **Ventilative contribution:** sign of exchange toward outdoor air under mixing assumptions. **Realized environmental change:** requires an exchange rate, room volume, sources, envelope and observed follow-up; no numeric forecast without calibration.
+## 2. Core boundaries and contracts
 
-Per-room decisions remain independently inspectable. Aggregate output identifies all actionable rooms and a stable display priority; it must never erase a room safety close. Ranking uses constraint class, active-session termination, need severity category and stable room identifier, never summed scores.
+### Adapter / configuration boundary
 
-## Evolution and migration
+Resolve global settings, per-room override precedence and enabled capabilities once per evaluation. Validate configured entity identifiers, supported units, finite numeric values, physical/domain ranges, timezones and duplicate room IDs. Normalize all quantitative core values to C, %, Pa, ppmv, m/s, seconds and kg water/kg dry air (display may use g/kg). Do not silently coerce invalid or missing values to defaults. A product default is applied only when a setting is absent by design; a configured but unavailable source remains unavailable.
 
-Later phases may break existing contracts as authorized. Remove score artifacts and legacy execution only after new integration, migration path and validation are ready. No code change is part of phase 1. Design choices that affect HA public entities, persistence format or defaults require explicit review before those later changes.
+Each `Observation[T]` contains `value`, canonical `unit`, `source_id` or safe provenance token, `observed_at`, `DataStatus`, uncertainty bounds (if known), and optional derivation metadata. Configuration provenance distinguishes user value, retained migration, product default and unavailable. Forecast carries fetched/issued time and explicit validity intervals/coverage.
 
-## Phase 2 implementation boundary
+### Pure domain core
 
-`domain/physical_contracts.py` and `calculations/physical_effects.py` are new, standalone core modules. They coexist with the legacy `decision_contracts.py` and `decision_engine.py`; neither HA nor the active engine imports them. Observations distinguish measured, estimated, missing, stale, invalid, unconfigured and disabled states. Immutable snapshots and configurations carry room identity; need/effect/constraint/recommendation/temporal types are vocabulary only. `assess_goal` classifies a supplied need against a physical direction, without generating needs, deciding conflicts or selecting recommendations. Policy and session transitions remain later phases.
+The immutable input consists of effective `DecisionConfig`, room snapshots, shared outdoor evidence, previous per-room temporal memory and an aware `evaluated_at`. Evaluation emits every enabled room's `needs`, `effects`, `constraints`, selected `action`, `strategy`, status/urgency, stable rule/reason identifiers, assumptions, stop conditions, observed state/session state and earliest reevaluation time. No untyped `score` or scalar confidence is needed. Trace must record which evidence and ordered rule produced the decision.
 
-## Phase 3 implementation boundary
+Separate stages and types:
 
-`engine/rule_engine.py` implements a separate `DecisionEngine` over the phase 2 contracts. It has pure `assess_needs`, `assess_impacts`, `assess_constraints`, and `assess_operating_constraint` functions. The engine is not imported by the active Home Assistant runtime or legacy score engine. All policy thresholds are explicit constructor inputs; the module has no score, utility, weight or wall-clock read. Its return value preserves every room result and selects a deterministic headline by protective urgency, severe-need urgency, action class and stable room ID. It emits stop-condition codes but does not manage a session lifecycle.
+| Stage | Responsibility | Must not do |
+|---|---|---|
+| Need assessment | Classify indoor goal status/severity from indoor evidence and user targets | Read outdoor conditions, resolve conflicts, rank goals |
+| Physical assessment | Classify directional ventilation effect per goal from valid indoor/outdoor state | Predict realized change without exchange flow/source model; choose action |
+| Constraint assessment | Mark applicable hard blocks, operational margins, safety uncertainty and forecast admissibility | Invent a physical benefit or convert unknown to safe |
+| Decision policy | Apply master precedence and explicit categorical conflict policy | Add/severity-weight/sum/count numeric values |
+| Temporal reconciliation | Incorporate verified contact events, prior accepted recommendation, session lifecycle and deadlines | Infer a physical transition from recommendation or notification |
+| Aggregate projection | Preserve all room results and produce stable headline | Drop urgent rooms, re-evaluate rooms, use score ranking |
+| Notification adapter | Decide delivery eligibility and send localized messages | Alter environmental action, strategy, need or constraint |
 
-## Phase 4 temporal boundary
+### Home Assistant adapter
 
-`engine/temporal_engine.py` reconciles phase 3 decisions with immutable prior state. It owns observation chronology, pending recommendations, observed sessions, strategy changes, stop requests and reevaluation deadlines. It does not own notification cooldown, physical actuation, HA event subscriptions or persistence serialization. The observed contact remains the only evidence of a physical opening/closure; a recommendation is never used as that evidence.
+The coordinator must invoke the replacement core once per consistent snapshot, serialize state transitions, update entities, and schedule the earliest returned deadline even when no sensor changes. Listener setup/unload/reload, config changes, restore, cancellation, notification retries and state races remain adapter concerns. Core cannot depend on HA's service response or entity registry.
+
+Persist a versioned, minimal temporal projection: current known contact observation/time, session identity/opened time where observed, strategy, stop/cap deadline, prior categorical states needed for hysteresis, pending recommendation expiry, and independent notification markers. Validate restored timestamps and schema, reconcile with fresh current observations after restart, and do not serialize raw snapshots/private source IDs without a clear need. No assumed migration mapping may transform old score/guard state into an observed session.
+
+### Entity and delivery boundary
+
+Per-room decision entities expose authoritative action/status, strategy, needs, effect directions, constraint reason, input-quality summary and session/deadline state. A summary entity selects a headline while preserving room details and all simultaneous urgent actions. Diagnostics are useful, bounded and avoid secrets/private sensor details. A separate delivery status/trace may report sent, suppressed, failed, or not applicable.
+
+Notification eligibility consumes a completed decision plus delivery preferences: enabled state, configured/available channel, quiet hours, urgency, semantic deduplication, persistence if explicitly a delivery rule, cooldown and retry outcome. `minimum_score` must disappear. Notification success/failure cannot become evidence that a window changed or that a user saw advice.
+
+## 3. Semantic distinctions
+
+- **Physical action:** opening, keeping open or closing a window; it is not executed by VentWise.
+- **Recommendation:** `OPEN`, `VENTILATE`, `CLOSE`, `NONE`, with reason/status and urgency.
+- **Strategy:** `SUSTAINED`, `BOUNDED`, or `IDLE`; VENTILATE is a bounded strategy recommendation, not predicted air-change performance.
+- **Observed position:** `OPEN`, `CLOSED`, `UNKNOWN`, `NOT_CONFIGURED`; only a fresh contact is direct evidence.
+- **Session:** temporal record created/reconciled from observations; recommendation pending is not session start.
+- **Directional contribution:** qualitative sign under stated physics; actual room change is a later observation, not an engine assertion.
+- **Delivery:** separate notification outcome; suppression does not change recommendation.
+
+## 4. Determinism, ordering and concurrency
+
+For identical configuration, evidence, prior state and evaluation time, the core output (including order, rule IDs and deadlines) is identical. Sort rooms by stable ID for serialization/display tie-break. Results for one room are invariant to other-room order/content except for explicitly shared evidence. Preserve multiple simultaneous safety-close recommendations. If the HA adapter receives duplicate or out-of-order events, it must prevent state regression; duplicate samples do not count as extra stability evidence. A valid timer event can change temporal output without new sensor data only where the existing evidence and declared deadline permit it.
+
+## 5. Legacy transition and disposition
+
+The old core and new core may coexist temporarily while isolated phases are implemented. Cutover is one authoritative path: coordinator creates one snapshot, one core evaluation, one session reconciliation, and one notification eligibility evaluation per result. Remove score contracts, selectors, weighted objectives, score sensors/attributes, score threshold delivery, obsolete guards, and stale score documentation once migration/integration gates pass. User authorized breaking changes; no compatibility engine/fallback may remain after completion. Historical docs may explain migration but cannot advertise score execution.
+
+Public HA contracts, entity IDs, config entry schema, persistence and translation impacts require explicit phase 5 design/review before implementation. This phase only defines the intended boundaries; it does not migrate them.
+
+## 6. Traceability
+
+- Master sections 2–3 → adapter/core boundary, evidence model and pure core.
+- Master sections 4–8 → needs, physical effects, constraints and ordered policy.
+- Master sections 9–11 → temporal state, explainable output and room aggregation.
+- Master section 12 → HA coordinator, entity and independent delivery boundaries.
+- Master section 13 → breaking migration and obsolete-entity handling, phase 5.
+- `repository-audit.md` identifies the observed legacy path; `behavioral-specification.md`, `decision-policy.md`, `physical-models.md`, `temporal-model.md`, and `validation-scenarios.md` are the independent acceptance contract.

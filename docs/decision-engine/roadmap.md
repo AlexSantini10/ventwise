@@ -1,6 +1,6 @@
 ﻿# Decision Engine Redesign Roadmap
 
-This roadmap organizes the seven owner-defined phases. The master specification at `master-specification.md` is authoritative for design intent. Its source content was not available during initialization; phase details below are work structure and completion gates, not inferred engine requirements.
+This roadmap organizes the seven owner-defined phases. The complete master specification at `master-specification.md` is authoritative for design intent. Earlier phase handoffs that say its source was unavailable record the state at the time they were written; use the current master and the latest status in `progress.md` for ongoing work.
 
 ## Phases
 
@@ -26,16 +26,16 @@ A phase may refine its own deliverables as evidence emerges, but changes to mast
 
 ## Phase 1 handoff
 
-The seven phase 1 deliverables are in this directory. The repository audit and a proposed, independently testable policy are documented. **Phase 1 is not accepted as complete:** the authoritative master specification source is still absent, so requirement traceability and several categorical product choices cannot be frozen. See `progress.md` for the precise gates. Phase 2 must not treat provisional policy choices as approved requirements.
+The seven phase 1 deliverables are in this directory. The repository audit, independent architecture/behavior/physical/policy/temporal specifications and fixed acceptance scenarios are documented against the current master. **Phase 1 is complete locally.** The canonical test baseline remains environment-blocked (Docker daemon permission and host pytest temp-directory permission); this limitation is recorded and is not represented as a passing verification result. Phase 2 must use these documents as its frozen behavioral oracle; any required master change needs a rationale and progress record.
 
 ## Phase 2 handoff
 
-The requested standalone contracts and physical primitives are implemented locally and tested in isolation. They do not consume unresolved policy thresholds and do not alter the active path. Acceptance against the authoritative master specification remains pending its source, and pressure uncertainty must be addressed before using a near-boundary moisture result to drive decisions. See `progress.md` for verification evidence.
+Historical phase 2 handoff: standalone contracts and physical primitives were implemented locally and are not wired into the active path. Earlier acceptance notes predate the populated master. Current physical requirements and pressure uncertainty handling are specified in `physical-models.md`; phase 2 must demonstrate them with independent tests before moisture results drive decisions. See `progress.md` for local verification history and environment limitations.
 
 ## Phase 3 handoff
 
-The current-state rule engine and executable static acceptance tests are implemented locally. Its policy is isolated from legacy scoring and Home Assistant. Full temporal session scenarios DE-014–DE-016 remain in phase 4; integration remains phase 5. Formal acceptance against the master specification is pending receipt of its source and confirmation of unresolved product choices noted in `progress.md`.
+Historical phase 3 handoff: the standalone current-state rule engine and static tests exist locally and are isolated from the active HA score path. Acceptance against the current phase 1 decision table and scenarios has not yet been established; temporal cases belong to phase 4 and integration to phase 5.
 
 ## Phase 4 handoff
 
-The standalone temporal reconciler and deterministic sequence tests implement observed session lifecycle, explicit deadlines and stabilization. DE-014 and DE-015 are executable; DE-016 has static uncertainty and temporal oscillation coverage. The active HA adapter is unchanged. Formal acceptance against the missing master source and integration/persistence migration remain outstanding.
+Historical phase 4 handoff: the standalone temporal reconciler and deterministic sequence tests exist locally; active HA adapter and persistence remain unchanged. Review those implementations against the current temporal contract and acceptance scenarios before phase 5 integration.
