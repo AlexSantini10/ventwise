@@ -1,12 +1,13 @@
-ï»¿# Decision Engine Redesign Progress
+# Decision Engine Redesign Progress
 
 These documents are the persistent context for subsequent development sessions. Read the master specification and roadmap before resuming work; update this log with evidence as each phase advances.
 
 ## Current status
 
-- **Current phase:** 1 â€” Repository Audit & Behavioral Specification documents prepared locally; no application code changed in this phase.
-- **Phase 1 status:** Deliverables and acceptance oracle are complete locally. Baseline limitations and remaining later-phase integration work are recorded below.
-- **Existing implementation status:** Standalone phases 2â€“4 core modules exist from earlier local work; active Home Assistant path still evaluates the legacy scoring engine.
+- **Current phase:** 2 — Domain Model & Physical Foundations.
+- **Phase 1 status:** Complete locally. Required specifications and independent acceptance oracle are committed in `88607de`; current master remains authoritative.
+- **Phase 2 status:** Complete locally; contracts and SI physical calculations are implemented and verified. They remain disconnected from the active Home Assistant legacy decision path.
+- **Existing implementation status:** Standalone phases 2–4 core modules exist from earlier local work; active Home Assistant path still evaluates the legacy scoring engine.
 - **Master specification:** Available and authoritative at `master-specification.md`; older entries saying it was absent describe an earlier state and are historical.
 
 ## Design decisions
@@ -25,8 +26,6 @@ These documents are the persistent context for subsequent development sessions. 
 
 ## Open issues
 
-- Run the canonical Docker/HA suite in an environment with permitted Docker daemon access; current baseline is blocked by sandbox pipe permissions. Do not mark integration/system baseline passed until it runs.
-- During phase 2, implement against the ASHRAE/IAPWS references and validate the numeric fixtures and uncertainty propagation before allowing near-freezing humidity effects into policy.
 - During phase 5, review HA public entities, config-entry/persisted-state migration, restart reconciliation, scheduler and notification retry behavior before implementation/cutover.
 
 ## Initialization verification log (historical)
@@ -67,8 +66,8 @@ These documents are the persistent context for subsequent development sessions. 
 
 - **Historical status at the time of this phase 3 entry:** the standalone current-state rule engine was implemented while its acceptance against the then-unavailable master source remained open. The active HA and legacy score paths were unchanged; current acceptance is governed by the phase 1 scenarios above.
 - Acceptance tests were written first in `tests/unit/test_rule_engine_acceptance.py`; the initial run failed at import because the engine module did not yet exist. Tests then drove the implementation. Scenario expectations were retained. A separate needs-assessment test fixture was corrected from RH 75 to 76 because 75 equals its configured severe boundary; `DE-003` uses CO2 disabled when no sensor is configured. Neither changed a normative scenario outcome.
-- Implemented independently testable needs, directional impacts, safety/forecast and operating constraints; explicit `UNKNOWN` and `NOT_APPLICABLE`; ordered rule IDs P0, P1, P1B, P3â€“P8; categorical urgency; all-room aggregate with deterministic headline. No score, weight or numeric utility.
-- Static cases DE-001â€“DE-013 and DE-017â€“DE-020 are covered where their expected action is specified. DE-014 and DE-015 require session lifecycle, and DE-016's static uncertainty portion is covered; full hysteresis belongs to phase 4. DE-005's conditional alternative is recorded in `decision-policy.md`.
+- Implemented independently testable needs, directional impacts, safety/forecast and operating constraints; explicit `UNKNOWN` and `NOT_APPLICABLE`; ordered rule IDs P0, P1, P1B, P3–P8; categorical urgency; all-room aggregate with deterministic headline. No score, weight or numeric utility.
+- Static cases DE-001–DE-013 and DE-017–DE-020 are covered where their expected action is specified. DE-014 and DE-015 require session lifecycle, and DE-016's static uncertainty portion is covered; full hysteresis belongs to phase 4. DE-005's conditional alternative is recorded in `decision-policy.md`.
 - Focused validation: 92 tests passed across new acceptance, phase 2 physical, legacy engine and pipeline suites, with the preexisting local `asyncio_mode` plugin warning. Localization `--strict` passed. `git diff --check` passed for tracked changes. HA/Docker full suite not run in this phase; new untracked files are not included in ordinary Git diff checks.
 - Historical open items at that point: missing master source, product choices, pressure uncertainty, temporal behavior and supported-environment regression. The current master and phase 1 contract now resolve policy; implementation and regression evidence remain later-phase work.
 
@@ -87,7 +86,7 @@ These documents are the persistent context for subsequent development sessions. 
 
 ## Phase 5 preflight (implementation pending)
 
-- The phase 2â€“4 core remains green in a focused local run (65 passed, one preexisting pytest `asyncio_mode` warning). The working tree was clean before this preflight.
+- The phase 2–4 core remains green in a focused local run (65 passed, one preexisting pytest `asyncio_mode` warning). The working tree was clean before this preflight.
 - The active HA coordinator still constructs and evaluates the legacy scoring engine twice per refresh; the new temporal engine is not wired in. The integration currently has about 62 Python lines referencing score/confidence terms, three score sensor classes, score-based notification filtering and version 7 persistence incompatible with observed-session semantics.
 - Local environment has no `homeassistant` package, and Docker daemon access was denied. Thus the required setup, migration, coordinator, entity and notification integration tests cannot currently be executed here.
 - Historical phase 5 preflight: `migration.md` was created with a field-by-field transition map; the master was then considered a placeholder and a source request was pending. The current master and phase 1 policy now supply those design inputs. No application code or active HA behavior was changed in that preflight.
@@ -101,3 +100,19 @@ These documents are the persistent context for subsequent development sessions. 
 - Initial working tree was not clean: `master-specification.md` and `progress.md` had pre-existing local modifications; `migration.md` was pre-existing and untracked. These files were preserved and must not be overwritten as part of this initialization.
 - Verification follow-up: updated the roadmap's present-tense source-status statements to match the available master while retaining earlier progress entries as historical records. Removed three trailing spaces from the master specification metadata; `git diff --check` now passes. Git reports a CRLF-to-LF normalization warning for `roadmap.md` only.
 - No tests, builds or lint checks were run; this was documentation-only work.
+
+## Phase 1 acceptance verification (2026-12-04)
+
+- Confirmed `master-specification.md`, `roadmap.md`, `progress.md`, and all seven phase 1 deliverables exist and agree that the master is authoritative and phase 1 has a frozen, implementation-independent oracle.
+- The phase 1 documentation commit is `88607de`. Its files were unchanged at the start of phase 2; Git status was clean.
+- Ran the repository's canonical `python scripts/run_tests.py` under Docker with a new artifact directory after read-only inspection confirmed the `ventwise-test` Compose project had no running or stopped containers. Unit 190, integration 171, and system 6 passed (367 total); coverage 86.65%; exit code 0; the isolated Compose network was removed by the runner. This supersedes the earlier sandbox-blocked baseline attempts.
+
+## Phase 2 implementation (2026-12-04; local only)
+
+- Reviewed `AGENTS.md`, all documents in this directory, the phase 1 commit, and the clean pre-change working tree. Phase 1 acceptance was verified above.
+- The repository already contained local phase 2–4 prototypes. Reviewed and refined the isolated phase 2 contracts and physical calculations; no active Home Assistant runtime, legacy psychrometric behavior, notification path, or persistence contract was connected or changed.
+- Expanded immutable domain semantics for all data-quality states, estimates, time freshness, canonical unit validation, environmental needs/effects/constraints/recommendations, explicit pressure reference, global/per-room configuration and room overrides. Missing values use no numeric sentinel; there are no score, weight or numeric-confidence fields.
+- Added `psychrometrics_v2.py` using ASHRAE Fundamentals Chapter 1 IAPWS-IF97 water saturation and IAPWS R14-08 ice saturation in Pa. Humidity ratio is kg/kg dry air. `physical_effects.py` propagates bounded T/RH/pressure intervals, labels the 101325 Pa reference pressure as estimated, rejects sea-level-corrected pressure for local psychrometrics, uses master comparison tolerances, and reports thermal, moisture-ratio, coupled RH and CO2 contributions independently. It predicts no exchange rate, achieved change or elapsed duration. The older `psychrometrics.py` remains unchanged for the live legacy path.
+- Focused validation: 107 tests passed across new physical foundations, legacy psychrometric compatibility, static acceptance and temporal acceptance tests; one pre-existing host pytest warning reports unknown `asyncio_mode` because the host environment lacks the pinned pytest plugin.
+- Final canonical Docker suite after the implementation: 220 unit, 171 integration, and 6 system tests passed (397 total); coverage 86.19%; exit code 0. Artifacts are isolated in `.test-artifacts-phase2-final-20261204`; Docker Compose removed its dedicated network.
+- Remaining limitations: no humidity-effect policy integration is part of phase 2. Coupled RH direction is deliberately `UNKNOWN` when an input has a non-point uncertainty interval because the nonlinear derivative is not bounded by corner sampling. HA integration and temporal persistence remain phase 5. No formatter, linter or static type-check command is configured in the repository.

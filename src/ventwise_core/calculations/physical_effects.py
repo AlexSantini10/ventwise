@@ -6,13 +6,46 @@ from dataclasses import dataclass
 from math import isfinite
 
 from ..domain.physical_contracts import (
-    DataStatus, EffectDirection, GoalAssessment, GoalEffect, NeedKind,
-    EnvironmentalNeed, NumericRange, Observation, PhysicalEffect,
+    DataStatus,
+    EffectDirection,
+    EnvironmentalNeed,
+    GoalAssessment,
+    GoalEffect,
+    NeedKind,
+    NumericRange,
+    Observation,
+    PhysicalEffect,
+    PressureReference,
 )
-from .psychrometrics import (
-    DEFAULT_PRESSURE_HPA, humidity_ratio_g_kg,
+from .psychrometrics_v2 import (
+    DEFAULT_PRESSURE_PA,
+    EPSILON,
+    humidity_ratio_kg_kg,
     relative_humidity_percent_from_humidity_ratio,
+    saturation_log_derivative_per_c,
+    saturation_vapor_pressure_pa,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class PhysicalTolerances:
+    """Explicit comparison defaults adopted from master section 7.
+
+    They are product/measurement comparison policy, not physical constants.
+    """
+
+    temperature_c: float = 0.5
+    humidity_ratio_kg_kg: float = 0.0005
+    co2_ppmv: float = 100.0
+
+    def __post_init__(self) -> None:
+        if any(not isfinite(value) or value < 0.0 for value in (
+            self.temperature_c, self.humidity_ratio_kg_kg, self.co2_ppmv
+        )):
+            raise ValueError("physical comparison tolerances must be finite and nonnegative")
+
+
+DEFAULT_TOLERANCES = PhysicalTolerances()
 
 
 def _interval(reading: Observation[float] | None, unit: str) -> NumericRange | None:
@@ -20,57 +53,98 @@ def _interval(reading: Observation[float] | None, unit: str) -> NumericRange | N
         return None
     if reading.unit != unit or reading.value is None or not isfinite(reading.value):
         raise ValueError(f"expected finite {unit} observation")
-    interval = reading.uncertainty or NumericRange(reading.value, reading.value)
-    if unit == "degC" and not -80 <= interval.low <= interval.high <= 70:
-        raise ValueError("temperature is outside supported calculation domain")
-    return interval
+    return reading.uncertainty or NumericRange(reading.value, reading.value)
 
 
-def _difference_direction(indoor: NumericRange | None, outdoor: NumericRange | None) -> EffectDirection:
-    if indoor is None or outdoor is None:
+def _direction_from_delta(delta: NumericRange | None, deadband: float) -> EffectDirection:
+    if delta is None:
         return EffectDirection.UNKNOWN
-    if outdoor.low > indoor.high:
+    if delta.low > deadband:
         return EffectDirection.INCREASE
-    if outdoor.high < indoor.low:
+    if delta.high < -deadband:
         return EffectDirection.DECREASE
-    if indoor.low == indoor.high == outdoor.low == outdoor.high:
+    if delta.low >= -deadband and delta.high <= deadband:
         return EffectDirection.NEUTRAL
     return EffectDirection.UNKNOWN
+
+
+def _difference(indoor: NumericRange | None, outdoor: NumericRange | None) -> NumericRange | None:
+    if indoor is None or outdoor is None:
+        return None
+    return NumericRange(outdoor.low - indoor.high, outdoor.high - indoor.low)
 
 
 def thermal_contribution(
     indoor: Observation[float] | None,
     outdoor: Observation[float] | None,
+    tolerances: PhysicalTolerances = DEFAULT_TOLERANCES,
 ) -> PhysicalEffect:
-    """Direction of the ventilation term, not net indoor temperature change."""
+    """Direction of the ventilation sensible-heat term, not net room change."""
 
-    direction = _difference_direction(_interval(indoor, "degC"), _interval(outdoor, "degC"))
-    return PhysicalEffect("temperature_c", direction, reason_code="ventilation_thermal_gradient")
+    delta = _difference(_interval(indoor, "degC"), _interval(outdoor, "degC"))
+    return PhysicalEffect(
+        "temperature_c",
+        _direction_from_delta(delta, tolerances.temperature_c),
+        reason_code="ventilation_thermal_gradient",
+        difference=delta,
+    )
 
 
 @dataclass(frozen=True, slots=True)
 class PressureBasis:
-    hpa: float
+    """Shared absolute pressure interval and its measured/estimated status."""
+
+    pressure_pa: NumericRange
     status: DataStatus
+    reference: PressureReference
 
     def __post_init__(self) -> None:
-        if not isfinite(self.hpa) or self.hpa <= 0:
-            raise ValueError("pressure must be finite and positive")
         if self.status not in (DataStatus.MEASURED, DataStatus.ESTIMATED):
             raise ValueError("pressure basis must be measured or estimated")
+        if (self.pressure_pa.low < 10_000.0 or self.pressure_pa.high > 120_000.0):
+            raise ValueError("pressure basis is outside the supported atmospheric domain")
+        if self.reference is not PressureReference.LOCAL_ABSOLUTE:
+            raise ValueError("pressure basis must be local absolute pressure")
 
 
-def pressure_basis(pressure: Observation[float] | None) -> PressureBasis:
-    """Use standard pressure only as a visibly estimated computational basis."""
+def pressure_basis(
+    pressure: Observation[float] | None,
+    reference: PressureReference | None = None,
+) -> PressureBasis:
+    """Use 101325 Pa only as an explicit estimated computational reference.
 
-    if pressure is None or pressure.status in (DataStatus.MISSING, DataStatus.UNCONFIGURED):
-        return PressureBasis(DEFAULT_PRESSURE_HPA, DataStatus.ESTIMATED)
-    interval = _interval(pressure, "hPa")
+    Missing or unconfigured pressure may use this shared reference. Stale,
+    invalid, or disabled configured pressure is not replaced.
+    """
+
+    if pressure is None or pressure.status in (DataStatus.MISSING, DataStatus.NOT_CONFIGURED):
+        return PressureBasis(
+            NumericRange(DEFAULT_PRESSURE_PA, DEFAULT_PRESSURE_PA),
+            DataStatus.ESTIMATED,
+            PressureReference.LOCAL_ABSOLUTE,
+        )
+    interval = _interval(pressure, "Pa")
     if interval is None:
-        raise ValueError("invalid or stale pressure cannot be silently replaced")
-    if interval.low <= 0:
-        raise ValueError("pressure must be positive")
-    return PressureBasis(pressure.value, pressure.status)
+        raise ValueError("invalid, stale, or disabled pressure cannot be silently replaced")
+    if reference is not PressureReference.LOCAL_ABSOLUTE:
+        raise ValueError("psychrometrics requires local absolute pressure, not sea-level corrected pressure")
+    return PressureBasis(interval, pressure.status, reference)
+
+
+def _humidity_interval(
+    temperature: NumericRange | None,
+    humidity: NumericRange | None,
+    pressure: NumericRange,
+) -> NumericRange | None:
+    if temperature is None or humidity is None:
+        return None
+    if not 0.0 <= humidity.low <= humidity.high <= 100.0:
+        raise ValueError("relative humidity must be in [0, 100]")
+    # In the supported atmospheric domain, w increases monotonically with T
+    # and RH, and decreases monotonically with total pressure.
+    minimum = humidity_ratio_kg_kg(temperature.low, humidity.low, pressure.high)
+    maximum = humidity_ratio_kg_kg(temperature.high, humidity.high, pressure.low)
+    return NumericRange(minimum, maximum)
 
 
 def humidity_ratio_interval(
@@ -78,17 +152,10 @@ def humidity_ratio_interval(
     humidity: Observation[float] | None,
     pressure: PressureBasis,
 ) -> NumericRange | None:
-    """Conservative interval in g/kg dry air for fixed pressure basis."""
+    """Conservative humidity-ratio interval in kg water/kg dry air."""
 
-    t = _interval(temperature, "degC")
-    rh = _interval(humidity, "%")
-    if t is None or rh is None:
-        return None
-    if not 0 <= rh.low <= rh.high <= 100:
-        raise ValueError("relative humidity must be in [0, 100]")
-    return NumericRange(
-        humidity_ratio_g_kg(t.low, rh.low, pressure.hpa),
-        humidity_ratio_g_kg(t.high, rh.high, pressure.hpa),
+    return _humidity_interval(
+        _interval(temperature, "degC"), _interval(humidity, "%"), pressure.pressure_pa
     )
 
 
@@ -98,58 +165,148 @@ def moisture_contribution(
     outdoor_temperature: Observation[float] | None,
     outdoor_humidity: Observation[float] | None,
     pressure: PressureBasis,
+    tolerances: PhysicalTolerances = DEFAULT_TOLERANCES,
 ) -> PhysicalEffect:
-    """Direction of water-content exchange; makes no claim about resulting RH."""
+    """Direction of water-content exchange; not a prediction of indoor RH."""
 
     inside = humidity_ratio_interval(indoor_temperature, indoor_humidity, pressure)
     outside = humidity_ratio_interval(outdoor_temperature, outdoor_humidity, pressure)
-    return PhysicalEffect("humidity_ratio_g_kg", _difference_direction(inside, outside),
-                          ("estimated_pressure",) if pressure.status is DataStatus.ESTIMATED else (),
-                          "ventilation_moisture_gradient")
+    delta = _difference(inside, outside)
+    evidence = ("estimated_pressure",) if pressure.status is DataStatus.ESTIMATED else ()
+    return PhysicalEffect(
+        "humidity_ratio_kg_kg",
+        _direction_from_delta(delta, tolerances.humidity_ratio_kg_kg),
+        evidence,
+        "ventilation_moisture_gradient",
+        delta,
+    )
 
 
 def co2_contribution(
     indoor: Observation[float] | None,
     outdoor: Observation[float] | None,
+    tolerances: PhysicalTolerances = DEFAULT_TOLERANCES,
 ) -> PhysicalEffect:
-    """Direction of CO2 exchange; outdoor assumption must be tagged estimated."""
+    """Direction of CO2 exchange; estimated outdoor concentration stays labeled."""
 
-    inside = _interval(indoor, "ppm")
-    outside = _interval(outdoor, "ppm")
-    if any(v is not None and v.low < 0 for v in (inside, outside)):
-        raise ValueError("CO2 concentration must be nonnegative")
+    inside = _interval(indoor, "ppmv") if indoor and indoor.unit == "ppmv" else _interval(indoor, "ppm")
+    outside = _interval(outdoor, "ppmv") if outdoor and outdoor.unit == "ppmv" else _interval(outdoor, "ppm")
+    delta = _difference(inside, outside)
     evidence = ("estimated_outdoor_co2",) if outdoor and outdoor.status is DataStatus.ESTIMATED else ()
-    return PhysicalEffect("co2_ppm", _difference_direction(inside, outside), evidence,
-                          "ventilation_co2_gradient")
+    return PhysicalEffect(
+        "co2_ppmv", _direction_from_delta(delta, tolerances.co2_ppmv), evidence,
+        "ventilation_co2_gradient", delta,
+    )
 
 
 def assess_goal(need: EnvironmentalNeed, effect: PhysicalEffect) -> GoalAssessment:
-    """Map a direction to a declared goal, without ranking goals or selecting actions."""
+    """Map a directional contribution to a goal without ranking or selecting."""
 
     expected = {
         NeedKind.COOLING: ("temperature_c", EffectDirection.DECREASE),
         NeedKind.WARMING: ("temperature_c", EffectDirection.INCREASE),
-        NeedKind.DRYING: ("humidity_ratio_g_kg", EffectDirection.DECREASE),
-        NeedKind.HUMIDIFYING: ("humidity_ratio_g_kg", EffectDirection.INCREASE),
-        NeedKind.CO2_DILUTION: ("co2_ppm", EffectDirection.DECREASE),
+        NeedKind.DRYING: ("humidity_ratio_kg_kg", EffectDirection.DECREASE),
+        NeedKind.HUMIDIFYING: ("humidity_ratio_kg_kg", EffectDirection.INCREASE),
+        NeedKind.CO2_DILUTION: ("co2_ppmv", EffectDirection.DECREASE),
     }[need.kind]
     if effect.quantity != expected[0]:
         raise ValueError("effect quantity does not match goal")
-    outcome = (GoalEffect.UNKNOWN if effect.direction is EffectDirection.UNKNOWN else
-               GoalEffect.NEUTRAL if effect.direction is EffectDirection.NEUTRAL else
-               GoalEffect.IMPROVES if effect.direction is expected[1] else GoalEffect.WORSENS)
+    outcome = (
+        GoalEffect.UNKNOWN if effect.direction is EffectDirection.UNKNOWN else
+        GoalEffect.NEUTRAL if effect.direction is EffectDirection.NEUTRAL else
+        GoalEffect.IMPROVES if effect.direction is expected[1] else GoalEffect.WORSENS
+    )
     return GoalAssessment(need, effect, outcome)
 
 
 def relative_humidity_at_temperature(
-    humidity_ratio_g_kg: float, temperature_c: float, pressure: PressureBasis,
-) -> float:
-    """RH after a temperature change at constant water content and pressure.
+    humidity_ratio: float,
+    temperature_c: float,
+    pressure: PressureBasis,
+) -> NumericRange:
+    """RH interval at a temperature/pressure basis with fixed water content."""
 
-    An idealized diagnostic calculation, not a forecast of a ventilated room.
-    Values above 100% are retained to expose supersaturation.
+    low = relative_humidity_percent_from_humidity_ratio(
+        temperature_c, humidity_ratio, pressure.pressure_pa.low
+    )
+    high = relative_humidity_percent_from_humidity_ratio(
+        temperature_c, humidity_ratio, pressure.pressure_pa.high
+    )
+    return NumericRange(min(low, high), max(low, high))
+
+
+def _local_mixing_rh_derivative(
+    indoor_t: float,
+    indoor_rh: float,
+    outdoor_t: float,
+    outdoor_rh: float,
+    pressure_pa: float,
+) -> float:
+    """Percent-RH derivative per unit outdoor dry-air mass fraction at 0+."""
+
+    wi = humidity_ratio_kg_kg(indoor_t, indoor_rh, pressure_pa)
+    wo = humidity_ratio_kg_kg(outdoor_t, outdoor_rh, pressure_pa)
+    dw = wo - wi
+    hi = 1.006 * indoor_t + wi * (2501.0 + 1.86 * indoor_t)
+    ho = 1.006 * outdoor_t + wo * (2501.0 + 1.86 * outdoor_t)
+    d_temperature = ((ho - hi) - (2501.0 + 1.86 * indoor_t) * dw) / (1.006 + 1.86 * wi)
+    if d_temperature == 0.0 and dw == 0.0:
+        return 0.0
+    vapor = pressure_pa * wi / (EPSILON + wi)
+    d_vapor = pressure_pa * EPSILON * dw / ((EPSILON + wi) ** 2)
+    saturation = saturation_vapor_pressure_pa(indoor_t)
+    rh_fraction = vapor / saturation
+    d_log_saturation = saturation_log_derivative_per_c(indoor_t, d_temperature)
+    d_rh_fraction = d_vapor / saturation - rh_fraction * d_log_saturation * d_temperature
+    return 100.0 * d_rh_fraction
+
+
+def coupled_relative_humidity_contribution(
+    indoor_temperature: Observation[float] | None,
+    indoor_humidity: Observation[float] | None,
+    outdoor_temperature: Observation[float] | None,
+    outdoor_humidity: Observation[float] | None,
+    pressure: PressureBasis,
+) -> PhysicalEffect:
+    """Classify local RH response on the idealized adiabatic mixing path.
+
+    The local derivative is nonlinear in its inputs. To avoid presenting
+    endpoint sampling as a rigorous interval bound, any non-point uncertainty
+    interval yields UNKNOWN. The difference field is a derivative, not an
+    accumulated room change.
     """
 
-    return relative_humidity_percent_from_humidity_ratio(
-        temperature_c, humidity_ratio_g_kg, pressure.hpa
-    )
+    ti, rhi = _interval(indoor_temperature, "degC"), _interval(indoor_humidity, "%")
+    to, rho = _interval(outdoor_temperature, "degC"), _interval(outdoor_humidity, "%")
+    if any(value is None for value in (ti, rhi, to, rho)):
+        return PhysicalEffect("relative_humidity_percent", EffectDirection.UNKNOWN,
+                              reason_code="insufficient_mixing_evidence")
+    assert ti is not None and rhi is not None and to is not None and rho is not None
+    if not (0.0 <= rhi.low <= rhi.high <= 100.0 and 0.0 <= rho.low <= rho.high <= 100.0):
+        raise ValueError("relative humidity must be in [0, 100]")
+    input_intervals = (ti, rhi, to, rho, pressure.pressure_pa)
+    if any(interval.low != interval.high for interval in input_intervals):
+        return PhysicalEffect(
+            "relative_humidity_percent", EffectDirection.UNKNOWN,
+            ("uncertainty_interval_not_bounded",), "mixing_path_uncertainty",
+        )
+    try:
+        derivative = _local_mixing_rh_derivative(
+            ti.low, rhi.low, to.low, rho.low, pressure.pressure_pa.low
+        )
+    except (ValueError, ArithmeticError):
+        return PhysicalEffect("relative_humidity_percent", EffectDirection.UNKNOWN,
+                              ("estimated_pressure",) if pressure.status is DataStatus.ESTIMATED else (),
+                              "mixing_path_outside_domain")
+    bounds = NumericRange(derivative, derivative)
+    if derivative > 0.0:
+        direction = EffectDirection.INCREASE
+    elif derivative < 0.0:
+        direction = EffectDirection.DECREASE
+    else:
+        direction = EffectDirection.NEUTRAL
+    evidence = ("ideal_adiabatic_mixing_local_derivative",)
+    if pressure.status is DataStatus.ESTIMATED:
+        evidence += ("estimated_pressure",)
+    return PhysicalEffect("relative_humidity_percent", direction, evidence,
+                          "local_mixing_relative_humidity_response", bounds)

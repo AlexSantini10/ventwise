@@ -110,8 +110,9 @@ def _fresh_snapshot(snapshot: EnvironmentSnapshot, maximum_age: timedelta) -> En
         return EnvironmentState(
             _fresh(value.temperature_c, now, maximum_age),
             _fresh(value.humidity_percent, now, maximum_age),
-            _fresh(value.pressure_hpa, now, maximum_age),
+            _fresh(value.pressure_pa, now, maximum_age),
             _fresh(value.co2_ppm, now, maximum_age),
+            value.pressure_reference,
         )
 
     return EnvironmentSnapshot(now, tuple(
@@ -140,7 +141,7 @@ def _window(room: RoomState) -> WindowPosition:
 
 def _environment_current(environment: EnvironmentState) -> bool:
     readings = (environment.temperature_c, environment.humidity_percent,
-                environment.pressure_hpa, environment.co2_ppm)
+                environment.pressure_pa, environment.co2_ppm)
     return all(reading is None or reading.status in (DataStatus.MEASURED, DataStatus.ESTIMATED)
                for reading in readings)
 

@@ -1,6 +1,6 @@
 # Target decision architecture
 
-**Phase:** 1 design contract. No code change is authorized by this document. The target replaces the score engine after behavior is frozen; active HA currently uses `engine/decision_engine.py`, not the isolated rule/temporal modules.
+**Phase:** 1 design contract; phase 2 domain and physical foundations implemented locally. The target replaces the score engine after behavior is frozen; active HA currently uses `engine/decision_engine.py`, not the isolated rule/temporal modules.
 
 ## 1. Dependency direction and data flow
 

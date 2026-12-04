@@ -26,11 +26,13 @@ A phase may refine its own deliverables as evidence emerges, but changes to mast
 
 ## Phase 1 handoff
 
-The seven phase 1 deliverables are in this directory. The repository audit, independent architecture/behavior/physical/policy/temporal specifications and fixed acceptance scenarios are documented against the current master. **Phase 1 is complete locally.** The canonical test baseline remains environment-blocked (Docker daemon permission and host pytest temp-directory permission); this limitation is recorded and is not represented as a passing verification result. Phase 2 must use these documents as its frozen behavioral oracle; any required master change needs a rationale and progress record.
+The seven phase 1 deliverables are in this directory. The repository audit, independent architecture/behavior/physical/policy/temporal specifications and fixed acceptance scenarios are documented against the current master. **Phase 1 is complete locally.** The initial sandboxed baseline attempts were blocked, then the official Docker suite passed under approved elevated access during phase 2 (see `progress.md`). Phase 2 uses these documents as its frozen behavioral oracle; any required master change needs a rationale and progress record.
 
 ## Phase 2 handoff
 
 Historical phase 2 handoff: standalone contracts and physical primitives were implemented locally and are not wired into the active path. Earlier acceptance notes predate the populated master. Current physical requirements and pressure uncertainty handling are specified in `physical-models.md`; phase 2 must demonstrate them with independent tests before moisture results drive decisions. See `progress.md` for local verification history and environment limitations.
+
+**Current phase 2 result:** the isolated domain contracts and ASHRAE/IAPWS SI physical foundations have been reviewed against the current master and implemented locally. Independent physical reference/boundary tests and the canonical unit, integration and system suite pass. The active HA scoring path is unchanged. See the latest phase 2 entry in `progress.md` for exact commands, counts and limitations. Phase 3 may now implement the decision policy using these contracts; it must consume both water-content and coupled-RH effects for humidity goals and retain their distinct meanings.
 
 ## Phase 3 handoff
 

@@ -29,7 +29,7 @@ def room(name, temp, rh=50, co2=None, contact=WindowPosition.CLOSED, *, temp_sta
          temp_uncertainty=None):
     return RoomState(name, EnvironmentState(obs(temp, "degC", temp_status, temp_uncertainty),
                                           obs(rh, "%") if rh is not None else None,
-                                          co2_ppm=obs(co2, "ppm") if co2 is not None else None),
+                                          co2_ppm=obs(co2, "ppmv") if co2 is not None else None),
                      obs(contact, "window") if contact is not None else None)
 
 
@@ -54,7 +54,7 @@ def evaluate(indoor, outside_temp=22, outside_rh=50, *, safety=None, outside_co2
     snapshot = EnvironmentSnapshot(NOW, rooms,
                                    EnvironmentState(obs(outside_temp, "degC", outside_temp_status),
                                                     obs(outside_rh, "%") if outside_rh is not None else None,
-                                                    co2_ppm=obs(outside_co2, "ppm") if outside_co2 is not None else None))
+                                                    co2_ppm=obs(outside_co2, "ppmv") if outside_co2 is not None else None))
     return DecisionEngine(config or policy(*(r.room_id for r in rooms),
                                           co2_enabled=any(r.environment.co2_ppm is not None for r in rooms))).evaluate(
         snapshot, safety or SafetyEvidence())
@@ -152,10 +152,10 @@ def test_multiroom_result_is_deterministic_under_input_permutation():
 def test_needs_are_independent_of_outdoor_state():
     indoor = room("a", 27, rh=76, co2=1700)
     needs = assess_needs(indoor, policy("a", co2_enabled=True).rooms[0])
-    assert {n.kind.value for n in needs if n.severity.value == "severe"} == {
+    assert {n.kind.value for n in needs if n.severity.value == "high"} == {
         "drying", "co2_dilution"
     }
-    assert any(n.kind.value == "cooling" and n.severity.value == "present" for n in needs)
+    assert any(n.kind.value == "cooling" and n.severity.value == "moderate" for n in needs)
 
 
 @pytest.mark.parametrize("field,value,unit,code", [

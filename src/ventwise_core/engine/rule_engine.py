@@ -15,7 +15,7 @@ from ..domain.physical_contracts import (
     Constraint, ConstraintEffect, ConstraintState, DataStatus, EffectDirection,
     EnvironmentSnapshot, EnvironmentalNeed, GoalAssessment, GoalEffect,
     NeedKind, NeedSeverity, Observation, RecommendationKind, RoomConfiguration,
-    RoomState, VentilationStrategy, WindowPosition, PhysicalEffect,
+    PressureReference, RoomState, VentilationStrategy, WindowPosition, PhysicalEffect,
 )
 
 
@@ -135,7 +135,8 @@ class AggregateDecision:
 def _range(reading: Observation[float] | None, unit: str) -> tuple[float, float] | None:
     if reading is None or reading.status not in (DataStatus.MEASURED, DataStatus.ESTIMATED):
         return None
-    if reading.unit != unit or reading.value is None:
+    unit_matches = reading.unit in ("ppm", "ppmv") if unit == "ppmv" else reading.unit == unit
+    if not unit_matches or reading.value is None:
         raise ValueError(f"expected {unit} observation")
     bounds = reading.uncertainty
     return (bounds.low, bounds.high) if bounds else (reading.value, reading.value)
@@ -162,7 +163,7 @@ def assess_needs(room: RoomState, policy: RoomPolicy) -> tuple[EnvironmentalNeed
 
     t = _range(room.environment.temperature_c, "degC")
     rh = _range(room.environment.humidity_percent, "%")
-    co2 = _range(room.environment.co2_ppm, "ppm")
+    co2 = _range(room.environment.co2_ppm, "ppmv")
     result: list[EnvironmentalNeed] = []
     target = policy.room.target_temperature_c
     if target is not None:
@@ -262,11 +263,11 @@ def assess_impacts(room: RoomState, outdoors, needs: tuple[EnvironmentalNeed, ..
     """Assess independent physical directions without combining outcomes."""
 
     thermal = thermal_contribution(room.environment.temperature_c, outdoors.temperature_c)
-    if outdoors.pressure_hpa is not None and outdoors.pressure_hpa.status in (DataStatus.STALE, DataStatus.INVALID, DataStatus.DISABLED):
-        moisture = PhysicalEffect("humidity_ratio_g_kg", EffectDirection.UNKNOWN,
+    if outdoors.pressure_pa is not None and outdoors.pressure_pa.status in (DataStatus.STALE, DataStatus.INVALID, DataStatus.DISABLED):
+        moisture = PhysicalEffect("humidity_ratio_kg_kg", EffectDirection.UNKNOWN,
                                   ("pressure_unavailable",), "moisture_pressure_unavailable")
     else:
-        pressure = pressure_basis(outdoors.pressure_hpa)
+        pressure = pressure_basis(outdoors.pressure_pa, outdoors.pressure_reference)
         moisture = moisture_contribution(room.environment.temperature_c, room.environment.humidity_percent,
                                         outdoors.temperature_c, outdoors.humidity_percent, pressure)
     co2 = co2_contribution(room.environment.co2_ppm, outdoors.co2_ppm)
@@ -326,7 +327,7 @@ class DecisionEngine:
             missing.append("outdoor_humidity")
         if policy.room.co2_limit_ppm is not None and not _valid(room.environment.co2_ppm):
             missing.append("indoor_co2")
-        if snapshot.outdoors.pressure_hpa is not None and snapshot.outdoors.pressure_hpa.status in (
+        if snapshot.outdoors.pressure_pa is not None and snapshot.outdoors.pressure_pa.status in (
             DataStatus.STALE, DataStatus.INVALID, DataStatus.DISABLED
         ):
             missing.append("outdoor_pressure")

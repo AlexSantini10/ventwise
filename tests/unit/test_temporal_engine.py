@@ -302,10 +302,10 @@ def test_configured_humidity_and_co2_entry_hysteresis(kind, near, clear, expecte
     def input_at(value):
         inside = EnvironmentState(obs(22, "degC", T0),
                                   obs(value, "%", T0) if kind == "humidity" else None,
-                                  co2_ppm=obs(value, "ppm", T0) if kind == "co2" else None)
+                                  co2_ppm=obs(value, "ppmv", T0) if kind == "co2" else None)
         outside = EnvironmentState(obs(22, "degC", T0),
                                    obs(40, "%", T0) if kind == "humidity" else None,
-                                   co2_ppm=obs(400, "ppm", T0) if kind == "co2" else None)
+                                   co2_ppm=obs(400, "ppmv", T0) if kind == "co2" else None)
         return EnvironmentSnapshot(T0, (RoomState("r", inside, obs(WindowPosition.CLOSED, "window", T0)),), outside)
 
     assert decision(core.evaluate(input_at(near), SafetyEvidence())).reason_code == "hysteresis"

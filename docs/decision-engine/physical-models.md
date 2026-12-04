@@ -7,14 +7,16 @@
 | Quantity | Symbol | Core unit | Input validity |
 |---|---|---|---|
 | Dry-bulb temperature | `T` | degC (convert to K for ideal-gas equations) | finite; calculation-specific temperature range; include sensor uncertainty |
-| Relative humidity | `phi` | fraction in [0, 1] internally (convert UI percent) | finite and physical; RH is temperature-dependent |
-| Total/local absolute pressure | `p` | Pa | positive and compatible with location; distinguish local station pressure from sea-level corrected pressure |
+| Relative humidity | `phi` | percent at the domain boundary; convert to fraction in equations | finite and in [0, 100]; RH is temperature-dependent |
+| Total/local absolute pressure | `p` | Pa | supported atmospheric interval 10,000–120,000 Pa; distinguish local station pressure from sea-level corrected pressure |
 | Water-vapor partial pressure | `p_v` | Pa | 0 <= p_v < p |
-| Humidity ratio | `w` | kg water / kg dry air; display g/kg dry air | nonnegative; pressure and saturation formulation explicit |
-| CO2 mole/volume fraction | `C` | ppmv for sensor display; fraction for mass balance | finite nonnegative ppmv and correct source/unit |
+| Humidity ratio | `w` | kg water / kg dry air | nonnegative; pressure and saturation formulation explicit |
+| CO2 mole/volume fraction | `C` | ppmv | finite nonnegative ppmv and correct source/unit |
 | Airflow and zone volume | `Q`, `V` | m3/s, m3 | not currently measured by ordinary VentWise inputs; without them do not predict rate |
 
-Each calculation returns evidence status and assumption provenance as well as a value or direction. Derived quality cannot exceed the least reliable required input. `ESTIMATED` remains distinguishable from measured input. Do not assign arbitrary probabilistic confidence.
+The isolated implementation is in `src/ventwise_core/domain/physical_contracts.py` and `src/ventwise_core/calculations/psychrometrics_v2.py` / `physical_effects.py`. Each derived effect retains evidence status and assumption provenance as well as a value interval or direction. Derived quality cannot exceed the least reliable required input. `ESTIMATED` remains distinguishable from measured input. Do not assign arbitrary probabilistic confidence. The pre-existing `psychrometrics.py` remains unchanged for the active legacy path during this incremental phase.
+
+Canonical pressure is local absolute pressure in Pa; a sea-level corrected pressure is not interchangeable. `EnvironmentState` requires pressure-reference metadata whenever measured or estimated pressure is supplied; `PressureBasis` only accepts `LOCAL_ABSOLUTE` evidence. The reference fallback `101325 Pa` is marked `ESTIMATED` and must not be described as a measurement. CO2 assumptions remain `ESTIMATED` evidence with explicit provenance; missing outdoor CO2 is unknown unless the approved assumption is deliberately supplied while indoor CO2 is enabled.
 
 ## 2. Sensible heat exchange
 
@@ -53,7 +55,7 @@ This approximation is not interchangeable with humidity ratio and must not drive
 
 ### 3.2 Saturation formula and freezing convention
 
-The target reference is ASHRAE Fundamentals Chapter 1 SI saturation pressure: IAPWS-IF97 Equation (5) over liquid water for `T >= 0 degC`, and IAPWS 2008 Equation (6) over ice for `T < 0 degC`. Convert their kPa output to Pa at the boundary. Exactly 0 degC uses the water branch; below zero uses ice. This is a declared product computation convention based on the physical reference phase, not a claim that subfreezing atmospheric droplets are always ice. The equations apply only within their published temperature domains; the software must validate its narrower supported input range and reject out-of-domain values. Validate at negative, zero, positive and phase-adjacent temperatures against ASHRAE's published values. The previous liquid-water Magnus fit is not the target reference and must not be used silently below freezing.
+The implementation uses ASHRAE Fundamentals Chapter 1 SI saturation pressure: IAPWS-IF97 Equation (5) over liquid water for `T >= 0 degC`, and IAPWS 2008 Equation (6) over ice for `T < 0 degC`. The equations return kPa/Pa as specified by ASHRAE; code uses Pa. Exactly 0 degC uses the water branch; below zero uses ice. This is a declared computation convention based on the reference phase, not a claim that subfreezing atmospheric droplets are always ice. The implementation narrows the source domain to `-80 <= T <= 70 degC` and rejects out-of-range values. The prior liquid-water Magnus fit remains only in the legacy module and is not used by replacement-core moisture effects.
 
 ### 3.3 Moisture transfer direction and coupled RH
 
@@ -98,7 +100,7 @@ For independent bounded readings `x_i in [i_l,i_u]`, `x_o in [o_l,o_u]`, the dif
 
 Only a strictly positive interval establishes a positive direction; only a strictly negative interval establishes a negative direction. If it overlaps zero or the configured deadband, classify as `NEUTRAL` or `UNKNOWN` according to whether the entire range is within a known neutral band. Never round across the boundary. If correlation is known, preserve it; otherwise do not assume canceling sensor error.
 
-For psychrometric outputs, propagate intervals through temperature, RH and pressure, including uncertainty from the selected saturation equation and phase convention. A missing pressure may use the master reference pressure `101325 Pa` only with `ESTIMATED` provenance. Invalid or stale pressure is not replaced by that default. An estimated-pressure moisture interval that straddles a decision boundary is unknown for that decision.
+For psychrometric outputs, propagate bounded intervals through temperature, RH and pressure by evaluating monotonic endpoint combinations. A missing or not-configured pressure may use the master reference pressure `101325 Pa` only with `ESTIMATED` provenance; this is a point reference without an asserted sensor uncertainty interval. A supplied pressure interval is propagated. Invalid, stale or disabled configured pressure is not replaced by that default. If estimated-pressure moisture evidence overlaps a decision boundary, the physical effect is `UNKNOWN` for that comparison.
 
 Product comparison tolerances: temperature impact deadband `0.5 degC`, humidity-ratio deadband `0.5 g/kg_da`, RH comparison tolerance `3 percentage points`, CO2 dilution deadband `100 ppm`; see master section 7. These are engineering/product settings, not claims about all sensor accuracy. A known device accuracy supersedes generic comparison assumptions only through a documented combination rule. Entry/exit hysteresis is distinct from measurement uncertainty and from notification cooldown.
 
@@ -125,4 +127,8 @@ These sources were checked against the equations and caveats above on 2026-12-04
 
 ## 8. Required physical acceptance checks
 
-Independent calculation fixtures must verify unit conversion, humidity ratio, vapor pressure, RH recomputation, pressure handling, freezing reference, interval propagation and directional signs. For a legacy-formula cross-check only, at `20 C`, `50% RH`, `101.325 kPa`, the simplified liquid-water approximation gives approximately `w=7.24 g/kg_da`; at `5 C`, `90% RH`, it gives approximately `4.86 g/kg_da`. The target uses ASHRAE/IAPWS saturation equations and ideal-mixture humidity relations. ASHRAE's standard-pressure table gives saturation pressure `2.3392 kPa` at 20 C and `0.87257 kPa` at 5 C, hence vapor pressures `1.1696` and `0.785313 kPa`; compute target humidity ratio from the equation above. The numerical comparison tolerance must not exceed half the last reported table pressure digit propagated through the equation plus floating-point rounding; decision tolerance remains the configured sensor/model interval. Equality, just-inside, just-outside and uncertainty-overlap cases are required. No test may assert numeric realized temperature/RH/CO2 change from an unmeasured ventilation rate.
+Independent calculation fixtures verify units, saturation pressure, humidity ratio, vapor pressure, RH recomputation, pressure handling, water/ice branch, interval propagation and directional signs. ASHRAE's standard-pressure table gives saturation pressure `2.3392 kPa` at 20 C and `0.87257 kPa` at 5 C, and `0.61121 kPa` at 0 C. With `101.325 kPa`, ideal-mixture equations give about `0.007263 kg/kg_da` for 20 C/50% RH and `0.004858 kg/kg_da` for 5 C/90% RH. The water/ice reference fixture at -10 C is about `0.2599 kPa`. Numeric test tolerance is limited by the published table precision plus floating-point rounding; the configured decision comparison tolerance remains separate. Equality, just-inside, just-outside and uncertainty-overlap cases are required. No test asserts a realized temperature/RH/CO2 change from unmeasured ventilation flow.
+
+### Phase 2 implementation boundary
+
+The core exposes moisture-ratio contribution and the local relative-humidity derivative on the idealized adiabatic mixing path as separate `PhysicalEffect` values. The derivative is evaluated analytically for the mixing balance, with a one-sided numerical derivative of `ln(p_ws)` at the selected water/ice branch. The finite-difference step is numerical only. Any non-point input interval for this coupled derivative currently returns `UNKNOWN` rather than claiming that endpoint sampling bounds a nonlinear path. Supersaturation is retained by the psychrometric conversion and is never clipped; a supersaturated hypothetical mixture is not evidence of an achievable room state.
