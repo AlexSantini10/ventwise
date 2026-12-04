@@ -22,3 +22,7 @@ Later phases may break existing contracts as authorized. Remove score artifacts 
 ## Phase 2 implementation boundary
 
 `domain/physical_contracts.py` and `calculations/physical_effects.py` are new, standalone core modules. They coexist with the legacy `decision_contracts.py` and `decision_engine.py`; neither HA nor the active engine imports them. Observations distinguish measured, estimated, missing, stale, invalid, unconfigured and disabled states. Immutable snapshots and configurations carry room identity; need/effect/constraint/recommendation/temporal types are vocabulary only. `assess_goal` classifies a supplied need against a physical direction, without generating needs, deciding conflicts or selecting recommendations. Policy and session transitions remain later phases.
+
+## Phase 3 implementation boundary
+
+`engine/rule_engine.py` implements a separate `DecisionEngine` over the phase 2 contracts. It has pure `assess_needs`, `assess_impacts`, `assess_constraints`, and `assess_operating_constraint` functions. The engine is not imported by the active Home Assistant runtime or legacy score engine. All policy thresholds are explicit constructor inputs; the module has no score, utility, weight or wall-clock read. Its return value preserves every room result and selects a deterministic headline by protective urgency, severe-need urgency, action class and stable room ID. It emits stop-condition codes but does not manage a session lifecycle.

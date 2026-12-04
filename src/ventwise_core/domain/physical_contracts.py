@@ -58,6 +58,14 @@ class ConstraintState(str, Enum):
     CLEAR = "clear"
     BLOCKED = "blocked"
     UNKNOWN = "unknown"
+    NOT_APPLICABLE = "not_applicable"
+
+
+class ConstraintEffect(str, Enum):
+    BLOCK_OPENING = "block_opening"
+    REQUIRE_CLOSE = "require_close"
+    LIMIT_STRATEGY = "limit_strategy"
+    INFORMATIONAL = "informational"
 
 
 class RecommendationKind(str, Enum):
@@ -220,6 +228,7 @@ class Constraint:
     code: str
     state: ConstraintState
     evidence: tuple[str, ...] = ()
+    effect: ConstraintEffect = ConstraintEffect.INFORMATIONAL
 
 
 @dataclass(frozen=True, slots=True)

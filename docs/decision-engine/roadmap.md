@@ -31,3 +31,7 @@ The seven phase 1 deliverables are in this directory. The repository audit and a
 ## Phase 2 handoff
 
 The requested standalone contracts and physical primitives are implemented locally and tested in isolation. They do not consume unresolved policy thresholds and do not alter the active path. Acceptance against the authoritative master specification remains pending its source, and pressure uncertainty must be addressed before using a near-boundary moisture result to drive decisions. See `progress.md` for verification evidence.
+
+## Phase 3 handoff
+
+The current-state rule engine and executable static acceptance tests are implemented locally. Its policy is isolated from legacy scoring and Home Assistant. Full temporal session scenarios DE-014–DE-016 remain in phase 4; integration remains phase 5. Formal acceptance against the master specification is pending receipt of its source and confirmation of unresolved product choices noted in `progress.md`.
