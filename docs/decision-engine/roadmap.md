@@ -35,3 +35,7 @@ The requested standalone contracts and physical primitives are implemented local
 ## Phase 3 handoff
 
 The current-state rule engine and executable static acceptance tests are implemented locally. Its policy is isolated from legacy scoring and Home Assistant. Full temporal session scenarios DE-014–DE-016 remain in phase 4; integration remains phase 5. Formal acceptance against the master specification is pending receipt of its source and confirmation of unresolved product choices noted in `progress.md`.
+
+## Phase 4 handoff
+
+The standalone temporal reconciler and deterministic sequence tests implement observed session lifecycle, explicit deadlines and stabilization. DE-014 and DE-015 are executable; DE-016 has static uncertainty and temporal oscillation coverage. The active HA adapter is unchanged. Formal acceptance against the missing master source and integration/persistence migration remain outstanding.

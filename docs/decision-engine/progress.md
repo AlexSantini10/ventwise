@@ -5,8 +5,8 @@ These documents are the persistent context for subsequent development sessions. 
 ## Current status
 
 - **Initialization:** Local documentation prepared; not committed or pushed.
-- **Current phase:** 1 — Repository Audit & Behavioral Specification (draft; acceptance blocked by missing master source and unresolved product policy).
-- **Implementation:** Not started; explicitly out of scope for initialization.
+- **Current phase:** 4 — Temporal Reasoning implemented locally; phase 1 master-source acceptance remains open.
+- **Implementation:** Standalone phases 2–4 implemented; active HA path still uses the legacy engine.
 - **Master specification source:** Not available in the initializing session. `master-specification.md` records this limitation and awaits the supplied source.
 
 ## Design decisions
@@ -57,3 +57,16 @@ These documents are the persistent context for subsequent development sessions. 
 - Static cases DE-001–DE-013 and DE-017–DE-020 are covered where their expected action is specified. DE-014 and DE-015 require session lifecycle, and DE-016's static uncertainty portion is covered; full hysteresis belongs to phase 4. DE-005's conditional alternative is recorded in `decision-policy.md`.
 - Focused validation: 92 tests passed across new acceptance, phase 2 physical, legacy engine and pipeline suites, with the preexisting local `asyncio_mode` plugin warning. Localization `--strict` passed. `git diff --check` passed for tracked changes. HA/Docker full suite not run in this phase; new untracked files are not included in ordinary Git diff checks.
 - Open: missing authoritative master source; owner decisions on tradeoffs and default/configuration values; pressure uncertainty near moisture boundaries; phase 4 session termination and stability; supported-environment full regression run.
+
+## Phase 4 local work (not remote completion)
+
+- Added `src/ventwise_core/engine/temporal_engine.py`: immutable previous/next memory, pending proposals, observed sessions, separate strategy, stop requests, source freshness and explicit reevaluation deadline. It wraps the phase 3 engine and has no Home Assistant dependency or implicit clock access.
+- Added `tests/unit/test_temporal_engine.py` before implementation; the first run failed at import as expected. Deterministic sequences cover DE-014, DE-015, DE-016 and ignored/delayed interventions, autonomous contact changes, weather urgency, objective completion, sensor loss, operating limit, strategy switch, advisory mode, restart, duplicate/out-of-order updates and invalid timestamps.
+- Semantics: session duration starts at verified OPEN transition observation. Initial open after restart has unknown opening time; `detected_at` is never substituted for `opened_at`. CLOSE remains a request until contact confirms CLOSED. Maximum bounded duration is a precautionary limit, not a predicted optimum. Ordinary hold and need hysteresis are distinct from notification delivery filters.
+- Verification and residual risks are recorded in the final phase 4 handoff below.
+
+## Phase 4 handoff
+
+- Master specification remains a placeholder. Temporal parameter values and unresolved phase 1 product policy cannot be reconciled with an authoritative source yet.
+- Phase 5 must define persistence projection, timestamp migration and HA scheduling of `next_reevaluation_at`. It must not serialize raw snapshots with private source identifiers or treat advisory reminders as observed sessions.
+- Final phase 4 checks: 114 focused tests passed across temporal, static acceptance, physical, psychrometric and legacy decision suites; `python scripts/check_localization.py --strict` passed; `python -m compileall` for the new module passed; `git diff --check` reported no whitespace errors for tracked files. The preexisting local `asyncio_mode` warning remains. The full HA/Docker suite was not run in this phase; new untracked files are not included in ordinary Git diff checks.

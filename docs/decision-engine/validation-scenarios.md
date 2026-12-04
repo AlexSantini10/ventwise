@@ -39,3 +39,7 @@ These are normative examples written before implementation. `safe` means verifie
 10. Permuting rooms cannot change per-room results; aggregate tie resolution uses stable identifiers.
 
 Before implementation, replace symbolic policy parameters with owner-approved configuration/defaults and freeze this suite. Any changed expectation requires a documented specification amendment with rationale, never a test adjustment made solely to match code.
+
+## Phase 4 executable mapping
+
+`tests/unit/test_temporal_engine.py` implements controlled-time sequences for DE-014 (exact bounded deadline and observed closure), DE-015 (closure clears a session and a new opening requires configured stability), and DE-016 (threshold oscillation remains pending). Additional sequences cover ignored and delayed recommendations, spontaneous contact changes, weather priority, emerging worsening, sensor-loss grace, contactless advice, restart with unknown opening time, strategy changes, duplicate and out-of-order events, future-dated sources, operating boundaries and invalid restored state. The fixtures supply explicit policy numbers to exercise boundaries; these numbers are test inputs, not endorsed defaults or universal limits.

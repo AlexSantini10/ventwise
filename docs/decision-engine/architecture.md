@@ -26,3 +26,7 @@ Later phases may break existing contracts as authorized. Remove score artifacts 
 ## Phase 3 implementation boundary
 
 `engine/rule_engine.py` implements a separate `DecisionEngine` over the phase 2 contracts. It has pure `assess_needs`, `assess_impacts`, `assess_constraints`, and `assess_operating_constraint` functions. The engine is not imported by the active Home Assistant runtime or legacy score engine. All policy thresholds are explicit constructor inputs; the module has no score, utility, weight or wall-clock read. Its return value preserves every room result and selects a deterministic headline by protective urgency, severe-need urgency, action class and stable room ID. It emits stop-condition codes but does not manage a session lifecycle.
+
+## Phase 4 temporal boundary
+
+`engine/temporal_engine.py` reconciles phase 3 decisions with immutable prior state. It owns observation chronology, pending recommendations, observed sessions, strategy changes, stop requests and reevaluation deadlines. It does not own notification cooldown, physical actuation, HA event subscriptions or persistence serialization. The observed contact remains the only evidence of a physical opening/closure; a recommendation is never used as that evidence.
