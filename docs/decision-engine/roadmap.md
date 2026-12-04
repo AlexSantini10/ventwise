@@ -36,8 +36,8 @@ Historical phase 2 handoff: standalone contracts and physical primitives were im
 
 ## Phase 3 handoff
 
-**Current phase 3 result:** the standalone current-state engine implements needs, directional effects, current/forecast safety constraints, categorical conflicts, recommendations, and deterministic multi-room results. Static DE scenarios are fixed in executable tests before policy edits. The engine is not connected to active Home Assistant runtime. Phase 4 owns hysteresis/session lifecycle; phase 5 owns Home Assistant integration and legacy removal. See `progress.md` for verification and remaining limitations.
+**Current phase 3 result:** the standalone current-state engine implements needs, directional effects, current/forecast safety constraints, categorical conflicts, recommendations, and deterministic multi-room results. Static DE scenarios have independent executable oracles and temporal sequence scenarios exercise the phase 4 lifecycle. Neither core is connected to active Home Assistant runtime. Phase 5 owns persistence, timer integration and legacy removal. See `progress.md` for verification and remaining limitations.
 
 ## Phase 4 handoff
 
-Historical phase 4 handoff: the standalone temporal reconciler and deterministic sequence tests exist locally; active HA adapter and persistence remain unchanged. Review those implementations against the current temporal contract and acceptance scenarios before phase 5 integration.
+**Current phase 4 result:** the standalone temporal reconciler tracks issued recommendations, observed contact, observed sessions, bounded caps, grace periods, hysteresis, out-of-order events and reevaluation deadlines. Fixed-time temporal sequence tests pass. No Home Assistant runtime or persistence wiring has been added; those are phase 5 deliverables. See `progress.md` for final verification evidence and limitations.

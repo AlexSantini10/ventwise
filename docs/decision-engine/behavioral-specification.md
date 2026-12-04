@@ -100,3 +100,7 @@ Every delivered or suppressed result references the unchanged environmental deci
 Each result must expose room ID, evaluation time, action, strategy, urgency, observed contact state, needs/severity, directional effects, constraints, selected rule, reason codes, assumptions, source quality, stop conditions, session identity/status, and earliest next reevaluation. Localized text explains what evidence was measured or assumed and why an action was allowed or blocked.
 
 The initial numeric policy defaults are those explicitly listed in master specification section 7. They are product defaults and need empirical review; do not recast them as physical law. Before implementation freezes public behavior, resolve and record: categorical classification of any exact boundary condition not already defined by section 7; which source channels are mandatory for each safety mode; whether contactless bounded reminders require successful notification delivery; and how materially conflicting high non-CO2 needs are categorized when neither bounded strategy avoids worsening. If no approved rule resolves such a conflict, the specified result is `NONE/conflict`, not an invented tie-break.
+
+## Temporal implementation status
+
+Phase 4 implements the explicit temporal contract in `temporal-model.md` as a pure wrapper around the current-state evaluator. Recommendations expire independently of observed window state; sessions start and end only from valid contact observations. Timers, persistence and delivery state remain adapter responsibilities for phase 5.

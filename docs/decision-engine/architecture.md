@@ -1,6 +1,6 @@
 # Target decision architecture
 
-**Phase:** 1 design contract; phases 2 and 3 implemented locally as isolated pure-core modules. The new current-state engine remains disconnected from the active Home Assistant runtime, which still uses `engine/decision_engine.py` until phase 5.
+**Phase:** phases 1-4 design and isolated pure-core work are complete locally. The current-state and temporal engines remain disconnected from the active Home Assistant runtime, which still uses `engine/decision_engine.py` until phase 5.
 
 ## 1. Dependency direction and data flow
 
@@ -93,3 +93,7 @@ Public HA contracts, entity IDs, config entry schema, persistence and translatio
 - Master section 12 → HA coordinator, entity and independent delivery boundaries.
 - Master section 13 → breaking migration and obsolete-entity handling, phase 5.
 - `repository-audit.md` identifies the observed legacy path; `behavioral-specification.md`, `decision-policy.md`, `physical-models.md`, `temporal-model.md`, and `validation-scenarios.md` are the independent acceptance contract.
+
+## Phase 4 runtime boundary
+
+`engine/temporal_engine.py` consumes the phase 3 `DecisionEngine`, an immutable snapshot, explicit safety evidence, explicit temporal policy, and optional previous `TemporalMemory`. It returns decisions, updated per-room state and the earliest `next_reevaluation_at`. All clock reads and timers remain outside the core. The in-memory state contract is not yet a persistence format; phase 5 must define validation, versioning, restore and HA scheduling before wiring it to a coordinator.
