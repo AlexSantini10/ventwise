@@ -27,9 +27,6 @@ from custom_components.ventwise.configuration.configuration_helpers import (  # 
     build_settings_schema,
     build_unit_schema,
 )
-from custom_components.ventwise.const import (  # noqa: E402
-    CONF_DIAGNOSTIC_NOTIFICATION_LEVEL,
-)
 from scripts.ui_translation_contract import selector_option_ids, schema_field_ids  # noqa: E402
 
 
@@ -99,35 +96,6 @@ def test_every_schema_field_has_a_localized_label(locale: str) -> None:
 
 
 @pytest.mark.parametrize("locale", LOCALES)
-def test_selector_options_have_localized_labels(locale: str) -> None:
-    translations = _load(locale)
-    schema = build_config_schema({})
-    entry = next(
-        key for key in schema.schema
-        if getattr(key, "schema", key) == CONF_DIAGNOSTIC_NOTIFICATION_LEVEL
-    )
-    options = set(selector_option_ids(schema, CONF_DIAGNOSTIC_NOTIFICATION_LEVEL))
-    labels = translations["selector"]["diagnostic_notification_level"]["options"]
-    missing = sorted(option for option in options if not labels.get(option))
-    assert not missing, f"{locale} is missing selector labels: {missing}"
-
-
-def test_selector_options_are_declared_in_the_source_catalog() -> None:
-    source = json.loads(
-        (
-            Path(__file__).parents[2]
-            / "custom_components"
-            / "ventwise"
-            / "strings.json"
-        ).read_text(encoding="utf-8")
-    )
-    assert source["selector"]["diagnostic_notification_level"]["options"] == {
-        "essential": "Essential",
-        "diagnostic": "Diagnostic",
-    }
-
-
-@pytest.mark.parametrize("locale", LOCALES)
 def test_menu_options_have_localized_labels(locale: str) -> None:
     translations = _load(locale)
     missing: list[str] = []
@@ -149,10 +117,7 @@ def test_split_options_schemas_do_not_expose_unrelated_fields(schema_name: str) 
     expected_groups = {
         "comfort": {
             "target_temperature_c",
-            "auto_comfort_temperature",
             "target_humidity_percent",
-            "stability_minutes",
-            "soft_outdoor_threshold_c",
             "co2_enabled",
             "co2_entity_id",
             "co2_threshold_ppm",
@@ -160,9 +125,7 @@ def test_split_options_schemas_do_not_expose_unrelated_fields(schema_name: str) 
         "notifications": {
             "notification_device_id",
             "home_assistant_notification_enabled",
-            "diagnostic_notification_level",
-            "debug_mode_enabled",
-            "safety_bypass_quiet_hours",
+            "notification_enabled",
             "cooldown_minutes",
         },
         "overrides": {
@@ -172,7 +135,7 @@ def test_split_options_schemas_do_not_expose_unrelated_fields(schema_name: str) 
             "wind_speed_override",
             "outdoor_temperature_entity_id",
             "outdoor_humidity_entity_id",
-                "wind_speed_entity_id",
+            "wind_speed_entity_id",
         },
     }
     assert fields == expected_groups[schema_name]

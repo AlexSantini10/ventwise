@@ -41,3 +41,7 @@ Historical phase 2 handoff: standalone contracts and physical primitives were im
 ## Phase 4 handoff
 
 **Current phase 4 result:** the standalone temporal reconciler tracks issued recommendations, observed contact, observed sessions, bounded caps, grace periods, hysteresis, out-of-order events and reevaluation deadlines. Fixed-time temporal sequence tests pass. No Home Assistant runtime or persistence wiring has been added; those are phase 5 deliverables. See `progress.md` for final verification evidence and limitations.
+
+## Phase 5 handoff (in progress)
+
+The implementation is being integrated into the active Home Assistant path and the old scoring modules/configuration are being removed. Do not treat phase 5 as accepted until the complete canonical suite and the runtime acceptance criteria pass. Current verified test and search results are recorded in `progress.md`.

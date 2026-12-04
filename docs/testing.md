@@ -18,8 +18,8 @@ the core engine and the Home Assistant runtime layer.
 ### Seasonal behavior
 
 - summer scenario with outside cooler
-- summer scenario with outside warm but still better perceived
-- winter scenario with outside warmer and more comfortable
+- summer scenario with raw temperature and humidity effects assessed separately
+- winter scenario with outside warmer or colder and explicit effect conflicts
 - winter scenario with no real benefit
 
 ### Noise control
@@ -28,13 +28,13 @@ the core engine and the Home Assistant runtime layer.
 - cooldown works
 - quiet hours block notifications correctly
 - short-lived spikes do not trigger alerts
-- persisted runtime markers survive a restart
+- notification deduplication markers survive restart; observed sessions are reconciled without inferred duration
 
 ## Test Types
 
-- `tests/unit/`: pure decision-engine, psychrometric, runtime parsing, sensor aggregation, package, and runner tests
+- `tests/unit/`: independent needs, effects, constraint, physical, temporal, notification-policy, runtime-adapter, package, and runner tests
 - `tests/integration/`: configuration, entities, coordinator, notifications, translations, and Home Assistant framework tests
-- `tests/system/`: end-to-end user journeys from submitted setup data to advice
+- `tests/system/`: end-to-end journeys from normalized HA observations through the core to localized advice
 
 Every user-visible behavior change needs a focused regression in the narrowest
 layer that proves it; use integration or system tests when Home Assistant state
@@ -62,13 +62,13 @@ installed in CI.
 - multi-room evaluation with rooms treated independently
 - configured window contacts suppress only advice already satisfied; multiple
   contacts aggregate deterministically
-- quiet hours and cooldown gate notification delivery without changing the core recommendation
-- safety notifications bypass stability and cooldown, respect quiet hours by default, and optionally bypass quiet hours when configured
-- identical safety notifications remain deduplicated even when the safety quiet-hours bypass is enabled
+- quiet hours and cooldown gate ordinary delivery without changing the core recommendation
+- protective notifications bypass ordinary persistence, cooldown, and quiet hours, while respecting disabled delivery and unavailable channels
+- identical active recommendations are deduplicated, including across restart
 - Home Assistant state events trigger one eligible notification, suppress
   duplicates, and use the configured notify service target
-- persisted state is reloaded after restart
-- debug attributes expose summary and per-room details
+- notification markers are restored after restart and sessions reconcile from current contact observations
+- recommendation attributes expose needs, effects, constraints, data quality, session and stop state
 - every configuration save completes only after the entry reload and entity states
   expose the new settings; no previous sensor value may remain visible
 - verify the same behavior for Options Flow settings and direct switch, number,
@@ -164,8 +164,8 @@ The sandbox automatically provisions adjustable test fixtures:
 VentWise is configured automatically on the first Lab startup with a two-room
 test entry. Change the helpers from the **VentWise Test Lab** sidebar dashboard
 to create repeatable open, close, humidity, CO₂, wind, and multiple-window
-scenarios. The dashboard displays the resulting recommendation, score, reason,
-active flag, and aggregate window state for each room.
+scenarios. The dashboard displays the resulting recommendation, reason, needs, constraints,
+and observed window state for each room.
 
 The Lab also provisions a **VentWise Units Lab** entry and sidebar dashboard.
 Its adjustable helpers use Kelvin for temperature, ratio for humidity, and
@@ -175,7 +175,7 @@ the converted canonical values (Â°C, %, and m/s).
 For immediate use, the first dashboard control is **Ricevi consiglio ora**: it
 waits for pending Home Assistant state updates, refreshes the evaluation, and
 creates a persistent notification with the current result. The same screen
-offers quick window toggles, integration, notification, automatic-comfort and
+offers quick window toggles, integration, notification, and
 quiet-hours controls, and the quiet-hours time range.
 
 For the window-contact regression scenario, keep all contacts closed, make a
@@ -184,14 +184,13 @@ one bedroom contact and press it again: the room must not be advised to open a
 window that is already open. Repeat with the other bedroom contact to verify
 the multi-contact aggregate.
 
-`tests/system/test_user_journey.py` covers the automated path from the submitted setup
-data through room sensor readings, scoring, and the Italian explanation shown to
-the user. It runs in the Home Assistant CI job.
+`tests/system/test_user_journey.py` covers normalized room/outdoor observations,
+the standalone decision core, and localized recommendation text.
 
 ## Expectations
 
 - keep the reusable core fully testable without Home Assistant
-- add a focused regression test for every new scoring rule
+- add an independent regression test for every new categorical policy rule
 - prefer parametrized tests for scenario matrices
 - keep runtime helper tests small and deterministic
 - use `docs/project-rules.md` as the pre-merge checklist for quality gates and

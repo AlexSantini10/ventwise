@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import custom_components.ventwise as ventwise_integration
 from custom_components.ventwise import async_migrate_entry
 from custom_components.ventwise.const import (
     CONF_CO2_ENABLED,
@@ -16,12 +17,13 @@ from custom_components.ventwise.const import (
     CONF_ROOM_NAME,
     CONF_ROOM_TEMPERATURE_ENTITY_ID,
     CONF_ROOMS,
-    CONF_SAFETY_BYPASS_QUIET_HOURS,
     CONF_NOTIFICATION_DEVICE_ID,
-    CONF_RUNTIME_LAST_ACTION_SIGNATURE,
-    CONF_RUNTIME_LAST_NOTIFICATION_AT,
-    CONF_RUNTIME_STATE,
 )
+
+
+@pytest.fixture(autouse=True)
+def _skip_real_registry_removal(monkeypatch):
+    monkeypatch.setattr(ventwise_integration, "_remove_legacy_entity_registry_entries", lambda *_args: None)
 
 
 class _FakeConfigEntries:
@@ -50,53 +52,52 @@ def test_migration_preserves_settings_and_notification_devices() -> None:
         data={
             "target_temperature_c": 21.0,
             CONF_NOTIFICATION_DEVICE_ID: ["device-alice", "device-bob"],
-            CONF_RUNTIME_LAST_ACTION_SIGNATURE: ["open", "Bedroom"],
+            "last_action_signature": ["open", "Bedroom"],
         },
         options={
             "target_temperature_c": 22.0,
-            CONF_RUNTIME_LAST_NOTIFICATION_AT: "2026-09-05T10:15:00+00:00",
+            "last_notification_at": "2026-09-05T10:15:00+00:00",
         },
     )
 
     assert asyncio.run(async_migrate_entry(hass, entry)) is True
-    assert entry.version == 7
+    assert entry.version == 8
     assert entry.data == {
         "target_temperature_c": 21.0,
         CONF_NOTIFICATION_DEVICE_ID: ["device-alice", "device-bob"],
     }
     assert entry.options["target_temperature_c"] == 22.0
-    assert entry.options[CONF_RUNTIME_STATE] == {
-        CONF_RUNTIME_LAST_ACTION_SIGNATURE: ["open", "Bedroom"],
-        CONF_RUNTIME_LAST_NOTIFICATION_AT: "2026-09-05T10:15:00+00:00",
-    }
-    assert entry.options[CONF_SAFETY_BYPASS_QUIET_HOURS] is False
+    assert "_runtime_state" not in entry.options
+    assert "last_action_signature" not in entry.data
+    assert "last_notification_at" not in entry.options
+    assert entry.options["cooldown_minutes"] == 30
+    assert entry.options["notification_enabled"] is True
 
 
 def test_migration_rejects_a_future_entry_version(caplog: pytest.LogCaptureFixture) -> None:
     hass = SimpleNamespace(config_entries=_FakeConfigEntries())
-    entry = _entry(version=8, data={}, options={})
+    entry = _entry(version=9, data={}, options={})
 
     assert asyncio.run(async_migrate_entry(hass, entry)) is False
     assert hass.config_entries.updates == []
     assert "unsupported future version" in caplog.text
 
 
-def test_migration_keeps_current_runtime_state_and_unknown_option_data() -> None:
-    """Version-two entries remain usable even when optional legacy data is sparse."""
+def test_migration_removes_legacy_runtime_but_preserves_unknown_option_data() -> None:
+    """Legacy session/action markers are not carried into the temporal core."""
 
     hass = SimpleNamespace(config_entries=_FakeConfigEntries())
     entry = _entry(
         version=2,
         data={"legacy_data": "kept"},
-        options={CONF_RUNTIME_STATE: {"future_marker": "kept"}, "future_option": True},
+        options={"_runtime_state": {"future_marker": "stale"}, "future_option": True},
     )
 
     assert asyncio.run(async_migrate_entry(hass, entry)) is True
-    assert entry.version == 7
+    assert entry.version == 8
     assert entry.data == {"legacy_data": "kept"}
-    assert entry.options[CONF_RUNTIME_STATE] == {"future_marker": "kept"}
+    assert "_runtime_state" not in entry.options
     assert entry.options["future_option"] is True
-    assert entry.options[CONF_SAFETY_BYPASS_QUIET_HOURS] is False
 
 
 def test_migration_moves_legacy_global_co2_to_each_room() -> None:
@@ -155,7 +156,7 @@ def test_migration_removes_legacy_room_automations_and_warns(
     with caplog.at_level("WARNING"):
         assert asyncio.run(async_migrate_entry(hass, entry)) is True
 
-    assert entry.version == 7
+    assert entry.version == 8
     assert entry.options[CONF_ROOMS] == [
         {
             CONF_ROOM_NAME: "Bedroom",
@@ -189,7 +190,7 @@ def test_migration_converts_macro_rooms_without_changing_room_ids() -> None:
     assert asyncio.run(async_migrate_entry(hass, entry)) is True
 
     room = entry.options[CONF_ROOMS][0]
-    assert entry.version == 7
+    assert entry.version == 8
     assert room["kind"] == "room"
     assert room["room_id"] == "upstairs"
     assert room["co2_entity_id"] == "sensor.upstairs_co2"

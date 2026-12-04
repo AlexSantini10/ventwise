@@ -27,15 +27,12 @@ from homeassistant.helpers.selector import (
 
 from ..const import (
     CONF_COOLDOWN_MINUTES,
-    CONF_AUTO_COMFORT_TEMPERATURE,
     CONF_CO2_ENABLED,
     CONF_CO2_ENTITY_ID,
     CONF_CO2_THRESHOLD_PPM,
-    CONF_DIAGNOSTIC_NOTIFICATION_LEVEL,
-    CONF_DEBUG_MODE_ENABLED,
     CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED,
-    CONF_SAFETY_BYPASS_QUIET_HOURS,
     CONF_NOTIFICATION_DEVICE_ID,
+    CONF_NOTIFICATION_ENABLED,
     LAB_NOTIFICATION_ENTITY_ID,
     CONF_OUTDOOR_WEATHER_ENTITY_ID,
     CONF_OUTDOOR_HUMIDITY_ENTITY_ID,
@@ -59,15 +56,11 @@ from ..const import (
     CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE,
     CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED,
     CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C,
-    CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-    CONF_ROOM_ACTION_LOCKOUT_MINUTES,
     CONF_ROOM_TEMPERATURE_ENTITY_ID,
     CONF_ROOM_TEMPERATURE_UNIT,
     CONF_ROOM_HUMIDITY_UNIT,
     CONF_ROOM_CO2_UNIT,
     CONF_ROOMS,
-    CONF_SOFT_OUTDOOR_THRESHOLD_C,
-    CONF_STABILITY_MINUTES,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_TARGET_TEMPERATURE_C,
     CONF_TEMPERATURE_UNIT,
@@ -78,20 +71,9 @@ from ..const import (
     CONF_WIND_SPEED_SOURCE,
     DEFAULT_COOLDOWN_MINUTES,
     DEFAULT_CO2_THRESHOLD_PPM,
-    DEFAULT_DIAGNOSTIC_NOTIFICATION_LEVEL,
-    DEFAULT_DEBUG_MODE_ENABLED,
-    DEFAULT_AUTO_COMFORT_TEMPERATURE,
-    DEFAULT_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-    DEFAULT_ROOM_ACTION_LOCKOUT_MINUTES,
-    DEFAULT_MINIMUM_SCORE,
-    DEFAULT_SOFT_OUTDOOR_THRESHOLD_C,
-    DEFAULT_STABILITY_MINUTES,
-    DEFAULT_SAFETY_BYPASS_QUIET_HOURS,
     DEFAULT_TARGET_TEMPERATURE_C,
     DEFAULT_TEMPERATURE_UNIT,
     DEFAULT_WIND_SPEED_UNIT,
-    DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC,
-    DIAGNOSTIC_NOTIFICATION_LEVEL_ESSENTIAL,
     OUTDOOR_SOURCE_FORECAST,
     OUTDOOR_SOURCE_OVERRIDE,
 )
@@ -276,51 +258,17 @@ def build_config_schema(defaults: Mapping[str, object], hass=None, *, include_un
                 ),
             ),
             vol.Required(
-                CONF_AUTO_COMFORT_TEMPERATURE,
-                default=defaults.get(
-                    CONF_AUTO_COMFORT_TEMPERATURE, DEFAULT_AUTO_COMFORT_TEMPERATURE
-                ),
-            ): cv.boolean,
-            vol.Required(
                 CONF_TARGET_HUMIDITY_PERCENT,
                 default=defaults.get(CONF_TARGET_HUMIDITY_PERCENT, 50.0),
             ): vol.All(vol.Coerce(float), vol.Range(min=MIN_TARGET_HUMIDITY_PERCENT, max=MAX_TARGET_HUMIDITY_PERCENT)),
             vol.Required(
-                CONF_STABILITY_MINUTES,
-                default=defaults.get(CONF_STABILITY_MINUTES, DEFAULT_STABILITY_MINUTES),
-            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_DURATION_MINUTES, max=MAX_DURATION_MINUTES)),
-            vol.Required(
                 CONF_NOTIFICATION_DEVICE_ID,
                 default=_notification_device_defaults(defaults, hass),
             ): _notification_device_selector(hass),
+            vol.Required(CONF_NOTIFICATION_ENABLED, default=defaults.get(CONF_NOTIFICATION_ENABLED, False)): cv.boolean,
             vol.Required(
                 CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED,
                 default=defaults.get(CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED, False),
-            ): cv.boolean,
-            vol.Required(
-                CONF_SAFETY_BYPASS_QUIET_HOURS,
-                default=defaults.get(
-                    CONF_SAFETY_BYPASS_QUIET_HOURS,
-                    DEFAULT_SAFETY_BYPASS_QUIET_HOURS,
-                ),
-            ): cv.boolean,
-            vol.Required(
-                CONF_DIAGNOSTIC_NOTIFICATION_LEVEL,
-                default=defaults.get(
-                    CONF_DIAGNOSTIC_NOTIFICATION_LEVEL,
-                    DEFAULT_DIAGNOSTIC_NOTIFICATION_LEVEL,
-                ),
-            ): SelectSelector(
-                SelectSelectorConfig(
-                    options=[
-                        DIAGNOSTIC_NOTIFICATION_LEVEL_ESSENTIAL,
-                        DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC,
-                    ]
-                )
-            ),
-            vol.Required(
-                CONF_DEBUG_MODE_ENABLED,
-                default=defaults.get(CONF_DEBUG_MODE_ENABLED, DEFAULT_DEBUG_MODE_ENABLED),
             ): cv.boolean,
             vol.Required(
                 CONF_CO2_THRESHOLD_PPM,
@@ -496,27 +444,8 @@ def build_basic_options_schema(defaults: Mapping[str, object], hass=None) -> vol
 def build_advanced_options_schema(defaults: Mapping[str, object]) -> vol.Schema:
     """Create the advanced settings schema."""
 
-    selected_temperature_unit = temperature_unit(defaults.get(CONF_TEMPERATURE_UNIT))
     return vol.Schema(
         {
-            vol.Required(
-                CONF_AUTO_COMFORT_TEMPERATURE,
-                default=defaults.get(
-                    CONF_AUTO_COMFORT_TEMPERATURE, DEFAULT_AUTO_COMFORT_TEMPERATURE
-                ),
-            ): cv.boolean,
-            vol.Required(
-                CONF_SOFT_OUTDOOR_THRESHOLD_C,
-                default=temperature_from_celsius(float(defaults.get(
-                    CONF_SOFT_OUTDOOR_THRESHOLD_C, DEFAULT_SOFT_OUTDOOR_THRESHOLD_C
-                )), selected_temperature_unit),
-            ): vol.All(
-                vol.Coerce(float),
-                vol.Range(
-                    min=temperature_from_celsius(MIN_OUTDOOR_OVERRIDE_TEMPERATURE_C, selected_temperature_unit),
-                    max=temperature_from_celsius(MAX_OUTDOOR_OVERRIDE_TEMPERATURE_C, selected_temperature_unit),
-                ),
-            ),
             vol.Required(
                 CONF_COOLDOWN_MINUTES,
                 default=defaults.get(CONF_COOLDOWN_MINUTES, DEFAULT_COOLDOWN_MINUTES),
@@ -556,20 +485,15 @@ def _select_schema_fields(schema: vol.Schema, names: set[str]) -> dict[object, o
 
 COMFORT_FIELDS = {
     CONF_TARGET_TEMPERATURE_C,
-    CONF_AUTO_COMFORT_TEMPERATURE,
     CONF_TARGET_HUMIDITY_PERCENT,
-    CONF_STABILITY_MINUTES,
-    CONF_SOFT_OUTDOOR_THRESHOLD_C,
     CONF_CO2_ENABLED,
     CONF_CO2_ENTITY_ID,
     CONF_CO2_THRESHOLD_PPM,
 }
 NOTIFICATION_FIELDS = {
     CONF_NOTIFICATION_DEVICE_ID,
+    CONF_NOTIFICATION_ENABLED,
     CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED,
-    CONF_DIAGNOSTIC_NOTIFICATION_LEVEL,
-    CONF_DEBUG_MODE_ENABLED,
-    CONF_SAFETY_BYPASS_QUIET_HOURS,
     CONF_COOLDOWN_MINUTES,
 }
 OVERRIDE_FIELDS = {
@@ -706,20 +630,6 @@ def build_room_schema(
             ): EntitySelector(
                 EntitySelectorConfig(domain="binary_sensor", multiple=True)
             ),
-            vol.Required(
-                CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-                default=defaults.get(
-                    CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-                    DEFAULT_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-                ),
-            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_DURATION_MINUTES, max=MAX_DURATION_MINUTES)),
-            vol.Required(
-                CONF_ROOM_ACTION_LOCKOUT_MINUTES,
-                default=defaults.get(
-                    CONF_ROOM_ACTION_LOCKOUT_MINUTES,
-                    DEFAULT_ROOM_ACTION_LOCKOUT_MINUTES,
-                ),
-            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_DURATION_MINUTES, max=MAX_DURATION_MINUTES)),
         }
     )
 
@@ -736,11 +646,6 @@ def normalize_basic_config(user_input: Mapping[str, object]) -> dict[str, object
     if CONF_TARGET_TEMPERATURE_C in data:
         value_c = temperature_to_celsius(float(data.get(CONF_TARGET_TEMPERATURE_C)), data[CONF_TEMPERATURE_UNIT])
         data[CONF_TARGET_TEMPERATURE_C] = _normalize_float(value_c, CONF_TARGET_TEMPERATURE_C, MIN_TARGET_TEMPERATURE_C, MAX_TARGET_TEMPERATURE_C)
-    data[CONF_AUTO_COMFORT_TEMPERATURE] = _normalize_bool(
-        data.get(CONF_AUTO_COMFORT_TEMPERATURE),
-        CONF_AUTO_COMFORT_TEMPERATURE,
-        default=DEFAULT_AUTO_COMFORT_TEMPERATURE,
-    )
     if CONF_TARGET_HUMIDITY_PERCENT in data:
         data[CONF_TARGET_HUMIDITY_PERCENT] = _normalize_float(
             data.get(CONF_TARGET_HUMIDITY_PERCENT),
@@ -748,41 +653,17 @@ def normalize_basic_config(user_input: Mapping[str, object]) -> dict[str, object
             MIN_TARGET_HUMIDITY_PERCENT,
             MAX_TARGET_HUMIDITY_PERCENT,
         )
-    if CONF_STABILITY_MINUTES in data:
-        data[CONF_STABILITY_MINUTES] = _normalize_int(
-            data.get(CONF_STABILITY_MINUTES),
-            CONF_STABILITY_MINUTES,
-            MIN_DURATION_MINUTES,
-            MAX_DURATION_MINUTES,
-        )
     notification_device_ids = _normalize_notification_device_ids(
         data.get(CONF_NOTIFICATION_DEVICE_ID)
     )
     data[CONF_NOTIFICATION_DEVICE_ID] = notification_device_ids
+    data[CONF_NOTIFICATION_ENABLED] = _normalize_bool(
+        data.get(CONF_NOTIFICATION_ENABLED), CONF_NOTIFICATION_ENABLED, default=False
+    )
     data[CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED] = _normalize_bool(
         data.get(CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED),
         CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED,
         default=False,
-    )
-    data[CONF_SAFETY_BYPASS_QUIET_HOURS] = _normalize_bool(
-        data.get(CONF_SAFETY_BYPASS_QUIET_HOURS),
-        CONF_SAFETY_BYPASS_QUIET_HOURS,
-        default=DEFAULT_SAFETY_BYPASS_QUIET_HOURS,
-    )
-    level = data.get(
-        CONF_DIAGNOSTIC_NOTIFICATION_LEVEL,
-        DEFAULT_DIAGNOSTIC_NOTIFICATION_LEVEL,
-    )
-    if level not in {
-        DIAGNOSTIC_NOTIFICATION_LEVEL_ESSENTIAL,
-        DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC,
-    }:
-        raise ConfigValidationError(CONF_DIAGNOSTIC_NOTIFICATION_LEVEL)
-    data[CONF_DIAGNOSTIC_NOTIFICATION_LEVEL] = level
-    data[CONF_DEBUG_MODE_ENABLED] = _normalize_bool(
-        data.get(CONF_DEBUG_MODE_ENABLED),
-        CONF_DEBUG_MODE_ENABLED,
-        default=DEFAULT_DEBUG_MODE_ENABLED,
     )
     data[CONF_CO2_ENABLED] = _normalize_bool(
         data.get(CONF_CO2_ENABLED), CONF_CO2_ENABLED, default=False
@@ -864,16 +745,6 @@ def normalize_advanced_config(user_input: Mapping[str, object]) -> dict[str, obj
     """Normalize advanced flow data for storage."""
 
     data = dict(user_input)
-    data[CONF_AUTO_COMFORT_TEMPERATURE] = _normalize_bool(
-        data.get(CONF_AUTO_COMFORT_TEMPERATURE),
-        CONF_AUTO_COMFORT_TEMPERATURE,
-        default=DEFAULT_AUTO_COMFORT_TEMPERATURE,
-    )
-    selected_temperature_unit = temperature_unit(data.get(CONF_TEMPERATURE_UNIT))
-    data[CONF_SOFT_OUTDOOR_THRESHOLD_C] = _normalize_float(
-        temperature_to_celsius(float(data.get(CONF_SOFT_OUTDOOR_THRESHOLD_C)), selected_temperature_unit),
-        CONF_SOFT_OUTDOOR_THRESHOLD_C, MIN_OUTDOOR_OVERRIDE_TEMPERATURE_C, MAX_OUTDOOR_OVERRIDE_TEMPERATURE_C,
-    )
     data[CONF_COOLDOWN_MINUTES] = _normalize_int(
         data.get(CONF_COOLDOWN_MINUTES),
         CONF_COOLDOWN_MINUTES,
@@ -893,13 +764,6 @@ def normalize_advanced_config(user_input: Mapping[str, object]) -> dict[str, obj
         CONF_WIND_SPEED_ENTITY_ID,
         domains=NUMERIC_ENTITY_DOMAINS,
     )
-    if CONF_STABILITY_MINUTES in data:
-        data[CONF_STABILITY_MINUTES] = _normalize_int(
-            data.get(CONF_STABILITY_MINUTES),
-            CONF_STABILITY_MINUTES,
-            MIN_DURATION_MINUTES,
-            MAX_DURATION_MINUTES,
-        )
     return data
 
 
@@ -933,27 +797,11 @@ def normalize_comfort_config(
             MIN_TARGET_TEMPERATURE_C,
             MAX_TARGET_TEMPERATURE_C,
         ),
-        CONF_AUTO_COMFORT_TEMPERATURE: _normalize_bool(
-            data.get(CONF_AUTO_COMFORT_TEMPERATURE),
-            CONF_AUTO_COMFORT_TEMPERATURE,
-            default=DEFAULT_AUTO_COMFORT_TEMPERATURE,
-        ),
         CONF_TARGET_HUMIDITY_PERCENT: _normalize_float(
             data.get(CONF_TARGET_HUMIDITY_PERCENT),
             CONF_TARGET_HUMIDITY_PERCENT,
             MIN_TARGET_HUMIDITY_PERCENT,
             MAX_TARGET_HUMIDITY_PERCENT,
-        ),
-        CONF_STABILITY_MINUTES: _normalize_int(
-            data.get(CONF_STABILITY_MINUTES), CONF_STABILITY_MINUTES, MIN_DURATION_MINUTES, MAX_DURATION_MINUTES
-        ),
-        CONF_SOFT_OUTDOOR_THRESHOLD_C: _normalize_float(
-            temperature_to_celsius(
-                float(data.get(CONF_SOFT_OUTDOOR_THRESHOLD_C)), selected_unit
-            ),
-            CONF_SOFT_OUTDOOR_THRESHOLD_C,
-            MIN_OUTDOOR_OVERRIDE_TEMPERATURE_C,
-            MAX_OUTDOOR_OVERRIDE_TEMPERATURE_C,
         ),
         CONF_CO2_ENABLED: _normalize_bool(
             data.get(CONF_CO2_ENABLED), CONF_CO2_ENABLED, default=False
@@ -979,15 +827,10 @@ def normalize_notification_config(
 ) -> dict[str, object]:
     data = dict(defaults)
     data.update(user_input)
-    level = data.get(
-        CONF_DIAGNOSTIC_NOTIFICATION_LEVEL, DEFAULT_DIAGNOSTIC_NOTIFICATION_LEVEL
-    )
-    if level not in {
-        DIAGNOSTIC_NOTIFICATION_LEVEL_ESSENTIAL,
-        DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC,
-    }:
-        raise ConfigValidationError(CONF_DIAGNOSTIC_NOTIFICATION_LEVEL)
     return {
+        CONF_NOTIFICATION_ENABLED: _normalize_bool(
+            data.get(CONF_NOTIFICATION_ENABLED), CONF_NOTIFICATION_ENABLED, default=False
+        ),
         CONF_NOTIFICATION_DEVICE_ID: _normalize_notification_device_ids(
             data.get(CONF_NOTIFICATION_DEVICE_ID)
         ),
@@ -995,17 +838,6 @@ def normalize_notification_config(
             data.get(CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED),
             CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED,
             default=False,
-        ),
-        CONF_DIAGNOSTIC_NOTIFICATION_LEVEL: level,
-        CONF_DEBUG_MODE_ENABLED: _normalize_bool(
-            data.get(CONF_DEBUG_MODE_ENABLED),
-            CONF_DEBUG_MODE_ENABLED,
-            default=DEFAULT_DEBUG_MODE_ENABLED,
-        ),
-        CONF_SAFETY_BYPASS_QUIET_HOURS: _normalize_bool(
-            data.get(CONF_SAFETY_BYPASS_QUIET_HOURS),
-            CONF_SAFETY_BYPASS_QUIET_HOURS,
-            default=DEFAULT_SAFETY_BYPASS_QUIET_HOURS,
         ),
         CONF_COOLDOWN_MINUTES: _normalize_int(
             data.get(CONF_COOLDOWN_MINUTES, DEFAULT_COOLDOWN_MINUTES),
@@ -1096,18 +928,6 @@ def normalize_room_config(user_input: Mapping[str, object], room_kind: str) -> d
         raise ConfigValidationError(CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C)
     if data[CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED] and data[CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE] is None:
         raise ConfigValidationError(CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE)
-    data[CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES] = _normalize_int(
-        data.get(CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES, DEFAULT_ROOM_ACTION_CHANGE_HOLD_MINUTES),
-        CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-        0,
-        MAX_DURATION_MINUTES,
-    )
-    data[CONF_ROOM_ACTION_LOCKOUT_MINUTES] = _normalize_int(
-        data.get(CONF_ROOM_ACTION_LOCKOUT_MINUTES, DEFAULT_ROOM_ACTION_LOCKOUT_MINUTES),
-        CONF_ROOM_ACTION_LOCKOUT_MINUTES,
-        0,
-        MAX_DURATION_MINUTES,
-    )
     _normalize_optional_entity_ids(
         data,
         CONF_ROOM_HUMIDITY_ENTITY_ID,

@@ -19,12 +19,7 @@ async def async_setup_entry(
     """Set up switch entities from a config entry."""
 
     coordinator = hass.data[entry.domain][entry.entry_id].coordinator
-    entities: list[SwitchEntity] = [
-        MasterEnableSwitch(coordinator),
-        AutomaticComfortTemperatureSwitch(coordinator),
-        QuietHoursEnableSwitch(coordinator),
-        NotificationEnableSwitch(coordinator),
-    ]
+    entities: list[SwitchEntity] = [MasterEnableSwitch(coordinator), QuietHoursEnableSwitch(coordinator), NotificationEnableSwitch(coordinator)]
     for room in coordinator.config.rooms:
         entities.extend(
             [
@@ -74,26 +69,6 @@ class NotificationEnableSwitch(VentWiseEntity, SwitchEntity):
 
     async def async_turn_off(self, **kwargs) -> None:
         await self.coordinator.async_set_notification_enabled(False)
-
-
-class AutomaticComfortTemperatureSwitch(VentWiseEntity, SwitchEntity):
-    """Enable or disable automatic comfort temperature."""
-
-    _attr_icon = "mdi:thermostat-auto"
-    _attr_entity_category = EntityCategory.CONFIG
-
-    def __init__(self, coordinator: VentWiseCoordinator) -> None:
-        super().__init__(coordinator, "auto_comfort_temperature", "automatic_comfort_temperature")
-
-    @property
-    def is_on(self) -> bool:
-        return self.coordinator.config.auto_comfort_temperature_enabled
-
-    async def async_turn_on(self, **kwargs) -> None:
-        await self.coordinator.async_set_auto_comfort_temperature_enabled(True)
-
-    async def async_turn_off(self, **kwargs) -> None:
-        await self.coordinator.async_set_auto_comfort_temperature_enabled(False)
 
 
 class QuietHoursEnableSwitch(VentWiseEntity, SwitchEntity):
@@ -152,7 +127,7 @@ class RoomTargetTemperatureOverrideEnableSwitch(VentWiseRoomEntity, SwitchEntity
 
     @property
     def is_on(self) -> bool:
-        return self.room.target_temperature_c_override_enabled
+        return self.room.target_temperature_override_enabled
 
     async def async_turn_on(self, **kwargs) -> None:
         await self.coordinator.async_set_room_target_temperature_override_enabled(
@@ -183,7 +158,7 @@ class RoomTargetHumidityOverrideEnableSwitch(VentWiseRoomEntity, SwitchEntity):
 
     @property
     def is_on(self) -> bool:
-        return self.room.target_humidity_percent_override_enabled
+        return self.room.target_humidity_override_enabled
 
     async def async_turn_on(self, **kwargs) -> None:
         await self.coordinator.async_set_room_target_humidity_override_enabled(

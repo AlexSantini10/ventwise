@@ -26,9 +26,9 @@
 </p>
 
 **A Home Assistant custom integration for weather-aware window ventilation and
-indoor-comfort recommendations.**
+indoor-environment recommendations.**
 
-VentWise helps users decide when opening or closing windows is likely to improve indoor comfort. It evaluates a standard weather source, optional outdoor temperature, humidity, and wind overrides, and the configured comfort target, then exposes a clear recommendation back to Home Assistant.
+VentWise assesses indoor temperature, moisture, and optional CO2 needs against measured outdoor conditions and explicit weather constraints. It exposes explainable, per-room recommendations through Home Assistant.
 
 > [!WARNING]
 > **Beta software - use recommendations with care.** VentWise has automated CI
@@ -49,7 +49,7 @@ VentWise helps users decide when opening or closing windows is likely to improve
 - Room management from the Home Assistant UI
 - Summer and winter behavior
 - Quiet hours and cooldowns
-- Persisted runtime state across restarts
+- Per-room observed ventilation sessions and timer-driven reevaluation
 - HACS-ready packaging
 
 ## Installation
@@ -71,7 +71,7 @@ Stable releases are published from `main`. Experimental prereleases from the
 - [User guide: installation, setup, updates, and removal](docs/user-guide.md)
 - [Docker Test Lab: local manual testing without hardware](docs/docker-test-lab.md)
 - [How the Home Assistant integration works](docs/home-assistant-integration.md)
-- [DDP plan: v0.18 scope and future exploration](docs/ddp-plan.md)
+- [Decision-engine redesign specification](docs/decision-engine/master-specification.md)
 - [Safety, beta status, and reporting guidance](docs/NOTICE.md)
 - [Contributing guide](CONTRIBUTING.md)
 - [Documentation index](docs/INDEX.md)

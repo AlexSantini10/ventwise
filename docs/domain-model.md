@@ -1,61 +1,16 @@
 # Domain Model
 
-## Core Concepts
+The implementation contracts live in `src/ventwise_core/domain/physical_contracts.py`.
+The normative field meanings and invariants are specified in
+[`decision-engine/architecture.md`](decision-engine/architecture.md).
 
-### Room
+The core distinguishes canonical observations and their quality/provenance,
+immutable room and environment snapshots, indoor needs/severity, directional
+physical effects and their relationship to needs, independent constraints,
+recommendations and strategies, observed window position, and temporal session
+state. Missing, stale, invalid, estimated, not-configured, and disabled inputs
+remain distinct; missing data is never encoded as a numeric sentinel.
 
-A room represents a comfort evaluation scope.
-
-Each room has:
-
-- name
-- indoor temperature sensor
-- indoor humidity sensor
-- optional local notes or label
-
-### External Context
-
-Global values used by all rooms:
-
-- outdoor temperature
-- outdoor humidity
-- wind speed
-- optional quiet-hour schedule
-
-### Comfort Target
-
-The comfort target is the temperature the user considers most pleasant.
-
-It must be configurable from the Home Assistant UI.
-
-### Recommendation
-
-The engine should output one of:
-
-- `open`
-- `close`
-- `none`
-
-It should also provide:
-
-- score
-- reason
-- confidence or strength indicator
-
-## First Target Sensors
-
-- Camera:
-  - `sensor.termometro_camera_temperatura`
-  - `sensor.termometro_camera_umidita`
-- Zona giorno:
-  - `sensor.termometro_salotto_temperatura`
-  - `sensor.termometro_salotto_umidita`
-
-## Configuration Objects
-
-The integration should keep a per-room structure with:
-
-- room name
-- temperature sensor entity
-- humidity sensor entity
-- no per-room weight, because each room is evaluated as an independent area
+Home Assistant configuration, entity IDs, channels, storage, and localized UI
+are adapter concerns. The core contains no score, utility, arbitrary weight,
+or Home Assistant dependency.

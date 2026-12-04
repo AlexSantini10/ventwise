@@ -12,7 +12,6 @@ pytest.importorskip("homeassistant")
 from custom_components.ventwise.const import (
     CONF_ROOM_CO2_ENTITY_ID,
     CONF_ROOM_HUMIDITY_ENTITY_ID,
-    CONF_AUTO_COMFORT_TEMPERATURE,
     CONF_COOLDOWN_MINUTES,
     CONF_NOTIFICATION_DEVICE_ID,
     CONF_OUTDOOR_HUMIDITY_OVERRIDE,
@@ -24,8 +23,6 @@ from custom_components.ventwise.const import (
     CONF_ROOM_TEMPERATURE_ENTITY_ID,
     CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS,
     CONF_ROOMS,
-    CONF_SOFT_OUTDOOR_THRESHOLD_C,
-    CONF_STABILITY_MINUTES,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_TARGET_TEMPERATURE_C,
     CONF_WIND_SPEED_OVERRIDE,
@@ -101,8 +98,6 @@ def test_comfort_screen_saves_only_comfort_values() -> None:
             CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.home",
             CONF_TARGET_TEMPERATURE_C: 21.0,
             CONF_TARGET_HUMIDITY_PERCENT: 50.0,
-            CONF_STABILITY_MINUTES: 10,
-            CONF_SOFT_OUTDOOR_THRESHOLD_C: 23.0,
         }
     )
 
@@ -110,16 +105,13 @@ def test_comfort_screen_saves_only_comfort_values() -> None:
         flow.async_step_comfort(
             {
                 CONF_TARGET_TEMPERATURE_C: 22.0,
-                CONF_AUTO_COMFORT_TEMPERATURE: True,
                 CONF_TARGET_HUMIDITY_PERCENT: 50.0,
-                CONF_STABILITY_MINUTES: 10,
-                CONF_SOFT_OUTDOOR_THRESHOLD_C: 23.0,
-            }
+                    }
         )
     )
 
     assert saved["type"] == "create_entry"
-    assert saved["data"][CONF_AUTO_COMFORT_TEMPERATURE] is True
+    assert "minimum_score" not in saved["data"]
     assert saved["data"][CONF_OUTDOOR_WEATHER_ENTITY_ID] == "weather.home"
 
 

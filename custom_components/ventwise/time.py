@@ -20,7 +20,7 @@ async def async_setup_entry(
 ) -> None:
     """Set up time entities from a config entry."""
 
-    coordinator = hass.data[entry.domain][entry.entry_id].coordinator
+    coordinator: VentWiseCoordinator = hass.data[entry.domain][entry.entry_id].coordinator
     async_add_entities(
         [
             QuietHoursStartTime(coordinator),

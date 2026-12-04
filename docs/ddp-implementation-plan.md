@@ -1,5 +1,8 @@
 # DDP Software Architecture and Implementation Plan
 
+> **Historical: superseded proposal.** This document describes the former scoring/DDP design and is retained for development history only. The active implementation and requirements are in `decision-engine/master-specification.md`; do not use this proposal to change current behavior.
+
+
 The implementation migrates incrementally from the former coupled scoring
 engine to the active deterministic pipeline. The v0.18 core is pure Python;
 Home Assistant and external providers stay at the boundary. The legacy scoring

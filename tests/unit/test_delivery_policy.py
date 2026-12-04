@@ -1,96 +1,77 @@
-"""Pure tests for Home Assistant notification delivery policy."""
+"""Pure tests for notification delivery policy."""
 
-from ventwise_core import RecommendationAction
+from dataclasses import replace
+from datetime import datetime, timezone
 
-from custom_components.ventwise.application.notifications.policy import (
-    DeliveryRequest,
-    evaluate_delivery,
+from ventwise_core.domain.physical_contracts import (
+    DataStatus, EnvironmentSnapshot, EnvironmentState, Observation, RecommendationKind,
+    RoomConfiguration, RoomState, WindowPosition,
 )
+from ventwise_core.engine.rule_engine import (
+    DecisionEngine, DecisionPolicyConfig, RoomPolicy, SafetyEvidence, SafetyPolicy, Urgency,
+)
+
+from custom_components.ventwise.application.notifications.policy import DeliveryRequest, evaluate_delivery
+
+
+NOW = datetime(2026, 12, 5, 12, tzinfo=timezone.utc)
+def _obs(value, unit):
+    return Observation(value, unit, DataStatus.MEASURED, NOW, "test")
+
+
+_room = RoomState("room", EnvironmentState(
+    temperature_c=_obs(26, "degC"), humidity_percent=_obs(50, "%"),
+), _obs(WindowPosition.CLOSED, "window"))
+DECISION = DecisionEngine(DecisionPolicyConfig(
+    rooms=(RoomPolicy(RoomConfiguration("room", target_temperature_c=22)),),
+    safety=SafetyPolicy(),
+)).evaluate(EnvironmentSnapshot(NOW, (_room,), EnvironmentState(
+    temperature_c=_obs(22, "degC"), humidity_percent=_obs(50, "%"),
+)), SafetyEvidence()).rooms
+
+
+def _decision(action=RecommendationKind.OPEN, urgency=Urgency.ROUTINE):
+    return replace(
+        DECISION[0], action=action, urgency=urgency,
+        reason_code="active_need", rule_id="unit_test",
+    )
 
 
 def request(**overrides):
     values = {
-        "action": RecommendationAction.OPEN,
-        "score": 0.8,
+        "decision": _decision(),
         "notification_enabled": True,
         "channel_available": True,
-        "stable_for_seconds": 120,
-        "stability_seconds_required": 60,
-        "minimum_score": 0.5,
+        "ordinary_persistence_elapsed": True,
     }
     values.update(overrides)
     return DeliveryRequest(**values)
 
 
-def test_delivery_allows_a_stable_action_with_an_available_channel():
-    assert evaluate_delivery(request()).should_notify is True
+def test_delivery_allows_action_with_available_channel():
+    assert evaluate_delivery(request()).should_notify
 
 
-def test_quiet_hours_suppress_only_delivery():
-    decision = evaluate_delivery(request(quiet_hours_active=True))
-    assert decision.should_notify is False
-    assert decision.suppressed_by == "quiet_hours"
-
-
-def test_cooldown_and_duplicate_are_delivery_only_filters():
+def test_quiet_hours_and_cooldown_suppress_delivery_only():
+    assert evaluate_delivery(request(quiet_hours_active=True)).suppressed_by == "quiet_hours"
     assert evaluate_delivery(request(cooldown_active=True)).suppressed_by == "cooldown"
-    assert evaluate_delivery(request(duplicate=True)).suppressed_by == "duplicate"
 
 
-def test_unstable_action_is_not_notified():
-    decision = evaluate_delivery(request(stable_for_seconds=10))
-    assert decision.should_notify is False
-    assert decision.suppressed_by == "stability"
+def test_urgent_recommendation_bypasses_ordinary_filters():
+    decision = evaluate_delivery(request(
+        decision=_decision(RecommendationKind.CLOSE, Urgency.PROTECTIVE),
+        quiet_hours_active=True, cooldown_active=True, ordinary_persistence_elapsed=False,
+    ))
+    assert decision.should_notify
 
 
-def test_no_recommendation_never_notifies():
-    decision = evaluate_delivery(request(action=RecommendationAction.NONE))
-    assert decision.should_notify is False
-    assert decision.suppressed_by == "no_recommendation"
+def test_urgent_recommendation_still_requires_enabled_channel():
+    assert evaluate_delivery(request(
+        decision=_decision(RecommendationKind.CLOSE, Urgency.PROTECTIVE),
+        channel_available=False,
+    )).suppressed_by == "notification_channel"
 
 
-def test_safety_bypasses_stability_and_cooldown():
-    decision = evaluate_delivery(
-        request(
-            is_safety=True,
-            stable_for_seconds=0,
-            cooldown_active=True,
-        )
-    )
-
-    assert decision.should_notify is True
-
-
-def test_safety_respects_quiet_hours_by_default():
-    decision = evaluate_delivery(
-        request(is_safety=True, quiet_hours_active=True)
-    )
-
-    assert decision.should_notify is False
-    assert decision.suppressed_by == "quiet_hours"
-
-
-def test_safety_can_bypass_quiet_hours_when_enabled():
-    decision = evaluate_delivery(
-        request(
-            is_safety=True,
-            quiet_hours_active=True,
-            safety_bypasses_quiet_hours=True,
-        )
-    )
-
-    assert decision.should_notify is True
-
-
-def test_duplicate_safety_is_suppressed_even_when_quiet_hours_are_bypassed():
-    decision = evaluate_delivery(
-        request(
-            is_safety=True,
-            duplicate=True,
-            quiet_hours_active=True,
-            safety_bypasses_quiet_hours=True,
-        )
-    )
-
-    assert decision.should_notify is False
-    assert decision.suppressed_by == "duplicate"
+def test_active_duplicate_and_no_recommendation_are_suppressed():
+    assert evaluate_delivery(request(duplicate_active_event=True)).suppressed_by == "duplicate_active_event"
+    assert evaluate_delivery(request(decision=_decision(RecommendationKind.NONE))).suppressed_by == "no_recommendation"

@@ -11,6 +11,7 @@ import pytest
 
 TRANSLATIONS_DIR = Path(__file__).parents[2] / "custom_components" / "ventwise" / "translations"
 NATIVE_STRINGS_PATH = TRANSLATIONS_DIR.parent / "strings.json"
+LOCALES = ("en", "it", "es", "fr", "de", "ru", "zh-Hans")
 
 
 def _load_translation(language: str) -> dict[str, Any]:
@@ -130,42 +131,13 @@ def test_room_forms_localize_optional_co2_sensor(language: str) -> None:
             assert form["data_description"]["co2_entity_id"]
 
 
-def test_adaptive_comfort_help_explains_the_calculation_and_control_boundary() -> None:
-    """Keep the native setup and options help specific and safe for users."""
+def test_comfort_target_help_is_present_and_removed_controls_are_absent() -> None:
+    """Expose fixed comfort targets and no longer expose adaptive-score controls."""
 
-    english = _load_translation("en")
-    italian = _load_translation("it")
-    russian = _load_translation("ru")
-    english_help = (
-        english["config"]["step"]["user"]["data_description"]["auto_comfort_temperature"],
-        english["options"]["step"]["settings"]["data_description"][
-            "auto_comfort_temperature"
-        ],
-    )
-    italian_help = (
-        italian["config"]["step"]["user"]["data_description"]["auto_comfort_temperature"],
-        italian["options"]["step"]["settings"]["data_description"][
-            "auto_comfort_temperature"
-        ],
-    )
-
-    russian_help = (
-        russian["config"]["step"]["user"]["data_description"]["auto_comfort_temperature"],
-        russian["options"]["step"]["settings"]["data_description"][
-            "auto_comfort_temperature"
-        ],
-    )
-
-    for description in english_help:
-        assert "±2°C" in description
-        assert "18–26°C" in description
-        assert "thermostat or HVAC" in description
-    for description in italian_help:
-        assert "±2 °C" in description
-        assert "18–26 °C" in description
-        assert "termostato o HVAC" in description
-    for description in russian_help:
-        assert "±2 °C" in description
-        assert "18–26 °C" in description
-        assert "термостатом" in description
-        assert "HVAC" in description
+    for locale in LOCALES:
+        translation = _load_translation(locale)
+        assert translation["config"]["step"]["user"]["data"]["target_temperature_c"]
+        assert translation["options"]["step"]["comfort"]["data"]["target_temperature_c"]
+        serialized = str(translation)
+        for removed in ("auto_comfort_temperature", "stability_minutes", "minimum_score"):
+            assert removed not in serialized

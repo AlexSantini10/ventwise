@@ -13,10 +13,9 @@ except ModuleNotFoundError:
     pytest.importorskip("voluptuous")
 
 from custom_components.ventwise.const import (
-    CONF_DEBUG_MODE_ENABLED,
     CONF_NOTIFICATION_DEVICE_ID,
+    CONF_NOTIFICATION_ENABLED,
     CONF_COOLDOWN_MINUTES,
-    CONF_AUTO_COMFORT_TEMPERATURE,
     CONF_OUTDOOR_HUMIDITY_ENTITY_ID,
     CONF_OUTDOOR_HUMIDITY_OVERRIDE,
     CONF_OUTDOOR_HUMIDITY_SOURCE,
@@ -27,7 +26,6 @@ from custom_components.ventwise.const import (
     CONF_OUTDOOR_WEATHER_ENTITY_ID,
     CONF_QUIET_HOURS_END,
     CONF_QUIET_HOURS_START,
-    CONF_SAFETY_BYPASS_QUIET_HOURS,
     CONF_ROOM_HUMIDITY_ENTITY_ID,
     CONF_ROOM_CO2_ENABLED,
     CONF_ROOM_CO2_ENTITY_ID,
@@ -42,8 +40,6 @@ from custom_components.ventwise.const import (
     CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS,
     CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS,
     CONF_ROOMS,
-    CONF_SOFT_OUTDOOR_THRESHOLD_C,
-    CONF_STABILITY_MINUTES,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_TARGET_TEMPERATURE_C,
     CONF_WIND_SPEED_ENTITY_ID,
@@ -88,24 +84,20 @@ def test_config_schema_is_simple_and_weather_based() -> None:
     schema_dict = schema.schema
 
     assert schema_dict[CONF_OUTDOOR_WEATHER_ENTITY_ID].__class__.__name__ == "EntitySelector"
-    assert _schema_default(_schema_entry(schema, CONF_DEBUG_MODE_ENABLED)) is False
     assert schema_dict[CONF_TARGET_TEMPERATURE_C].__class__.__name__ == "All"
-    assert callable(schema_dict[CONF_AUTO_COMFORT_TEMPERATURE])
     assert schema_dict[CONF_TARGET_HUMIDITY_PERCENT].__class__.__name__ == "All"
-    assert schema_dict[CONF_STABILITY_MINUTES].__class__.__name__ == "All"
     assert schema_dict[CONF_NOTIFICATION_DEVICE_ID].__class__.__name__ == "SelectSelector"
-    assert _schema_default(_schema_entry(schema, CONF_SAFETY_BYPASS_QUIET_HOURS)) is False
+    assert _schema_default(_schema_entry(schema, CONF_NOTIFICATION_ENABLED)) is False
 
 
-def test_debug_mode_is_normalized_with_a_safe_default() -> None:
-    """Existing configurations must leave debug controls disabled."""
+def test_notification_delivery_defaults_off() -> None:
+    """New configurations require explicit notification enablement."""
 
     normalized = normalize_basic_config(
         {CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.home"}
     )
 
-    assert normalized[CONF_DEBUG_MODE_ENABLED] is False
-    assert normalized[CONF_SAFETY_BYPASS_QUIET_HOURS] is False
+    assert normalized[CONF_NOTIFICATION_ENABLED] is False
 
 
 def test_setup_overrides_schema_is_checkbox_based() -> None:
@@ -204,10 +196,7 @@ def test_advanced_options_schema_contains_the_technical_overrides() -> None:
     schema = build_advanced_options_schema({})
     schema_dict = schema.schema
 
-    assert callable(schema_dict[CONF_AUTO_COMFORT_TEMPERATURE])
-    assert schema_dict[CONF_SOFT_OUTDOOR_THRESHOLD_C].__class__.__name__ == "All"
     assert schema_dict[CONF_COOLDOWN_MINUTES].__class__.__name__ == "All"
-    assert CONF_STABILITY_MINUTES not in schema_dict
     assert CONF_QUIET_HOURS_START not in schema_dict
     assert CONF_QUIET_HOURS_END not in schema_dict
 
@@ -277,18 +266,14 @@ def test_normalize_basic_config_strips_optional_entities() -> None:
         {
             CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.home",
             CONF_TARGET_TEMPERATURE_C: "22.5",
-            CONF_AUTO_COMFORT_TEMPERATURE: True,
             CONF_TARGET_HUMIDITY_PERCENT: "48",
-            CONF_STABILITY_MINUTES: "15",
             CONF_NOTIFICATION_DEVICE_ID: [" device-1 ", "device-2", ""],
         }
     )
 
     assert data[CONF_OUTDOOR_WEATHER_ENTITY_ID] == "weather.home"
     assert data[CONF_TARGET_TEMPERATURE_C] == 22.5
-    assert data[CONF_AUTO_COMFORT_TEMPERATURE] is True
     assert data[CONF_TARGET_HUMIDITY_PERCENT] == 48.0
-    assert data[CONF_STABILITY_MINUTES] == 15
     assert data[CONF_NOTIFICATION_DEVICE_ID] == ["device-1", "device-2"]
 
 
@@ -454,9 +439,7 @@ def test_normalize_advanced_config_normalizes_times_and_entities() -> None:
 
     data = normalize_advanced_config(
         {
-            CONF_SOFT_OUTDOOR_THRESHOLD_C: 24.0,
             CONF_COOLDOWN_MINUTES: 60,
-            CONF_AUTO_COMFORT_TEMPERATURE: True,
             CONF_OUTDOOR_TEMPERATURE_ENTITY_ID: "input_number.outdoor_temp",
             CONF_OUTDOOR_HUMIDITY_ENTITY_ID: "sensor.outdoor_humidity",
             CONF_WIND_SPEED_ENTITY_ID: "input_number.wind_speed",
@@ -466,23 +449,19 @@ def test_normalize_advanced_config_normalizes_times_and_entities() -> None:
     assert data[CONF_OUTDOOR_TEMPERATURE_ENTITY_ID] == "input_number.outdoor_temp"
     assert data[CONF_OUTDOOR_HUMIDITY_ENTITY_ID] == "sensor.outdoor_humidity"
     assert data[CONF_WIND_SPEED_ENTITY_ID] == "input_number.wind_speed"
-    assert data[CONF_AUTO_COMFORT_TEMPERATURE] is True
-    assert CONF_STABILITY_MINUTES not in data
 
 
-def test_normalize_advanced_config_rejects_out_of_range_numeric_values() -> None:
+def test_normalize_advanced_config_rejects_out_of_range_cooldown() -> None:
     with pytest.raises(ConfigValidationError) as exc_info:
         normalize_advanced_config(
             {
                 CONF_QUIET_HOURS_START: "22:00",
                 CONF_QUIET_HOURS_END: "07:00",
-                CONF_SOFT_OUTDOOR_THRESHOLD_C: 60.0,
-                CONF_COOLDOWN_MINUTES: 60,
-                CONF_STABILITY_MINUTES: 10,
+                CONF_COOLDOWN_MINUTES: 2000,
             }
         )
 
-    assert exc_info.value.field == CONF_SOFT_OUTDOOR_THRESHOLD_C
+    assert exc_info.value.field == CONF_COOLDOWN_MINUTES
 
 
 def test_normalize_room_config_sets_kind_and_trims_names() -> None:

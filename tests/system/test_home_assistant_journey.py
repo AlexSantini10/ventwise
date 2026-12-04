@@ -17,7 +17,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.core import SupportsResponse
 
 from custom_components.ventwise.const import (
-    CONF_AUTO_COMFORT_TEMPERATURE,
     CONF_NOTIFICATION_DEVICE_ID,
     CONF_OUTDOOR_HUMIDITY_OVERRIDE,
     CONF_OUTDOOR_TEMPERATURE_OVERRIDE,
@@ -32,7 +31,6 @@ from custom_components.ventwise.const import (
     CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED,
     CONF_ROOM_TEMPERATURE_ENTITY_ID,
     CONF_ROOM_TEMPERATURE_UNIT,
-    CONF_STABILITY_MINUTES,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_TARGET_TEMPERATURE_C,
     CONF_TEMPERATURE_UNIT,
@@ -40,7 +38,7 @@ from custom_components.ventwise.const import (
     CONF_WIND_SPEED_OVERRIDE,
     DOMAIN,
 )
-from ventwise_core import RecommendationAction
+from ventwise_core import RecommendationKind
 
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
@@ -102,9 +100,7 @@ async def test_onboarding_sensor_update_and_reload_journey(hass: HomeAssistant) 
         {
             CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.ventwise_test_weather",
             CONF_TARGET_TEMPERATURE_C: 22.0,
-            CONF_AUTO_COMFORT_TEMPERATURE: False,
             CONF_TARGET_HUMIDITY_PERCENT: 50.0,
-            CONF_STABILITY_MINUTES: 0,
             CONF_NOTIFICATION_DEVICE_ID: [],
         },
     )
@@ -149,7 +145,11 @@ async def test_onboarding_sensor_update_and_reload_journey(hass: HomeAssistant) 
 
     recommendation = hass.states.get("sensor.camera_test_recommendation")
     assert recommendation is not None
-    assert recommendation.state == RecommendationAction.OPEN.value
+    assert recommendation.state == RecommendationKind.NONE.value
+    assert recommendation.attributes["reason_code"] == "stabilizing"
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get("sensor.camera_test_recommendation") is not None
+    recommendation = hass.states.get("sensor.camera_test_recommendation")
+    assert recommendation is not None
+    assert recommendation.state == RecommendationKind.NONE.value
+    assert recommendation.attributes["reason_code"] == "stabilizing"

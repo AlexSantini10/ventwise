@@ -1,5 +1,8 @@
 # VentWise DDP plan
 
+> **Historical: superseded proposal.** This document describes the former scoring/DDP design and is retained for development history only. The active implementation and requirements are in `decision-engine/master-specification.md`; do not use this proposal to change current behavior.
+
+
 This document is the implementation plan for the Deterministic Decision
 Pipeline (DDP). It separates the v0.18 scope already delivered from ideas to
 study in future exploration work. Future ideas are not release commitments or

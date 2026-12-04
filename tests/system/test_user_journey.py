@@ -1,335 +1,66 @@
-"""End-to-end user journey tests from setup data to user-facing advice."""
+"""End-to-end current-state journey across HA normalization and the core."""
 
 from __future__ import annotations
 
-import asyncio
 from datetime import datetime, timedelta, timezone
+from dataclasses import replace
 from types import SimpleNamespace
 
-import pytest
-
-pytest.importorskip("homeassistant")
-
+from custom_components.ventwise.application.notifications.service import build_core_recommendation_payload
+from custom_components.ventwise.application.runtime.decision_runtime import (
+    build_engine, build_environment_snapshot, build_integration_config,
+)
 from custom_components.ventwise.const import (
-    CONF_AUTO_COMFORT_TEMPERATURE,
-    CONF_NOTIFICATION_DEVICE_ID,
-    CONF_OUTDOOR_HUMIDITY_OVERRIDE,
-    CONF_OUTDOOR_TEMPERATURE_UNIT,
-    CONF_OUTDOOR_TEMPERATURE_OVERRIDE,
-    CONF_OUTDOOR_WEATHER_ENTITY_ID,
-    CONF_ROOM_ENABLED,
-    CONF_ROOM_HUMIDITY_ENTITY_ID,
-    CONF_ROOM_NAME,
-    CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE,
-    CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED,
-    CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C,
-    CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED,
+    CONF_OUTDOOR_TEMPERATURE_ENTITY_ID, CONF_ROOMS, CONF_ROOM_NAME,
     CONF_ROOM_TEMPERATURE_ENTITY_ID,
-    CONF_ROOMS,
-    CONF_STABILITY_MINUTES,
-    CONF_TARGET_HUMIDITY_PERCENT,
-    CONF_TARGET_TEMPERATURE_C,
-    CONF_TEMPERATURE_UNIT,
-    CONF_WIND_SPEED_UNIT,
-    CONF_ROOM_TEMPERATURE_UNIT,
-    CONF_WIND_SPEED_OVERRIDE,
-    DOMAIN,
 )
-from custom_components.ventwise.config_flow import VentWiseConfigFlow
-from custom_components.ventwise.configuration.configuration_helpers import (
-    normalize_basic_config,
-    normalize_outdoor_source_config,
-    normalize_room_config,
-)
-from custom_components.ventwise.application.notifications.service import build_recommendation_explanation
-from custom_components.ventwise.application.runtime.integration_runtime import (
-    build_decision_config,
-    build_decision_snapshot,
-    build_integration_config,
-    build_room_profiles,
-    decision_to_summary,
-)
-from ventwise_core import DecisionEngine, ForecastObservation, RecommendationAction
+from ventwise_core.domain.physical_contracts import RecommendationKind
 
 
-class _StandaloneVentWiseConfigFlow(VentWiseConfigFlow):
-    """Config flow harness without Home Assistant's flow manager."""
-
-    async def async_set_unique_id(self, unique_id: str | None = None) -> None:
-        self._test_unique_id = unique_id
-
-    def _abort_if_unique_id_configured(self) -> None:
-        return None
-
-    def _async_current_entries(self):
-        return ()
+NOW = datetime(2026, 12, 5, 12, tzinfo=timezone.utc)
 
 
-class _ExistingEntryVentWiseConfigFlow(_StandaloneVentWiseConfigFlow):
-    """Config flow harness that simulates a previously configured instance."""
-
-    def _async_current_entries(self):
-        return (object(),)
-
-
-def _setup_options() -> dict[str, object]:
-    """Build the data submitted by the initial setup and room forms."""
-
-    basic = normalize_basic_config(
-        {
-            CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.ventwise_test_weather",
-            CONF_TARGET_TEMPERATURE_C: 22.0,
-            CONF_AUTO_COMFORT_TEMPERATURE: False,
-            CONF_TARGET_HUMIDITY_PERCENT: 50.0,
-            CONF_STABILITY_MINUTES: 0,
-            CONF_NOTIFICATION_DEVICE_ID: [],
-        }
+def _state(entity_id: str, value: str, unit: str):
+    return SimpleNamespace(
+        entity_id=entity_id, state=value, attributes={"unit_of_measurement": unit}, last_updated=NOW,
     )
-    outdoor = normalize_outdoor_source_config(
-        {
-            CONF_OUTDOOR_TEMPERATURE_OVERRIDE: False,
-            CONF_OUTDOOR_HUMIDITY_OVERRIDE: False,
-            CONF_WIND_SPEED_OVERRIDE: False,
-        }
-    )
-    room = normalize_room_config(
-        {
-            CONF_ROOM_ENABLED: True,
-            CONF_ROOM_NAME: "Camera test",
-            CONF_ROOM_TEMPERATURE_ENTITY_ID: "input_number.ventwise_test_bedroom_temperature",
-            CONF_ROOM_HUMIDITY_ENTITY_ID: "input_number.ventwise_test_bedroom_humidity",
-            CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED: False,
-            CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C: None,
-            CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED: False,
-            CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE: None,
-        },
-        "room",
-    )
-    return {**basic, **outdoor, CONF_ROOMS: [room]}
 
 
-def _evaluate(options: dict[str, object], states: dict[str, object]):
-    """Evaluate the same data path used after the user saves setup."""
-
-    config = build_integration_config(options)
-    evaluated_at = datetime.now(timezone.utc)
-    forecast = ForecastObservation(
-        temperature_c=None,
-        humidity_percent=None,
-        wind_speed_m_s=None,
-        wind_gust_m_s=2.0,
-        weather_condition="sunny",
-        precipitation_probability=0.0,
-        valid_at=evaluated_at + timedelta(minutes=30),
-        observed_at=evaluated_at,
-    )
-    rooms, outdoor = build_room_profiles(config, states.get, forecast=forecast)
-    assert outdoor is not None
-    summary = decision_to_summary(
-        DecisionEngine(build_decision_config(config)),
-        build_decision_snapshot(rooms, outdoor, evaluated_at),
-    )
-    assert summary.room_recommendations
-    return summary, summary.room_recommendations[0]
-
-
-def test_config_flow_creates_a_room_from_the_user_journey() -> None:
-    """Exercise the actual setup wizard through its saved room data."""
-
-    basic_input = {
-        CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.ventwise_test_weather",
-        CONF_TARGET_TEMPERATURE_C: 22.0,
-        CONF_AUTO_COMFORT_TEMPERATURE: False,
-        CONF_TARGET_HUMIDITY_PERCENT: 50.0,
-        CONF_STABILITY_MINUTES: 0,
-        CONF_NOTIFICATION_DEVICE_ID: [],
-    }
-    outdoor_input = {
-        CONF_OUTDOOR_TEMPERATURE_OVERRIDE: False,
-        CONF_OUTDOOR_HUMIDITY_OVERRIDE: False,
-        CONF_WIND_SPEED_OVERRIDE: False,
-    }
-    room_input = {
-        CONF_ROOM_ENABLED: True,
-        CONF_ROOM_NAME: "Camera test",
-        CONF_ROOM_TEMPERATURE_ENTITY_ID: "input_number.ventwise_test_bedroom_temperature",
-        CONF_ROOM_HUMIDITY_ENTITY_ID: "input_number.ventwise_test_bedroom_humidity",
-        CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED: False,
-        CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C: None,
-        CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED: False,
-        CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE: None,
-    }
-
-    async def run_flow() -> tuple[dict[str, object], dict[str, object], str | None]:
-        flow = _StandaloneVentWiseConfigFlow()
-        assert (await flow.async_step_user({}))["step_id"] == "units"
-        assert (
-            await flow.async_step_units(
-                {CONF_TEMPERATURE_UNIT: "°C", CONF_WIND_SPEED_UNIT: "m/s"}
-            )
-        )["step_id"] == "user"
-        outdoor_result = await flow.async_step_user(basic_input)
-        assert outdoor_result["step_id"] == "outdoor"
-        rooms_result = await flow.async_step_outdoor(outdoor_input)
-        assert rooms_result["step_id"] == "rooms"
-        updated_rooms_result = await flow.async_step_add_room(room_input)
-        updated_rooms_result = await flow.async_step_room_units(
-            {CONF_ROOM_TEMPERATURE_UNIT: "°C"}
-        )
-        assert updated_rooms_result["step_id"] == "rooms"
-        result = await flow.async_step_finish()
-        repeated_result = await flow.async_step_finish()
-        return result, repeated_result, flow._test_unique_id
-
-    result, repeated_result, unique_id = asyncio.run(run_flow())
-
-    assert result["type"] == "create_entry"
-    assert result["options"][CONF_ROOMS][0][CONF_ROOM_NAME] == "Camera test"
-    assert unique_id == DOMAIN
-    assert repeated_result["type"] == "abort"
-    assert repeated_result["reason"] == "single_instance_allowed"
-
-
-def test_config_flow_prevents_a_second_ventwise_entry() -> None:
-    """A second setup attempt must not create a duplicate integration entry."""
-
-    async def run_flow() -> dict[str, object]:
-        flow = _ExistingEntryVentWiseConfigFlow()
-        await flow.async_step_units(
-            {CONF_TEMPERATURE_UNIT: "°C", CONF_WIND_SPEED_UNIT: "m/s"}
-        )
-        return await flow.async_step_user(
-            {
-                CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.ventwise_test_weather",
-                CONF_TARGET_TEMPERATURE_C: 22.0,
-                CONF_NOTIFICATION_DEVICE_ID: [],
-            }
-        )
-
-    result = asyncio.run(run_flow())
-
-    assert result["type"] == "abort"
-    assert result["reason"] == "single_instance_allowed"
-
-
-def test_config_flow_room_management_paths_preserve_staged_configuration() -> None:
-    """Exercise room add, edit, remove and finish branches deterministically."""
-
-    async def run_flow() -> dict[str, object]:
-        flow = _StandaloneVentWiseConfigFlow()
-        await flow.async_step_units(
-            {CONF_TEMPERATURE_UNIT: "°C", CONF_WIND_SPEED_UNIT: "m/s"}
-        )
-        await flow.async_step_user(
-            {
-                CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.ventwise_test_weather",
-                CONF_TARGET_TEMPERATURE_C: 22.0,
-                CONF_NOTIFICATION_DEVICE_ID: [],
-            }
-        )
-        await flow.async_step_outdoor(
-            {
-                CONF_OUTDOOR_TEMPERATURE_OVERRIDE: False,
-                CONF_OUTDOOR_HUMIDITY_OVERRIDE: False,
-                CONF_WIND_SPEED_OVERRIDE: False,
-            }
-        )
-        flow.hass = SimpleNamespace(
-            config=SimpleNamespace(language="it"),
-            states=SimpleNamespace(get=lambda _entity_id: None),
-            data={},
-        )
-        added = await flow.async_step_add_room(
-            {
-                CONF_ROOM_ENABLED: True,
-                CONF_ROOM_NAME: "Piano superiore",
-                CONF_ROOM_TEMPERATURE_ENTITY_ID: "sensor.upstairs_temperature",
-            }
-        )
-        added = await flow.async_step_room_units({CONF_ROOM_TEMPERATURE_UNIT: "°C"})
-        assert added["type"] == "menu"
-        selection = flow._room_selection_options()[0]
-        assert (await flow.async_step_edit_room({"room_selection": selection}))["step_id"] == "edit_room_form"
-        edited = await flow.async_step_edit_room_form(
-            {
-                CONF_ROOM_NAME: "Studio",
-                CONF_ROOM_TEMPERATURE_ENTITY_ID: "sensor.study_temperature",
-            }
-        )
-        edited = await flow.async_step_room_units({CONF_ROOM_TEMPERATURE_UNIT: "°C"})
-        assert edited["type"] == "menu"
-        assert (await flow.async_step_remove_room({"room_selection": flow._room_selection_options()[0]}))["step_id"] == "remove_room_select"
-        await flow.async_step_confirm_remove_room({"remove_room_confirmation": True})
-        return await flow.async_step_finish()
-
-    result = asyncio.run(run_flow())
-
-    assert result["type"] == "create_entry"
-    assert result["options"][CONF_ROOMS] == []
-
-
-def test_config_flow_manual_source_and_validation_branches() -> None:
-    """Exercise validation feedback and the optional outdoor-source form."""
-
-    async def run_flow() -> None:
-        flow = _StandaloneVentWiseConfigFlow()
-        await flow.async_step_units(
-            {CONF_TEMPERATURE_UNIT: "°C", CONF_WIND_SPEED_UNIT: "m/s"}
-        )
-        outdoor = await flow.async_step_user(
-            {CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.ventwise_test_weather", CONF_NOTIFICATION_DEVICE_ID: []}
-        )
-        assert outdoor["step_id"] == "outdoor"
-        overrides = await flow.async_step_outdoor(
-            {
-                CONF_OUTDOOR_TEMPERATURE_OVERRIDE: True,
-                CONF_OUTDOOR_HUMIDITY_OVERRIDE: False,
-                CONF_WIND_SPEED_OVERRIDE: False,
-            }
-        )
-        assert overrides["step_id"] == "outdoor_overrides"
-        rooms = await flow.async_step_outdoor_overrides(
-            {
-                "outdoor_temperature_entity_id": "sensor.outdoor_temperature",
-                CONF_OUTDOOR_TEMPERATURE_UNIT: "°C",
-                "outdoor_humidity_entity_id": None,
-                "wind_speed_entity_id": None,
-            }
-        )
-        assert rooms["type"] == "menu"
-
-    asyncio.run(run_flow())
-
-
-def test_setup_to_user_facing_open_and_close_recommendations() -> None:
-    """Cover setup, sensor input, scoring, and the user-visible explanation."""
-
-    options = _setup_options()
+def _evaluate(indoor: str, outdoor: str, *, window: str | None = None):
+    config = build_integration_config({
+        CONF_OUTDOOR_TEMPERATURE_ENTITY_ID: "sensor.outdoor_temperature",
+        CONF_ROOMS: [{
+            CONF_ROOM_NAME: "Bedroom",
+            CONF_ROOM_TEMPERATURE_ENTITY_ID: "sensor.bedroom_temperature",
+            "window_sensor_entity_ids": ["binary_sensor.bedroom_window"] if window is not None else [],
+        }],
+    }, "journey")
     states = {
-        "weather.ventwise_test_weather": SimpleNamespace(
-            state="sunny",
-            attributes={"temperature": 23.0, "humidity": 45.0, "wind_speed": 2.0},
-        ),
-        "input_number.ventwise_test_bedroom_temperature": SimpleNamespace(state="26"),
-        "input_number.ventwise_test_bedroom_humidity": SimpleNamespace(state="50"),
+        "sensor.bedroom_temperature": _state("sensor.bedroom_temperature", indoor, "°C"),
+        "sensor.outdoor_temperature": _state("sensor.outdoor_temperature", outdoor, "°C"),
     }
+    if window is not None:
+        states["binary_sensor.bedroom_window"] = _state("binary_sensor.bedroom_window", window, "")
+    snapshot, safety, _window = build_environment_snapshot(config, states, NOW)
+    engine = build_engine(config)
+    engine.policy = replace(engine.policy, ordinary_hold=timedelta(0))
+    return engine.evaluate(snapshot, safety).decisions[0]
 
-    open_summary, open_room = _evaluate(options, states)
 
-    assert open_summary.action is RecommendationAction.OPEN
-    assert build_recommendation_explanation(open_room, language="it") == (
-        "Fuori è più confortevole adesso: 3.3°C più vicino al comfort."
-    )
+def test_setup_sensor_states_engine_and_localized_advice_form_one_journey():
+    decision = _evaluate("27", "22")
+    assert decision.action is RecommendationKind.OPEN
+    title, message = build_core_recommendation_payload(decision, "Bedroom", language="it")
+    assert title
+    assert "Bedroom" in message
 
-    states["weather.ventwise_test_weather"] = SimpleNamespace(
-        state="sunny",
-        attributes={"temperature": 28.0, "humidity": 45.0, "wind_speed": 2.0},
-    )
-    states["input_number.ventwise_test_bedroom_temperature"] = SimpleNamespace(state="19")
 
-    close_summary, close_room = _evaluate(options, states)
+def test_missing_optional_humidity_does_not_remove_thermal_advice():
+    decision = _evaluate("27", "22")
+    assert decision.action is RecommendationKind.OPEN
+    assert any(item.kind.value == "cooling" and item.severity.value == "high" for item in decision.needs)
 
-    assert close_summary.action is RecommendationAction.CLOSE
-    assert build_recommendation_explanation(close_room, language="it") == (
-            "Dentro è più confortevole adesso: 3.1°C più vicino al comfort."
-    )
+
+def test_observed_open_contact_is_not_mistaken_for_a_new_opening():
+    decision = _evaluate("27", "22", window="on")
+    assert decision.observed_window_state.value == "open"

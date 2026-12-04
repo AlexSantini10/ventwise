@@ -9,32 +9,24 @@
         "title": "Ersteinrichtung",
         "description": "Wählen Sie die Wetterquelle, legen Sie Komfortwerte für den Innenraum fest und wählen Sie optional Benachrichtigungsgeräte aus.",
         "data": {
-          "debug_mode_enabled": "Zeigt Teststeuerungen für Öffnungs- und Schließbenachrichtigungen pro Raum. Debug-Benachrichtigungen sind nur informativ und führen niemals Home-Assistant-Automatisierungen aus.",
           "outdoor_weather_entity_id": "Wetterquelle",
           "temperature_unit": "Temperatureinheit",
           "wind_speed_unit": "Windgeschwindigkeitseinheit",
           "target_temperature_c": "Komforttemperatur",
-          "auto_comfort_temperature": "Nutzen Sie ein klimaadaptives Komfortziel",
           "target_humidity_percent": "Komfortfeuchtigkeit (%)",
-          "stability_minutes": "Mit der Empfehlung warten (min)",
           "notification_device_id": "Benachrichtigungsgeräte",
           "home_assistant_notification_enabled": "Benachrichtigungen im Home Assistant anzeigen",
-          "safety_bypass_quiet_hours": "Sicherheitsbenachrichtigungen während der Ruhezeiten erlauben",
-          "diagnostic_notification_level": "Diagnosebenachrichtigungen",
-          "co2_threshold_ppm": "CO₂-Grenzwert (ppm)"
+          "co2_threshold_ppm": "CO₂-Grenzwert (ppm)",
+          "notification_enabled": "Benachrichtigungen aktivieren"
         },
         "data_description": {
-          "debug_mode_enabled": "Zeigt Teststeuerungen für Öffnungs- und Schließbenachrichtigungen pro Raum. Debug-Benachrichtigungen sind nur informativ und führen niemals Home-Assistant-Automatisierungen aus.",
           "outdoor_weather_entity_id": "Wählen Sie die standardmäßige Home Assistant-Wettereinheit, die VentWise noch heute verwenden kann. Wenn Sie die benötigte Quelle nicht sehen, öffnen Sie ein GitHub-Problem.",
           "target_temperature_c": "Geben Sie die Innentemperatur in {temperature_unit} ein, die Sie zu Hause als angenehm empfinden.",
-          "auto_comfort_temperature": "Verwendet Ihre Komforttemperatur als Basis und passt sie schrittweise an die wahrgenommene Außentemperatur an. Die Einstellung ist innerhalb eines Sicherheitsbereichs von 18–26 °C für Innenräume auf ±2 °C begrenzt. Raumsensoren ermitteln die Empfehlung, bewegen aber niemals das Ziel. Dadurch wird kein Thermostat oder HVAC-System gesteuert.",
           "target_humidity_percent": "Stellen Sie die Raumluftfeuchtigkeit so ein, dass Sie sich zu Hause wohlfühlen.",
-          "stability_minutes": "Geben Sie die Wartezeit in Minuten (min) ein. Wenn Sie sich nicht sicher sind, belassen Sie den Standardwert.",
           "notification_device_id": "Optional. Wählen Sie ein oder mehrere Geräte aus, die VentWise-Benachrichtigungen erhalten sollen.",
           "home_assistant_notification_enabled": "Zeigen Sie jede VentWise-Empfehlung im Benachrichtigungsfeld von Home Assistant an.",
-          "safety_bypass_quiet_hours": "Wenn aktiviert, dürfen dringende Sicherheitsbenachrichtigungen während der Ruhezeiten gesendet werden. Stabilität, Abklingzeit und Duplikatunterdrückung bleiben aktiv.",
-          "diagnostic_notification_level": "Wählen Sie, ob Home Assistant zusätzliche Benachrichtigungen bei Konfigurations- oder Sensordatenproblemen anzeigt.",
-          "co2_threshold_ppm": "CO₂-Wert, ab dem VentWise Frischluft priorisiert."
+          "co2_threshold_ppm": "CO₂-Wert, ab dem VentWise Frischluft priorisiert.",
+          "notification_enabled": "Legt fest, ob VentWise Empfehlungshinweise senden darf."
         }
       },
       "units": {
@@ -149,8 +141,6 @@
           "co2_enabled": "CO₂ für diesen Raum verwenden",
           "window_sensor_entity_ids": "Fensterkontakte",
           "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
-          "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
-          "action_lockout_minutes": "Bewahren Sie den Zimmerhinweis für (Minuten) auf.",
           "target_humidity_percent_override": "Übersteuerung der Raumkomfort-Luftfeuchtigkeit (%)"
         },
         "data_description": {
@@ -163,8 +153,6 @@
           "humidity_entity_id": "Optional. Wählen Sie den Raumfeuchtigkeitssensor.",
           "co2_entity_id": "Optional. Wählen Sie den CO₂-Sensor für den Raum.",
           "co2_enabled": "Den ausgewählten CO₂-Sensor für diesen Raum verwenden.",
-          "action_change_hold_minutes": "Warten Sie so lange, bevor Sie eine offene Empfehlung in eine schließende Empfehlung umwandeln oder umgekehrt.",
-          "action_lockout_minutes": "Verhindern Sie nach einer Eröffnungs- oder Schlussempfehlung so lange eine gegenteilige Empfehlung. Dringende Sicherheitsschließungen werden nie verzögert.",
           "target_humidity_percent_override": "Optional. Verwenden Sie diesen raumspezifischen Prozentsatz der Komfortfeuchtigkeit anstelle des globalen Prozentsatzes."
         }
       },
@@ -184,8 +172,6 @@
           "co2_enabled": "CO₂ für diesen Raum verwenden",
           "window_sensor_entity_ids": "Fensterkontakte",
           "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
-          "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
-          "action_lockout_minutes": "Bewahren Sie den Zimmerhinweis für (Minuten) auf.",
           "target_temperature_c_override_enabled": "Aktivieren Sie die Übersteuerung der Raumtemperatur",
           "target_humidity_percent_override_enabled": "Aktivieren Sie die Übersteuerung der Raumfeuchtigkeit",
           "target_humidity_percent_override": "Übersteuerung der Raumkomfort-Luftfeuchtigkeit (%)"
@@ -198,8 +184,6 @@
           "humidity_entity_id": "Optional. Wählen Sie den Raumfeuchtigkeitssensor.",
           "co2_entity_id": "Optional. Wählen Sie den CO₂-Sensor für den Raum.",
           "co2_enabled": "Den ausgewählten CO₂-Sensor für diesen Raum verwenden.",
-          "action_change_hold_minutes": "Warten Sie so lange, bevor Sie eine offene Empfehlung in eine schließende Empfehlung umwandeln oder umgekehrt.",
-          "action_lockout_minutes": "Verhindern Sie nach einer Eröffnungs- oder Schlussempfehlung so lange eine gegenteilige Empfehlung. Dringende Sicherheitsschließungen werden nie verzögert.",
           "target_temperature_c_override_enabled": "Aktivieren Sie diese Option, wenn VentWise eine raumspezifische Komforttemperatur verwenden soll.",
           "target_humidity_percent_override_enabled": "Aktivieren Sie diese Option, wenn VentWise eine raumspezifische Komfortfeuchtigkeit verwenden soll.",
           "target_humidity_percent_override": "Optional. Verwenden Sie diesen raumspezifischen Prozentsatz der Komfortfeuchtigkeit anstelle des globalen Prozentsatzes."
@@ -223,8 +207,6 @@
           "co2_enabled": "CO₂ für diesen Bereich verwenden",
           "window_sensor_entity_ids": "Fensterkontakte",
           "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
-          "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
-          "action_lockout_minutes": "Bewahren Sie den Zimmerhinweis für (Minuten) auf.",
           "target_humidity_percent_override": "Übersteuerung der Raumkomfort-Luftfeuchtigkeit (%)"
         },
         "data_description": {
@@ -237,8 +219,6 @@
           "humidity_entity_id": "Optional. Wählen Sie den Feuchtigkeitssensor für diesen Bereich.",
           "co2_entity_id": "Optional. Wählen Sie den CO₂-Sensor für diesen Bereich.",
           "co2_enabled": "Den ausgewählten CO₂-Sensor für diesen Bereich verwenden.",
-          "action_change_hold_minutes": "Warten Sie so lange, bevor Sie eine offene Empfehlung in eine schließende Empfehlung umwandeln oder umgekehrt.",
-          "action_lockout_minutes": "Verhindern Sie nach einer Eröffnungs- oder Schlussempfehlung so lange eine gegenteilige Empfehlung. Dringende Sicherheitsschließungen werden nie verzögert.",
           "target_humidity_percent_override": "Optional. Verwenden Sie diesen bereichsspezifischen Prozentsatz der Komfortfeuchtigkeit anstelle des globalen Prozentsatzes."
         }
       },
@@ -258,8 +238,6 @@
           "co2_enabled": "CO₂ für diesen Bereich verwenden",
           "window_sensor_entity_ids": "Fensterkontakte",
           "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
-          "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
-          "action_lockout_minutes": "Bewahren Sie den Zimmerhinweis für (Minuten) auf.",
           "target_temperature_c_override_enabled": "Aktivieren Sie die Übersteuerung der Raumtemperatur",
           "target_humidity_percent_override_enabled": "Aktivieren Sie die Übersteuerung der Raumfeuchtigkeit",
           "target_humidity_percent_override": "Übersteuerung der Raumkomfort-Luftfeuchtigkeit (%)"
@@ -272,8 +250,6 @@
           "humidity_entity_id": "Optional. Wählen Sie den Feuchtigkeitssensor für diesen Bereich.",
           "co2_entity_id": "Optional. Wählen Sie den CO₂-Sensor für diesen Bereich.",
           "co2_enabled": "Den ausgewählten CO₂-Sensor für diesen Bereich verwenden.",
-          "action_change_hold_minutes": "Warten Sie so lange, bevor Sie eine offene Empfehlung in eine schließende Empfehlung umwandeln oder umgekehrt.",
-          "action_lockout_minutes": "Verhindern Sie nach einer Eröffnungs- oder Schlussempfehlung so lange eine gegenteilige Empfehlung. Dringende Sicherheitsschließungen werden nie verzögert.",
           "target_temperature_c_override_enabled": "Aktivieren Sie diese Option, wenn VentWise eine bereichsspezifische Komforttemperatur verwenden soll.",
           "target_humidity_percent_override_enabled": "Aktivieren Sie diese Option, wenn VentWise eine bereichsspezifische Komfortfeuchtigkeit verwenden soll.",
           "target_humidity_percent_override": "Optional. Verwenden Sie diesen bereichsspezifischen Prozentsatz der Komfortfeuchtigkeit anstelle des globalen Prozentsatzes."
@@ -314,52 +290,42 @@
         "title": "VentWise-Einstellungen",
         "description": "Legen Sie hier Alltagskomfort, Benachrichtigungen und Outdoor-Daten fest. Manuelle Außeneinheiten sind nur erforderlich, wenn der entsprechende Schalter aktiviert ist.",
         "data": {
-          "debug_mode_enabled": "Zeigt Teststeuerungen für Öffnungs- und Schließbenachrichtigungen pro Raum. Debug-Benachrichtigungen sind nur informativ und führen niemals Home-Assistant-Automatisierungen aus.",
           "outdoor_weather_entity_id": "Wetterquelle",
           "temperature_unit": "Temperatureinheit",
           "wind_speed_unit": "Windgeschwindigkeitseinheit",
           "target_temperature_c": "Komforttemperatur",
-          "auto_comfort_temperature": "Komforttemperatur automatisch anpassen",
           "target_humidity_percent": "Komfortfeuchtigkeit (%)",
-          "stability_minutes": "Mit der Empfehlung warten (min)",
           "notification_device_id": "Benachrichtigungsgeräte",
           "home_assistant_notification_enabled": "Benachrichtigungen im Home Assistant anzeigen",
-          "diagnostic_notification_level": "Diagnosebenachrichtigungen",
           "co2_enabled": "Berücksichtigen Sie CO₂ in Empfehlungen",
           "co2_entity_id": "CO₂-Sensor für zu Hause",
           "co2_threshold_ppm": "CO₂-Grenzwert (ppm)",
-          "soft_outdoor_threshold_c": "Komfortschwelle im Freien",
           "cooldown_minutes": "Abklingzeit der Benachrichtigung pro Raum (Minuten)",
-          "safety_bypass_quiet_hours": "Sicherheitsbenachrichtigungen während der Ruhezeiten erlauben",
           "outdoor_temperature_override": "Verwenden Sie die manuelle Außentemperatur",
           "outdoor_humidity_override": "Verwenden Sie die manuelle Außenfeuchtigkeit",
           "wind_speed_override": "Verwenden Sie die manuelle Windgeschwindigkeit im Freien",
           "outdoor_temperature_entity_id": "Manuelle Außentemperatur",
           "outdoor_humidity_entity_id": "Manuelle Außenfeuchtigkeit",
-          "wind_speed_entity_id": "Manuelle Windgeschwindigkeit im Freien"
+          "wind_speed_entity_id": "Manuelle Windgeschwindigkeit im Freien",
+          "notification_enabled": "Benachrichtigungen aktivieren"
         },
         "data_description": {
-          "debug_mode_enabled": "Zeigt Teststeuerungen für Öffnungs- und Schließbenachrichtigungen pro Raum. Debug-Benachrichtigungen sind nur informativ und führen niemals Home-Assistant-Automatisierungen aus.",
           "outdoor_weather_entity_id": "Wählen Sie die von VentWise verwendete standardmäßige Home Assistant-Wettereinheit.",
           "target_temperature_c": "Stellen Sie die Innentemperatur ein, die Sie zu Hause als angenehm empfinden.",
-          "auto_comfort_temperature": "Verwendet Ihre Komforttemperatur als Basis und passt sie schrittweise an die wahrgenommene Außentemperatur an. Die Einstellung ist innerhalb eines Sicherheitsbereichs von 18–26 °C für Innenräume auf ±2 °C begrenzt. Raumsensoren ermitteln die Empfehlung, bewegen aber niemals das Ziel. Dadurch wird kein Thermostat oder HVAC-System gesteuert.",
           "target_humidity_percent": "Stellen Sie die Raumluftfeuchtigkeit so ein, dass Sie sich zu Hause wohlfühlen.",
-          "stability_minutes": "Wie lange eine Empfehlung unverändert bleiben muss, bevor VentWise Sie benachrichtigt.",
           "notification_device_id": "Optional. Wählen Sie Geräte aus, die VentWise-Benachrichtigungen erhalten sollen.",
           "home_assistant_notification_enabled": "Zeigen Sie jede VentWise-Empfehlung im Benachrichtigungsfeld von Home Assistant an.",
-          "diagnostic_notification_level": "Wählen Sie, ob Home Assistant zusätzliche Benachrichtigungen bei Konfigurations- oder Sensordatenproblemen anzeigt.",
           "co2_enabled": "Empfohlen, wenn ein CO₂-Sensor verfügbar ist. Bei hohem CO₂-Gehalt priorisiert es Frischluft.",
           "co2_entity_id": "Optionaler Standard-CO₂-Sensor, der von Räumen ohne eigenen Sensor verwendet wird.",
           "co2_threshold_ppm": "CO₂-Wert, ab dem VentWise Frischluft priorisiert.",
-          "soft_outdoor_threshold_c": "Oberhalb dieser Außentemperatur ist das Öffnen von Fenstern weniger sinnvoll.",
           "cooldown_minutes": "Wie lange wartet VentWise, bevor es eine aktualisierte Empfehlung für jeden Raum sendet? Identische Empfehlungen bleiben unterdrückt.",
-          "safety_bypass_quiet_hours": "Wenn aktiviert, dürfen dringende Sicherheitsbenachrichtigungen während der Ruhezeiten gesendet werden. Stabilität, Abklingzeit und Duplikatunterdrückung bleiben aktiv.",
           "outdoor_temperature_override": "Verwenden Sie die manuelle Temperatureinheit unten anstelle der Wettervorhersage.",
           "outdoor_humidity_override": "Verwenden Sie die manuelle Feuchtigkeitseinheit unten anstelle der Wettervorhersage.",
           "wind_speed_override": "Verwenden Sie die manuelle Windgeschwindigkeitseinheit unten anstelle der Wettervorhersage.",
           "outdoor_temperature_entity_id": "Nur erforderlich, wenn die manuelle Außentemperatur aktiviert ist.",
           "outdoor_humidity_entity_id": "Nur erforderlich, wenn die manuelle Außenfeuchtigkeit aktiviert ist.",
-          "wind_speed_entity_id": "Nur erforderlich, wenn die manuelle Außenwindgeschwindigkeit aktiviert ist."
+          "wind_speed_entity_id": "Nur erforderlich, wenn die manuelle Außenwindgeschwindigkeit aktiviert ist.",
+          "notification_enabled": "Legt fest, ob VentWise Empfehlungshinweise senden darf."
         }
       },
       "outdoor": {
@@ -392,13 +358,9 @@
         "title": "Komforteinstellungen",
         "description": "Passen Sie die von VentWise verwendeten Komfortwerte genau an.",
         "data": {
-          "auto_comfort_temperature": "Nutzen Sie ein klimaadaptives Komfortziel",
-          "soft_outdoor_threshold_c": "Komfortschwelle im Freien",
           "cooldown_minutes": "Abklingzeit der Benachrichtigung (Minuten)"
         },
         "data_description": {
-          "auto_comfort_temperature": "Verwendet Ihre Komforttemperatur als Basis und passt sie schrittweise an die wahrgenommene Außentemperatur an. Die Einstellung ist innerhalb eines Sicherheitsbereichs von 18–26 °C für Innenräume auf ±2 °C begrenzt. Raumsensoren ermitteln die Empfehlung, bewegen aber niemals das Ziel. Dadurch wird kein Thermostat oder HVAC-System gesteuert.",
-          "soft_outdoor_threshold_c": "Oberhalb dieser Außentemperatur ist das Öffnen von Fenstern weniger sinnvoll.",
           "cooldown_minutes": "Wie lange wartet VentWise, bevor es eine aktualisierte Benachrichtigung sendet? Identische Empfehlungen bleiben unterdrückt."
         }
       },
@@ -407,10 +369,7 @@
         "description": "Legen Sie Komfortziele und Luftqualitätsschwellen für VentWise fest.",
         "data": {
           "target_temperature_c": "Komforttemperatur",
-          "auto_comfort_temperature": "Komforttemperatur automatisch anpassen",
           "target_humidity_percent": "Komfortluftfeuchtigkeit",
-          "stability_minutes": "Vor der Empfehlung warten (Minuten)",
-          "soft_outdoor_threshold_c": "Komfortschwelle außen",
           "co2_enabled": "CO₂ bei Empfehlungen berücksichtigen",
           "co2_entity_id": "CO₂-Sensor im Haus",
           "co2_threshold_ppm": "CO₂-Schwelle (ppm)"
@@ -418,9 +377,7 @@
         "data_description": {
           "target_temperature_c": "Geben Sie die Komforttemperatur in {temperature_unit} ein.",
           "target_humidity_percent": "Geben Sie die Komfortfeuchtigkeit ein.",
-          "soft_outdoor_threshold_c": "Geben Sie die Außentemperaturschwelle in {temperature_unit} ein.",
-          "co2_threshold_ppm": "Geben Sie die CO2-Schwelle in ppm ein.",
-          "stability_minutes": "Geben Sie die Verzögerung in Minuten (min) ein."
+          "co2_threshold_ppm": "Geben Sie die CO2-Schwelle in ppm ein."
         }
       },
       "notifications": {
@@ -429,10 +386,11 @@
         "data": {
           "notification_device_id": "Benachrichtigungsgeräte",
           "home_assistant_notification_enabled": "Benachrichtigungen in Home Assistant anzeigen",
-          "diagnostic_notification_level": "Diagnosebenachrichtigungen",
-          "debug_mode_enabled": "Teststeuerungen für Benachrichtigungen aktivieren",
-          "safety_bypass_quiet_hours": "Sicherheitsbenachrichtigungen während der Ruhezeiten erlauben",
-          "cooldown_minutes": "Benachrichtigungspause (Minuten)"
+          "cooldown_minutes": "Benachrichtigungspause (Minuten)",
+          "notification_enabled": "Benachrichtigungen aktivieren"
+        },
+        "data_description": {
+          "notification_enabled": "Legt fest, ob VentWise Empfehlungshinweise senden darf."
         }
       },
       "overrides": {
@@ -502,8 +460,6 @@
           "target_temperature_c_override": "Übersteuerung der Raumkomforttemperatur",
           "target_humidity_percent_override_enabled": "Aktivieren Sie die Übersteuerung der Raumfeuchtigkeit",
           "target_humidity_percent_override": "Übersteuerung der Raumkomfort-Luftfeuchtigkeit (%)",
-          "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
-          "action_lockout_minutes": "Bewahren Sie den Zimmerhinweis für (Minuten) auf.",
           "enabled": "Aktivieren Sie diesen Raum",
           "co2_enabled": "CO₂ für diesen Raum verwenden"
         },
@@ -516,8 +472,6 @@
           "target_temperature_c_override": "Optional. Verwenden Sie diese raumspezifische Komforttemperatur anstelle der globalen.",
           "target_humidity_percent_override_enabled": "Aktivieren Sie diese Option, wenn VentWise eine raumspezifische Komfortfeuchtigkeit verwenden soll.",
           "target_humidity_percent_override": "Optional. Verwenden Sie diesen raumspezifischen Prozentsatz der Komfortfeuchtigkeit anstelle des globalen Prozentsatzes.",
-          "action_change_hold_minutes": "Warten Sie so lange, bevor Sie eine offene Empfehlung in eine schließende Empfehlung umwandeln oder umgekehrt.",
-          "action_lockout_minutes": "Verhindern Sie nach einer Eröffnungs- oder Schlussempfehlung so lange eine gegenteilige Empfehlung. Dringende Sicherheitsschließungen werden nie verzögert.",
           "enabled": "Schalten Sie diese Option aus, wenn Sie nicht möchten, dass VentWise diesen Raum berücksichtigt.",
           "co2_enabled": "Den ausgewählten CO₂-Sensor für diesen Raum verwenden."
         }
@@ -534,8 +488,6 @@
           "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
           "target_temperature_c_override": "Übersteuerung der Raumkomforttemperatur",
           "target_humidity_percent_override": "Übersteuerung der Raumkomfort-Luftfeuchtigkeit (%)",
-          "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
-          "action_lockout_minutes": "Bewahren Sie den Zimmerhinweis für (Minuten) auf.",
           "target_temperature_c_override_enabled": "Aktivieren Sie die Übersteuerung der Raumtemperatur",
           "target_humidity_percent_override_enabled": "Aktivieren Sie die Übersteuerung der Raumfeuchtigkeit",
           "enabled": "Aktivieren Sie diesen Raum",
@@ -548,8 +500,6 @@
           "co2_entity_id": "Optional. Wählen Sie den CO₂-Sensor für den Raum.",
           "target_temperature_c_override": "Optional. Verwenden Sie diese raumspezifische Komforttemperatur anstelle der globalen.",
           "target_humidity_percent_override": "Optional. Verwenden Sie diesen raumspezifischen Prozentsatz der Komfortfeuchtigkeit anstelle des globalen Prozentsatzes.",
-          "action_change_hold_minutes": "Warten Sie so lange, bevor Sie eine offene Empfehlung in eine schließende Empfehlung umwandeln oder umgekehrt.",
-          "action_lockout_minutes": "Verhindern Sie nach einer Eröffnungs- oder Schlussempfehlung so lange eine gegenteilige Empfehlung. Dringende Sicherheitsschließungen werden nie verzögert.",
           "target_temperature_c_override_enabled": "Aktivieren Sie diese Option, wenn VentWise eine raumspezifische Komforttemperatur verwenden soll.",
           "target_humidity_percent_override_enabled": "Aktivieren Sie diese Option, wenn VentWise eine raumspezifische Komfortfeuchtigkeit verwenden soll.",
           "enabled": "Schalten Sie diese Option aus, wenn Sie nicht möchten, dass VentWise diesen Raum berücksichtigt.",
@@ -570,8 +520,6 @@
           "target_temperature_c_override": "Übersteuerung der Raumkomforttemperatur",
           "target_humidity_percent_override_enabled": "Aktivieren Sie die Übersteuerung der Raumfeuchtigkeit",
           "target_humidity_percent_override": "Übersteuerung der Raumkomfort-Luftfeuchtigkeit (%)",
-          "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
-          "action_lockout_minutes": "Bewahren Sie den Zimmerhinweis für (Minuten) auf.",
           "enabled": "Aktivieren Sie diesen Raum",
           "co2_enabled": "CO₂ für diesen Bereich verwenden"
         },
@@ -584,8 +532,6 @@
           "target_temperature_c_override": "Optional. Verwenden Sie diese bereichsspezifische Komforttemperatur anstelle der globalen.",
           "target_humidity_percent_override_enabled": "Aktivieren Sie diese Option, wenn VentWise eine bereichsspezifische Komfortfeuchtigkeit verwenden soll.",
           "target_humidity_percent_override": "Optional. Verwenden Sie diesen bereichsspezifischen Prozentsatz der Komfortfeuchtigkeit anstelle des globalen Prozentsatzes.",
-          "action_change_hold_minutes": "Warten Sie so lange, bevor Sie eine offene Empfehlung in eine schließende Empfehlung umwandeln oder umgekehrt.",
-          "action_lockout_minutes": "Verhindern Sie nach einer Eröffnungs- oder Schlussempfehlung so lange eine gegenteilige Empfehlung. Dringende Sicherheitsschließungen werden nie verzögert.",
           "enabled": "Schalten Sie diese Option aus, wenn VentWise diesen Bereich nicht berücksichtigen soll.",
           "co2_enabled": "Den ausgewählten CO₂-Sensor für diesen Bereich verwenden."
         }
@@ -602,8 +548,6 @@
           "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
           "target_temperature_c_override": "Übersteuerung der Raumkomforttemperatur",
           "target_humidity_percent_override": "Übersteuerung der Raumkomfort-Luftfeuchtigkeit (%)",
-          "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
-          "action_lockout_minutes": "Bewahren Sie den Zimmerhinweis für (Minuten) auf.",
           "target_temperature_c_override_enabled": "Aktivieren Sie die Übersteuerung der Raumtemperatur",
           "target_humidity_percent_override_enabled": "Aktivieren Sie die Übersteuerung der Raumfeuchtigkeit",
           "enabled": "Aktivieren Sie diesen Raum",
@@ -616,8 +560,6 @@
           "co2_entity_id": "Optional. Wählen Sie den CO₂-Sensor für diesen Bereich.",
           "target_temperature_c_override": "Optional. Verwenden Sie diese bereichsspezifische Komforttemperatur anstelle der globalen.",
           "target_humidity_percent_override": "Optional. Verwenden Sie diesen bereichsspezifischen Prozentsatz der Komfortfeuchtigkeit anstelle des globalen Prozentsatzes.",
-          "action_change_hold_minutes": "Warten Sie so lange, bevor Sie eine offene Empfehlung in eine schließende Empfehlung umwandeln oder umgekehrt.",
-          "action_lockout_minutes": "Verhindern Sie nach einer Eröffnungs- oder Schlussempfehlung so lange eine gegenteilige Empfehlung. Dringende Sicherheitsschließungen werden nie verzögert.",
           "target_temperature_c_override_enabled": "Aktivieren Sie diese Option, wenn VentWise eine bereichsspezifische Komforttemperatur verwenden soll.",
           "target_humidity_percent_override_enabled": "Aktivieren Sie diese Option, wenn VentWise eine bereichsspezifische Komfortfeuchtigkeit verwenden soll.",
           "enabled": "Schalten Sie diese Option aus, wenn VentWise diesen Bereich nicht berücksichtigen soll.",
@@ -630,24 +572,11 @@
       "required_unit": "Wähle eine Einheit aus, bevor du fortfährst."
     }
   },
-  "selector": {
-    "diagnostic_notification_level": {
-      "options": {
-        "essential": "Essentiell",
-        "diagnostic": "Diagnose"
-      }
-    }
-  },
+  "selector": {},
   "entity": {
     "button": {
       "request_recommendation": {
         "name": "Empfehlung jetzt anfordern"
-      },
-      "debug_open_notification": {
-        "name": "Benachrichtigung zum Öffnen empfangen"
-      },
-      "debug_close_notification": {
-        "name": "Benachrichtigung zum Schließen empfangen"
       }
     },
     "binary_sensor": {
@@ -682,9 +611,6 @@
       }
     },
     "sensor": {
-      "core_recommendation": {
-        "name": "Berechnete Empfehlung"
-      },
       "co2_status": {
         "name": "CO₂-Status innen",
         "state": {
@@ -693,9 +619,6 @@
           "not_configured": "Nicht konfiguriert",
           "unavailable": "Sensor nicht verfügbar"
         }
-      },
-      "ventilation_score": {
-        "name": "Punktzahl - Lüftung"
       },
       "co2": {
         "name": "Luftqualität - CO₂ im Innenraum",
@@ -736,9 +659,6 @@
       },
       "average_perceived_indoor_temperature": {
         "name": "Temperatur - Wahrgenommene Innen-Ø"
-      },
-      "perceived_outdoor_temperature": {
-        "name": "Temperatur - Wahrgenommene Außen"
       },
       "effective_comfort_temperature": {
         "name": "Temperatur - Effektive Wohlfühl"
@@ -802,9 +722,6 @@
           "unavailable": "Nicht verfügbar",
           "unknown": "Unbekannt"
         }
-      },
-      "recommendation_score": {
-        "name": "Punktzahl - Empfehlung"
       },
       "recommendation_reason": {
         "name": "Empfehlung - Begründung"

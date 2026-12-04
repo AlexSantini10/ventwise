@@ -1,8 +1,11 @@
 {
-  "open": "ouvrez les fenêtres.", "close": "fermez les fenêtres.", "none": "aucune action nécessaire.",
-  "open_reason": "L'extérieur est actuellement plus confortable : {delta:.1f} °C plus proche du confort.", "close_reason": "L'intérieur est actuellement plus confortable : {delta:.1f} °C plus proche du confort.",
-  "forecast_reason": "Prévision à court terme : les conditions extérieures devraient bientôt être moins confortables.", "failed_title": "Échec de la livraison de la notification VentWise", "failed_targets": "Destinataires en échec",
-  "action_ventilate": "Aérer brièvement", "on_demand_title": "VentWise · Recommandation demandée maintenant", "ventilation_reason": "Aérez pendant environ {minutes} minutes, puis fermez et vérifiez à nouveau.",
-  "status_quiet_hours": "Les recommandations sont suspendues pendant les heures calmes.", "status_cooldown": "La même recommandation a été envoyée récemment.", "status_stability": "La recommandation doit encore rester stable.", "status_unavailable": "En attente des données nécessaires des capteurs.", "status_disabled": "VentWise est désactivé.",
-  "diagnostic_unavailable_data_title": "Données VentWise indisponibles", "diagnostic_unavailable_data_message": "Les données météo ou des capteurs de la pièce sont indisponibles.", "diagnostic_no_enabled_rooms_title": "VentWise nécessite une pièce activée", "diagnostic_no_enabled_rooms_message": "Aucune pièce activée n'est configurée."
+  "open": "Ouvrir les fen?tres",
+  "close": "Fermer les fen?tres",
+  "ventilate": "A?rer bri?vement",
+  "none": "Aucune action n?cessaire",
+  "reason_open": "Ouvrir les fen?tres peut r?pondre ? un besoin int?rieur.",
+  "reason_close": "Fermez les fen?tres car une condition d?arr?t s?applique.",
+  "reason_ventilate": "A?rez bri?vement et v?rifiez ? nouveau ? l?approche de la condition d?arr?t indiqu?e.",
+  "reason_default": "La recommandation tient compte des besoins actuels de la pi?ce et des contraintes applicables.",
+  "failed_title": "?chec de l?envoi de la notification VentWise"
 }

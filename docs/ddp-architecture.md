@@ -1,5 +1,8 @@
 # DDP Architecture and Decision Pipeline
 
+> **Historical: superseded proposal.** This document describes the former scoring/DDP design and is retained for development history only. The active implementation and requirements are in `decision-engine/master-specification.md`; do not use this proposal to change current behavior.
+
+
 The Deterministic Decision Pipeline (DDP) is the active architecture for
 VentWise recommendations. The v0.18 foundation is implemented in the pure
 `DecisionEngine`, with Home Assistant adapters responsible for observation

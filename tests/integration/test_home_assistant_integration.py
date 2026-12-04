@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -18,7 +19,6 @@ from homeassistant.config_entries import SOURCE_USER
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ventwise.const import (
-    CONF_AUTO_COMFORT_TEMPERATURE,
     CONF_CO2_ENABLED,
     CONF_CO2_ENTITY_ID,
     CONF_CO2_THRESHOLD_PPM,
@@ -42,8 +42,6 @@ from custom_components.ventwise.const import (
     CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C,
     CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED,
     CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS,
-    CONF_STABILITY_MINUTES,
-    CONF_SOFT_OUTDOOR_THRESHOLD_C,
     CONF_TARGET_TEMPERATURE_C,
     CONF_TEMPERATURE_UNIT,
     CONF_WIND_SPEED_UNIT,
@@ -54,10 +52,32 @@ from custom_components.ventwise.application.coordinator import VentWiseCoordinat
 from custom_components.ventwise.application.notifications.service import async_send_notification
 from custom_components.ventwise.application import coordinator as coordinator_module
 from custom_components.ventwise import IntegrationRuntimeData
-from ventwise_core import RecommendationAction
+from ventwise_core import RecommendationKind
+from ventwise_core.engine.temporal_engine import TemporalEngine
 
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
+
+_FIXED_NOW = datetime.now(timezone.utc)
+_PRESERVE_TEMPORAL_HOLD_TEST = "test_coordinator_rechecks_after_temporal_hold_deadline"
+
+
+@pytest.fixture(autouse=True)
+def _fixed_runtime_clock(monkeypatch, request):
+    runtime_clock = [datetime.now(timezone.utc) + timedelta(seconds=5)]
+    monkeypatch.setattr(coordinator_module.dt_util, "utcnow", lambda: runtime_clock[0])
+    if request.node.name == _PRESERVE_TEMPORAL_HOLD_TEST:
+        yield runtime_clock
+        return
+    original = coordinator_module.build_engine
+
+    def immediate_engine(config):
+        engine = original(config)
+        engine.policy = replace(engine.policy, ordinary_hold=timedelta(0))
+        return engine
+
+    monkeypatch.setattr(coordinator_module, "build_engine", immediate_engine)
+    yield runtime_clock
 
 
 def _options(**overrides: object) -> dict[str, object]:
@@ -66,7 +86,6 @@ def _options(**overrides: object) -> dict[str, object]:
     options: dict[str, object] = {
         CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.test_lab",
         CONF_TARGET_TEMPERATURE_C: 22.0,
-        CONF_STABILITY_MINUTES: 0,
         CONF_CO2_ENABLED: True,
         CONF_CO2_THRESHOLD_PPM: 1000.0,
         CONF_ROOMS: [
@@ -89,7 +108,7 @@ def _options(**overrides: object) -> dict[str, object]:
 def _seed_states(hass: HomeAssistant) -> None:
     """Publish complete fake sensor data through the real HA state machine."""
 
-    forecast_at = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
+    forecast_at = (_FIXED_NOW + timedelta(minutes=30)).isoformat()
 
     hass.states.async_set(
         "weather.test_lab",
@@ -113,10 +132,15 @@ def _seed_states(hass: HomeAssistant) -> None:
     )
 
     async def _get_forecasts(_call) -> dict[str, object]:
-        now = max(coordinator_module.dt_util.now(), datetime.now(timezone.utc))
+        now = coordinator_module.dt_util.utcnow()
         return {
             "weather.test_lab": {
                 "forecast": [
+                    {
+                        "datetime": (now + timedelta(minutes=10)).isoformat(),
+                        "condition": "sunny",
+                        "precipitation_probability": 0.0,
+                    },
                     {
                         "datetime": (now + timedelta(minutes=30)).isoformat(),
                         "condition": "sunny",
@@ -159,7 +183,7 @@ async def _setup_coordinator(
 
 @pytest.mark.asyncio
 async def test_contact_and_co2_state_changes_refresh_a_real_ha_coordinator(
-    hass: HomeAssistant,
+    hass: HomeAssistant, _fixed_runtime_clock,
 ) -> None:
     """No physical sensor is needed to exercise HA event delivery and refresh."""
 
@@ -169,14 +193,16 @@ async def test_contact_and_co2_state_changes_refresh_a_real_ha_coordinator(
 
     assert coordinator.data.window_states["Test room"] == "closed"
 
+    _fixed_runtime_clock[0] += timedelta(seconds=1)
     hass.states.async_set("binary_sensor.test_window_left", "on")
     await hass.async_block_till_done()
     assert coordinator.data.window_states["Test room"] == "open"
 
+    _fixed_runtime_clock[0] += timedelta(seconds=1)
     hass.states.async_set("sensor.test_co2", "1400")
     await hass.async_block_till_done()
-    recommendation = coordinator.data.summary.room_recommendations[0]
-    assert recommendation.co2_influence is not None
+    recommendation = coordinator.data.decisions[0]
+    assert any(need.kind.value == "co2_dilution" for need in recommendation.needs)
 
 
 @pytest.mark.asyncio
@@ -203,6 +229,21 @@ async def test_real_config_entry_setup_creates_entities_and_unloads_cleanly(
 
 
 @pytest.mark.asyncio
+async def test_coordinator_rechecks_after_temporal_hold_deadline(hass: HomeAssistant, _fixed_runtime_clock) -> None:
+    """The scheduled deadline advances stabilization without a sensor event."""
+
+    _seed_states(hass)
+    coordinator = await _setup_coordinator(hass, _options())
+    assert coordinator.data.decisions[0].reason_code == "stabilizing"
+    due = coordinator.data.next_reevaluation_at
+    assert due == _fixed_runtime_clock[0] + timedelta(seconds=60)
+    _fixed_runtime_clock[0] = due + timedelta(seconds=1)
+    coordinator._handle_deadline(_fixed_runtime_clock[0])
+    await hass.async_block_till_done()
+    assert coordinator.data.decisions[0].action is RecommendationKind.OPEN
+
+
+@pytest.mark.asyncio
 async def test_options_save_waits_for_updated_runtime_and_entities(
     hass: HomeAssistant,
 ) -> None:
@@ -222,11 +263,8 @@ async def test_options_save_waits_for_updated_runtime_and_entities(
         result["flow_id"],
         {
             CONF_TARGET_TEMPERATURE_C: 24.0,
-            CONF_AUTO_COMFORT_TEMPERATURE: False,
             CONF_TARGET_HUMIDITY_PERCENT: 55.0,
-            CONF_STABILITY_MINUTES: 0,
-            CONF_SOFT_OUTDOOR_THRESHOLD_C: 22.0,
-            CONF_CO2_ENABLED: False,
+                CONF_CO2_ENABLED: False,
             CONF_CO2_ENTITY_ID: None,
             CONF_CO2_THRESHOLD_PPM: 1000.0,
         },
@@ -346,16 +384,11 @@ async def test_entity_ids_stay_english_when_home_assistant_uses_italian(
     assert hass.states.get("sensor.test_room_raccomandazione") is None
 
     recommendation = hass.states.get("sensor.test_room_recommendation")
-    score = hass.states.get("sensor.test_room_score")
-    reason = hass.states.get("sensor.test_room_reason")
     assert recommendation is not None
-    assert score is not None
-    assert reason is not None
+    assert hass.states.get("sensor.test_room_score") is None
     assert "Raccomandazione" in recommendation.attributes["friendly_name"]
-    assert "Punteggio" in score.attributes["friendly_name"]
     assert "Recommendation" not in recommendation.attributes["friendly_name"]
-    assert "Score" not in score.attributes["friendly_name"]
-    assert "Outside" not in reason.state
+    assert "reason_code" in recommendation.attributes
 
 
 @pytest.mark.asyncio
@@ -390,7 +423,7 @@ async def test_real_flow_manager_starts_the_ventwise_config_flow(
 
 @pytest.mark.asyncio
 async def test_real_window_events_suppress_satisfied_advice_and_notifications(
-    hass: HomeAssistant,
+    hass: HomeAssistant, _fixed_runtime_clock,
 ) -> None:
     """An open contact must prevent both repeated advice and another delivery."""
 
@@ -410,20 +443,20 @@ async def test_real_window_events_suppress_satisfied_advice_and_notifications(
     )
     coordinator = await _setup_coordinator(hass, options)
 
-    assert coordinator.data.summary.action is RecommendationAction.OPEN
+    assert coordinator.data.decisions[0].action is RecommendationKind.OPEN
     assert len(deliveries) == 1
     assert deliveries[0].data["notification_id"] == "ventwise_recommendation_test_room"
 
+    _fixed_runtime_clock[0] += timedelta(seconds=1)
     hass.states.async_set("binary_sensor.test_window_left", "on")
     await hass.async_block_till_done()
-    assert coordinator.data.summary.action is RecommendationAction.NONE
-    assert coordinator.data.summary.blocked_by == "window_state"
+    assert coordinator.data.decisions[0].action is RecommendationKind.NONE
     assert len(deliveries) == 1
 
 
 @pytest.mark.asyncio
 async def test_real_state_events_do_not_redeliver_an_unchanged_recommendation(
-    hass: HomeAssistant,
+    hass: HomeAssistant, _fixed_runtime_clock,
 ) -> None:
     """The coordinator's delivery marker suppresses deterministic duplicates."""
 
@@ -444,20 +477,20 @@ async def test_real_state_events_do_not_redeliver_an_unchanged_recommendation(
     )
     coordinator = await _setup_coordinator(hass, options)
 
-    assert coordinator.data.summary.action is RecommendationAction.OPEN
+    assert coordinator.data.decisions[0].action is RecommendationKind.OPEN
     assert len(deliveries) == 1
     assert deliveries[0].data["notification_id"] == "ventwise_recommendation_test_room"
 
+    _fixed_runtime_clock[0] += timedelta(seconds=1)
     hass.states.async_set("sensor.test_temperature", "27.1")
     await hass.async_block_till_done()
-    assert coordinator.data.summary.action is RecommendationAction.OPEN
-    assert coordinator.data.cooldown_active is True
+    assert coordinator.data.decisions[0].action is RecommendationKind.OPEN
     assert len(deliveries) == 1
 
+    _fixed_runtime_clock[0] += timedelta(seconds=1)
     hass.states.async_set("sensor.test_temperature", "27.2")
     await hass.async_block_till_done()
-    assert coordinator.data.summary.action is RecommendationAction.OPEN
-    assert coordinator.data.cooldown_active is True
+    assert coordinator.data.decisions[0].action is RecommendationKind.OPEN
     assert len(deliveries) == 1
 
 
@@ -487,8 +520,7 @@ async def test_quiet_hours_block_automatic_delivery_in_a_real_ha_runtime(
     )
     coordinator = await _setup_coordinator(hass, options)
 
-    assert coordinator.data.summary.action is RecommendationAction.OPEN
-    assert coordinator.data.quiet_hours_active is True
+    assert coordinator.data.decisions[0].action is RecommendationKind.OPEN
     assert deliveries == []
 
 

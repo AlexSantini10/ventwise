@@ -9,8 +9,8 @@ the [safety notice](NOTICE.md) before using it in a real home.
 
 You need a working Home Assistant installation and at least one Home Assistant
 `weather` entity. For useful room-level recommendations, prepare one indoor
-temperature sensor and one indoor humidity sensor for each room you want to
-configure.
+temperature sensor for each room you want to configure. Humidity, CO2, and
+window contacts are optional.
 
 VentWise does not directly open or close windows, change a thermostat, execute
 Home Assistant automations, or replace a safety, weather-protection, or
@@ -56,15 +56,10 @@ for your own installation if it differs.
 
 ## First Setup
 
-The setup form asks for:
-
-- a Home Assistant weather entity;
-- your preferred indoor comfort temperature and humidity;
-- the temperature unit (`°C` or `°F`) and wind-speed unit (`m/s`, `km/h`,
-  `mph`, or `kn`) used by VentWise;
-- whether to use the climate-adaptive comfort target;
-- a stability delay before sending recommendations; and
-- optional notification devices or Home Assistant persistent notifications.
+The setup form asks for a weather entity, a comfort temperature and humidity
+target, display units, and notification channels. Notification delivery defaults
+off for new entries. Ordinary recommendations use the documented fixed
+persistence behavior; there is no user stability or score setting.
 
 After initial setup, open **Configure** on the VentWise integration to add a
 room. Give it a clear name and select its indoor temperature and humidity
@@ -75,8 +70,9 @@ without making another change.
 If your room has door or window contacts, select them in the room form as well.
 VentWise treats the room as open when any selected contact is open, and only
 asks you to open or close windows when that action has not already happened.
-The room's **Window state** entity shows whether the contacts are open, closed,
-unavailable, or not configured.
+The room's **Window state** entity shows whether contacts are open, closed,
+unknown, or not configured. A recommendation never confirms that a contact
+changed.
 
 VentWise reads each source sensor's Home Assistant `unit_of_measurement` and
 converts supported units to its canonical calculation units. After selecting
@@ -108,65 +104,43 @@ sensor. The same rule applies to optional humidity and window-contact entities.
 
 ## Everyday Use
 
-VentWise exposes its recommendation and supporting measurements through Home
-Assistant entities. Check the recommendation before opening or closing a
-window. A recommendation can be delayed by the configured stability period,
-quiet hours, cooldown, missing data, or a disabled room.
+VentWise exposes an aggregate recommendation and one recommendation sensor per
+room. A room recommendation has state `open`, `ventilate`, `close`, or `none`;
+attributes explain the rule, active needs, physical effects, constraints,
+assumptions, missing/stale data, window state, and any observed session.
+Temperature, humidity, CO???, outdoor context, and window contacts are exposed
+only as readings; the integration no longer publishes a score or inferred
+comfort/psychrometric proxies.
 
-Each room device also includes the shared outdoor context. Alongside the
-measured temperature and humidity, VentWise exposes calculated absolute
-humidity (`g/m³`), humidity ratio (`g/kg`), vapor pressure (`hPa`), and the
-outdoor-minus-indoor moisture difference. The moisture exchange direction is
-reported as `drying`, `humidifying`, or `neutral`. Calculated entities are
-regular sensors and are labelled as calculated; diagnostic entities are kept
-for core/debug information only.
+Ordinary recommendations use the fixed 60-second temporal persistence.
+Protective stops bypass ordinary stabilization. A bounded `ventilate` strategy
+uses a maximum five-minute precautionary cap, not an estimated optimal airing
+time. Elapsed duration is shown only when opening was observed by a configured
+contact. Without contact, advice remains conditional and VentWise does not
+claim an observed session or duration.
 
-When the outdoor temperature can correct the room only temporarily, VentWise
-can recommend **brief ventilation** instead of leaving a window open. In that
-case, air the room for about 10 minutes, close the window, and check the sensor
-again. The duration is a conservative reminder rather than a calculation of
-your home's heat-transfer rate; VentWise does not control or verify the window.
-Its comfort score also treats temperatures below 18 °C and above 26 °C as
-health-relevant conditions, even if a personal comfort target is outside that
-range.
-
-Use **Configure** on the integration to change settings through separate
-**Comfort settings**, **Notifications**, **Outdoor overrides**, and **Rooms**
-menus. Units remain in their own menu. The climate-adaptive option changes only
-VentWise's recommendation target; it does not change a thermostat or HVAC
-setpoint.
-
-Safety notifications bypass stability and cooldown. By default they still
-respect quiet hours; enable **Allow safety notifications during quiet hours**
-in the notification settings only if you want urgent safety alerts delivered
-overnight. Identical safety alerts remain suppressed.
+Configure comfort targets, room overrides, notification channels, cooldown,
+and quiet hours from **Configure**. Notification filters never alter the
+environmental recommendation. Protective close notifications bypass ordinary
+persistence, cooldown, and quiet hours, while still respecting disabled
+notifications and unavailable channels.
 
 ### Receive a recommendation now
 
 The VentWise device includes a **Receive recommendation now** button. Use it
 when you want an immediate answer to “what is best right now?”
 It refreshes the available weather and room data and sends the current advice
-to the configured notification targets without waiting for the regular
-notification cooldown or stability interval. The notification is informational
+through enabled notification channels. It does not change recommendation
+persistence or fabricate a window/session observation. The notification is informational
 and contains no action that VentWise can use to execute a Home Assistant
 automation.
-
-### Debug room notifications
-
-Enable **Debug mode** in VentWise settings only when testing notifications or
-your own Home Assistant automations. Each room then exposes **Receive open
-notification** and **Receive close notification** controls. They send the
-normal informational notification with the requested action, bypassing
-notification timing and without suppressing later real recommendations.
-Disable Debug mode when testing is complete to remove these controls from every
-room.
 
 ### Build your own Home Assistant automation
 
 Use the room recommendation sensor as the trigger for any action you want to
 automate. Its state is one of `open`, `close`, `ventilate`, or `none`; the
-sensor attributes contain the structured score, reason code, room, and input
-quality used by the decision. For example, an automation can trigger when
+sensor attributes contain the applied rule, reason, needs, impacts, constraints,
+and input quality used by the decision. For example, an automation can trigger when
 `sensor.<room>_recommendation` changes to `open`, then apply its own safety
 conditions and actions:
 
@@ -198,8 +172,10 @@ download the newer `ventwise.zip`, replace the integration files in
 `custom_components/ventwise/`, and restart Home Assistant.
 
 Back up your Home Assistant configuration before a manual update. VentWise
-migrates its own stored configuration when needed; if a migration cannot be
-performed safely, it keeps the entry unchanged and reports the problem in the
+migrates supported config entries to version 8. This release removes legacy
+score settings, entity IDs, and session markers. Review dashboards and
+automations that used those fields. See the [migration guide](decision-engine/migration.md).
+If a migration cannot be performed safely, the problem is reported in the
 Home Assistant logs.
 
 ## Remove VentWise

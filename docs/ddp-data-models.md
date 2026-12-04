@@ -1,5 +1,8 @@
 # DDP Data, Physical Models, and Objective Function
 
+> **Historical: superseded proposal.** This document describes the former scoring/DDP design and is retained for development history only. The active implementation and requirements are in `decision-engine/master-specification.md`; do not use this proposal to change current behavior.
+
+
 This document defines the canonical data model, physical approximations, and
 constrained objectives for the Deterministic Decision Pipeline. The active
 implementation exposes separate `BaselineAssessment`, `ImpactEstimate`,

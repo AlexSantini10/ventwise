@@ -28,8 +28,8 @@ class TemporalPolicy:
     sensor_loss_grace: timedelta
     recheck_interval: timedelta
     temperature_hysteresis_c: float
-    window_contact_maximum_age: timedelta
     maximum_gap: timedelta
+    window_contact_maximum_age: timedelta | None = None
     humidity_hysteresis_percent: float = 0.0
     co2_hysteresis_ppm: float = 0.0
     recommendation_expiry: timedelta = timedelta(minutes=10)
@@ -40,7 +40,7 @@ class TemporalPolicy:
             raise ValueError("hold and grace periods must be nonnegative")
         if any(value <= timedelta(0) for value in (
             self.maximum_bounded_duration, self.recheck_interval,
-            self.window_contact_maximum_age, self.maximum_gap, self.recommendation_expiry,
+            self.maximum_gap, self.recommendation_expiry,
             self.active_recheck_interval,
         )):
             raise ValueError("durations and freshness windows must be positive")
@@ -52,6 +52,9 @@ class TemporalPolicy:
         if (self.recheck_interval > timedelta(minutes=5)
                 or self.active_recheck_interval > timedelta(minutes=1)):
             raise ValueError("idle and active rechecks cannot exceed their product maxima")
+        if (self.window_contact_maximum_age is not None
+                and self.window_contact_maximum_age <= timedelta(0)):
+            raise ValueError("configured window contact freshness must be positive")
 
 
 class PendingStage(str, Enum):
@@ -123,7 +126,7 @@ def _fresh(reading: Observation | None, now: datetime, maximum_age: timedelta) -
 
 
 def _fresh_snapshot(snapshot: EnvironmentSnapshot, config: DecisionPolicyConfig,
-                    contact_maximum_age: timedelta) -> EnvironmentSnapshot:
+                    contact_maximum_age: timedelta | None) -> EnvironmentSnapshot:
     now = snapshot.evaluated_at
 
     def environment(value: EnvironmentState) -> EnvironmentState:
@@ -137,7 +140,9 @@ def _fresh_snapshot(snapshot: EnvironmentSnapshot, config: DecisionPolicyConfig,
 
     return EnvironmentSnapshot(now, tuple(
         RoomState(room.room_id, environment(room.environment),
-                  _fresh(room.window_position, now, contact_maximum_age)) for room in snapshot.rooms
+                  (_fresh(room.window_position, now, contact_maximum_age)
+                   if contact_maximum_age is not None else room.window_position))
+        for room in snapshot.rooms
     ), environment(snapshot.outdoors))
 
 
@@ -169,7 +174,7 @@ def _window(room: RoomState) -> WindowPosition:
 
 
 def _freshness_deadlines(snapshot: EnvironmentSnapshot, safety: SafetyEvidence,
-                         config: DecisionPolicyConfig, contact_maximum_age: timedelta,
+                         config: DecisionPolicyConfig, contact_maximum_age: timedelta | None,
                          now: datetime) -> tuple[datetime, ...]:
     deadlines: list[datetime] = []
 
@@ -186,8 +191,9 @@ def _freshness_deadlines(snapshot: EnvironmentSnapshot, safety: SafetyEvidence,
         add(environment.humidity_percent, config.humidity_max_age)
         add(environment.pressure_pa, config.pressure_max_age)
         add(environment.co2_ppm, config.co2_max_age)
-    for room in snapshot.rooms:
-        add(room.window_position, contact_maximum_age)
+    if contact_maximum_age is not None:
+        for room in snapshot.rooms:
+            add(room.window_position, contact_maximum_age)
     for reading in (safety.weather_condition, safety.wind_speed_m_s,
                     safety.wind_gust_m_s, safety.precipitation_percent):
         add(reading, config.safety.observation_max_age)
@@ -320,8 +326,12 @@ class TemporalEngine:
                 if (old is not None and old.last_valid_contact is not None and
                         contact is not None and contact.observed_at is not None and
                         contact.observed_at < old.last_valid_contact_at):
-                    contact = _fresh(old.last_valid_contact, now,
-                                     self.policy.window_contact_maximum_age)
+                    contact = (
+                        old.last_valid_contact
+                        if self.policy.window_contact_maximum_age is None
+                        else _fresh(old.last_valid_contact, now,
+                                    self.policy.window_contact_maximum_age)
+                    )
                     room = replace(room, window_position=contact)
                 current_rooms.append(room)
             current = replace(current, rooms=tuple(current_rooms))

@@ -8,7 +8,7 @@ the implementation decisions agreed during development.
 
 - Keep the Home Assistant UI as the primary configuration path.
 - Avoid manual YAML for normal setup and day-to-day changes.
-- Keep the reusable scoring core independent from Home Assistant APIs.
+- Keep the categorical decision and temporal core independent from Home Assistant APIs.
 - Keep the repository backlog in GitHub issues, not duplicated as TODO lists in
   the repo.
 - Keep the UX understandable for non-technical users.
@@ -68,14 +68,10 @@ the implementation decisions agreed during development.
 
 ## Recommendation Rules
 
-- Base the recommendation on perceived temperature, not raw temperature alone.
-- Perceived temperature must consider humidity.
-- Open/close recommendations should be produced only when they create a
-  meaningful advantage.
-- If the gain is too small, return `none`.
-- The recommendation score and the recommendation action are different things.
-- The score expresses strength or confidence.
-- The action expresses what the user should do.
+- Assess thermal, moisture, and air-exchange needs independently.
+- Keep physical effect direction separate from room trajectory or guaranteed outcome.
+- Use explicit constraints and categorical precedence; never aggregate needs into a score.
+- Return `none` for no established benefit, an unresolved conflict, or a blocked/uncertain action with a reason.
 - Notification cooldown must affect notifications only.
 - Recommendation logic must keep working even when notifications are in
   cooldown.
@@ -89,8 +85,7 @@ the implementation decisions agreed during development.
 - Comfort temperature is the global baseline comfort target.
 - Rooms may override the comfort target if that is useful.
 - Comfort humidity can also be configured.
-- The stability window should be configured in the initial setup.
-- If the user is unsure about the stability window, the default should be kept.
+- Temporal persistence, hysteresis, and observed duration are distinct from notification cooldown.
 - Outdoor data can come either from the forecast or from manual numeric
   overrides.
 - Outdoor manual overrides should be enabled with checkboxes and only then ask
@@ -121,7 +116,7 @@ the implementation decisions agreed during development.
   model changes.
 - If a new UI setting is added, add translations and documentation at the same
   time.
-- If a new scoring rule is added, add a focused regression test.
+- Keep recommendation behavior categorical and tied to the documented decision policy.
 - If a new product decision is made in chat or an issue, record it here once it
   becomes a stable rule.
 
@@ -150,17 +145,14 @@ Use this checklist before merging any change:
 - [ ] The data flow is event-driven wherever possible.
 - [ ] Only stability, cooldown, and quiet-hours checks may rely on time-based
       refreshes.
-- [ ] Recommendations are based on perceived temperature, not raw temperature
-      alone.
-- [ ] Humidity is considered in the recommendation model.
-- [ ] The recommendation only returns `open` or `close` when the gain is
-      meaningful.
-- [ ] If the gain is small, the result is `none`.
+- [ ] Needs, physical effects, constraints, recommendation, and notification delivery remain separate.
+- [ ] No score, weight, sum of severities, or count of positive effects selects the recommendation.
+- [ ] Missing optional observations do not invalidate independent assessments.
 - [ ] Notification cooldown affects notifications only.
 - [ ] Master enable disables the whole integration.
 - [ ] Notification enable only controls notification delivery.
-- [ ] Quiet hours block notification delivery, not the entire scoring engine.
-- [ ] Every new scoring rule has a regression test.
+- [ ] Quiet hours and cooldown affect delivery only; verified protective closes bypass ordinary filters.
+- [ ] Every new categorical policy rule has an independent regression test.
 - [ ] Every bug fix that changes behavior has a regression test.
 - [ ] Every config-flow or options-flow change includes valid, invalid, and
       persistence regression coverage in the appropriate test layer.
@@ -190,6 +182,6 @@ Before opening or merging a PR:
 
 - `docs/ARCHITECTURE.md`
 - `docs/home-assistant-integration.md`
-- `docs/scoring-model.md`
+- `docs/decision-engine/master-specification.md`
 - `docs/development.md`
 - GitHub issues `#16`, `#22`, `#23`, `#49`, `#50`, `#51`, `#52`, `#53`, `#54`, `#61`, `#62`, `#63`

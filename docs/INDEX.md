@@ -15,17 +15,21 @@ Start with the document for your role.
 2. [Development workflow](development.md) for local setup and common commands.
 3. [Testing](testing.md) for the test layers and Home Assistant sandbox.
 4. [Docker Test Lab](docker-test-lab.md) for local manual testing without hardware.
-5. [Standalone engine evaluator](standalone-evaluator.md) for deterministic JSON evaluation outside Home Assistant.
-6. [Architecture](ARCHITECTURE.md), [domain model](domain-model.md), and [scoring model](scoring-model.md) for design details.
+5. [Decision-engine specification](decision-engine/master-specification.md) for the normative design and phase documents.
+6. [Architecture](ARCHITECTURE.md), [domain model](domain-model.md), and [Home Assistant integration](home-assistant-integration.md) for implementation details.
 7. [HACS packaging](hacs-packaging.md) for releases, discovery, and packaging.
 8. [Brand assets](brand-assets.md) for Home Assistant and repository artwork.
 
-## Deterministic decision pipeline
+## Historical design notes
 
-- [DDP architecture and decision pipeline](ddp-architecture.md)
-- [DDP plan: v0.18 scope and future exploration](ddp-plan.md)
-- [DDP data, physical models, and objective function](ddp-data-models.md)
-- [DDP software architecture and implementation plan](ddp-implementation-plan.md)
+The former DDP proposal documents describe a superseded scoring architecture.
+They are retained as development history and are not implementation guidance.
+The normative current design is `decision-engine/master-specification.md`.
+
+- [Former DDP architecture](ddp-architecture.md)
+- [Former DDP plan](ddp-plan.md)
+- [Former DDP data and objective function](ddp-data-models.md)
+- [Former DDP implementation plan](ddp-implementation-plan.md)
 
 ## Purpose
 

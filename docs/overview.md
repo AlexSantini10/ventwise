@@ -1,38 +1,16 @@
 # Project Overview
 
-## Problem Statement
+VentWise is a Home Assistant integration that gives explainable, advisory
+recommendations for indoor ventilation. It evaluates thermal, moisture, and
+optional CO2 needs against supported outdoor observations and explicit
+operational/weather constraints.
 
-The project decides whether opening or closing windows is likely to improve
-indoor comfort.
+The pure Python core is independent of Home Assistant and uses ordered
+categorical rules instead of scores. Each room is evaluated independently;
+window sessions are based on observed contacts and explicit timestamps.
+Notification delivery is separate from the environmental decision.
 
-The recommender should:
-
-- work with more than one room
-- account for indoor and outdoor comfort
-- avoid noisy or trivial notifications
-- stay simple to configure from Home Assistant
-
-## Target Rooms
-
-Initial room groups:
-
-- Camera
-- Zona giorno
-
-The project must remain generic enough to support more rooms later.
-
-## Final Product Shape
-
-The final deliverable is a Home Assistant custom integration that:
-
-- is installable via HACS
-- exposes a device and entities in Home Assistant
-- supports UI-based configuration
-- uses a reusable Python scoring core
-
-## Non-Goals
-
-- It is not a direct window actuator.
-- It does not physically open or close windows.
-- It does not rely on manual YAML edits for normal use.
-
+VentWise is installable through HACS, configured through Home Assistant UI,
+and does not actuate windows or execute user automations. See the
+[master specification](decision-engine/master-specification.md) for the
+normative behavior and limitations.
