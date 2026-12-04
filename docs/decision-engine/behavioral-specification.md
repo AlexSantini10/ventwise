@@ -1,6 +1,6 @@
 # Behavioral specification
 
-**Status:** Phase 1 normative behavioral contract, derived from `master-specification.md` and bounded by unresolved questions in `progress.md`. This document describes required behavior independently of implementation. It does not declare the legacy engine correct.
+**Status:** Normative phase 1 contract for the phase 3 current-state implementation. This document and the stable scenario rows remain the expected-behavior source; implementation changes do not revise these expectations by themselves. Temporal transitions and Home Assistant delivery/cutover remain in their later phases.
 
 ## 1. Inputs and evidence semantics
 

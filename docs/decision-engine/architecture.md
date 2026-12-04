@@ -1,6 +1,6 @@
 # Target decision architecture
 
-**Phase:** 1 design contract; phase 2 domain and physical foundations implemented locally. The target replaces the score engine after behavior is frozen; active HA currently uses `engine/decision_engine.py`, not the isolated rule/temporal modules.
+**Phase:** 1 design contract; phases 2 and 3 implemented locally as isolated pure-core modules. The new current-state engine remains disconnected from the active Home Assistant runtime, which still uses `engine/decision_engine.py` until phase 5.
 
 ## 1. Dependency direction and data flow
 
@@ -26,6 +26,8 @@ Independent notification eligibility and delivery adapter
 ```
 
 Dependencies point inward from Home Assistant to the core. The core imports no Home Assistant package, coordinator, network, filesystem, notifier, implicit clock, mutable global configuration or random source. It accepts explicit inputs and returns immutable typed outputs. It performs no persistence; the adapter owns versioned serialization and restores only validated state.
+
+The phase 3 current-state evaluator is implemented in `src/ventwise_core/engine/rule_engine.py`. It resolves needs, independent physical effects, safety/operating constraints, categorical strategy selection, room results and a deterministic aggregate headline. It consumes `physical_effects.py` and `physical_contracts.py` only. It does not import the active legacy engine or notification/runtime packages. Session transitions, persistence, delivery, and runtime cutover remain outside this phase.
 
 ## 2. Core boundaries and contracts
 

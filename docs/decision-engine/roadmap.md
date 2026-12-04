@@ -36,7 +36,7 @@ Historical phase 2 handoff: standalone contracts and physical primitives were im
 
 ## Phase 3 handoff
 
-Historical phase 3 handoff: the standalone current-state rule engine and static tests exist locally and are isolated from the active HA score path. Acceptance against the current phase 1 decision table and scenarios has not yet been established; temporal cases belong to phase 4 and integration to phase 5.
+**Current phase 3 result:** the standalone current-state engine implements needs, directional effects, current/forecast safety constraints, categorical conflicts, recommendations, and deterministic multi-room results. Static DE scenarios are fixed in executable tests before policy edits. The engine is not connected to active Home Assistant runtime. Phase 4 owns hysteresis/session lifecycle; phase 5 owns Home Assistant integration and legacy removal. See `progress.md` for verification and remaining limitations.
 
 ## Phase 4 handoff
 

@@ -205,12 +205,16 @@ def assess_goal(need: EnvironmentalNeed, effect: PhysicalEffect) -> GoalAssessme
     expected = {
         NeedKind.COOLING: ("temperature_c", EffectDirection.DECREASE),
         NeedKind.WARMING: ("temperature_c", EffectDirection.INCREASE),
-        NeedKind.DRYING: ("humidity_ratio_kg_kg", EffectDirection.DECREASE),
-        NeedKind.HUMIDIFYING: ("humidity_ratio_kg_kg", EffectDirection.INCREASE),
+        NeedKind.DRYING: (effect.quantity, EffectDirection.DECREASE),
+        NeedKind.HUMIDIFYING: (effect.quantity, EffectDirection.INCREASE),
         NeedKind.CO2_DILUTION: ("co2_ppmv", EffectDirection.DECREASE),
     }[need.kind]
     if effect.quantity != expected[0]:
         raise ValueError("effect quantity does not match goal")
+    if need.kind in (NeedKind.DRYING, NeedKind.HUMIDIFYING) and effect.quantity not in (
+        "humidity_ratio_kg_kg", "relative_humidity_percent"
+    ):
+        raise ValueError("humidity goal requires a humidity ratio or relative humidity effect")
     outcome = (
         GoalEffect.UNKNOWN if effect.direction is EffectDirection.UNKNOWN else
         GoalEffect.NEUTRAL if effect.direction is EffectDirection.NEUTRAL else

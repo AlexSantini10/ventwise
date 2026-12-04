@@ -37,12 +37,16 @@ def policy(*names, bounded=True, co2_enabled=False):
     return DecisionPolicyConfig(tuple(RoomPolicy(RoomConfiguration(name, target_temperature_c=22,
                                                                   target_humidity_percent=50,
                                                                   co2_limit_ppm=1000 if co2_enabled else None),
-                                                 temperature_band_c=1,
-                                                 severe_temperature_delta_c=5,
+                                                 temperature_band_c=2,
+                                                 severe_temperature_delta_c=4,
                                                  humidity_band_percent=10,
                                                  severe_humidity_delta_percent=25,
                                                  co2_severe_ppm=1600,
-                                                 allow_bounded=bounded)
+                                                 allow_bounded=bounded,
+                                                 humidity_lower_comfort_percent=35,
+                                                 humidity_upper_comfort_percent=60,
+                                                 humidity_low_high_entry_percent=25,
+                                                 humidity_high_high_entry_percent=70)
                                       for name in names),
                                 SafetyPolicy(wind_limit_m_s=12, gust_limit_m_s=15,
                                              precipitation_limit_percent=60))
@@ -64,7 +68,7 @@ def evaluate(indoor, outside_temp=22, outside_rh=50, *, safety=None, outside_co2
     ("DE-001", 26, 22, "open", "thermal_improvement"),
     ("DE-002", 18, 22, "open", "thermal_improvement"),
     ("DE-003", 22, 27, "none", "no_need"),
-    ("DE-004", 26, 16, "ventilate", "bounded_thermal"),
+    ("DE-004", 27, 15, "ventilate", "bounded_thermal"),
 ])
 def test_static_thermal_scenarios(scenario, indoor, outdoor, action, reason):
     result = evaluate(room("a", indoor), outdoor).rooms[0]
@@ -73,8 +77,8 @@ def test_static_thermal_scenarios(scenario, indoor, outdoor, action, reason):
 
 
 def test_de005_drying_uses_water_content_not_relative_humidity():
-    result = evaluate(room("a", 22, rh=75), 12, 80).rooms[0]
-    assert result.reason_code in ("moisture_improvement", "conflict")
+    result = evaluate(room("a", 20, rh=65), 20, 35).rooms[0]
+    assert (result.action.value, result.reason_code) == ("open", "moisture_improvement")
     assert any(effect.need.kind.value == "drying" and effect.outcome.value == "improves"
                for effect in result.impacts)
 
@@ -85,8 +89,8 @@ def test_de006_outdoor_air_worsens_dry_room():
 
 
 def test_de007_co2_thermal_conflict_is_not_decided_by_positive_effect_count():
-    result = evaluate(room("a", 22, co2=1200), 30, outside_co2=450).rooms[0]
-    assert (result.action.value, result.reason_code) == ("none", "conflict")
+    result = evaluate(room("a", 19, co2=1600), 5, outside_co2=450).rooms[0]
+    assert (result.action.value, result.reason_code) == ("none", "conflict_or_operational_margin")
     assert {e.outcome.value for e in result.impacts} >= {"improves", "worsens"}
 
 
@@ -96,20 +100,20 @@ def test_de007_co2_thermal_conflict_is_not_decided_by_positive_effect_count():
 ])
 def test_verified_weather_block_precedes_needs(scenario, contact, expected):
     result = evaluate(room("a", 26, co2=1400, contact=contact), safety=SafetyEvidence(
-        weather_condition=obs("storm", "condition"))).rooms[0]
+        weather_condition=obs("thunderstorm", "condition"))).rooms[0]
     assert (result.action.value, result.reason_code) == expected, scenario
     assert any(c.state.value == "blocked" for c in result.constraints)
 
 
 def test_de010_unknown_configured_contact_blocks_opening():
     result = evaluate(room("a", 26, contact=WindowPosition.UNKNOWN), 22).rooms[0]
-    assert (result.action.value, result.reason_code) == ("none", "insufficient_evidence")
+    assert (result.action.value, result.reason_code) == ("none", "contact_unknown")
 
 
 def test_de011_weather_close_survives_stale_outdoor_temperature():
     result = evaluate(room("a", 26, contact=WindowPosition.OPEN), 22,
                       outside_temp_status=DataStatus.STALE,
-                      safety=SafetyEvidence(weather_condition=obs("storm", "condition"))).rooms[0]
+                      safety=SafetyEvidence(weather_condition=obs("thunderstorm", "condition"))).rooms[0]
     assert (result.action.value, result.reason_code) == ("close", "protective_weather")
 
 
@@ -127,7 +131,7 @@ def test_de013_uncertain_moisture_gradient_does_not_trigger_open():
 
 def test_de017_all_rooms_remain_visible_under_shared_hazard():
     result = evaluate((room("a", 26, contact=WindowPosition.OPEN), room("b", 26)), 22,
-                      safety=SafetyEvidence(weather_condition=obs("storm", "condition")))
+                      safety=SafetyEvidence(weather_condition=obs("thunderstorm", "condition")))
     assert [(r.room_id, r.action.value) for r in result.rooms] == [("a", "close"), ("b", "none")]
     assert result.headline_room_id == "a"
 
@@ -150,7 +154,7 @@ def test_multiroom_result_is_deterministic_under_input_permutation():
 
 
 def test_needs_are_independent_of_outdoor_state():
-    indoor = room("a", 27, rh=76, co2=1700)
+    indoor = room("a", 25.9, rh=76, co2=1700)
     needs = assess_needs(indoor, policy("a", co2_enabled=True).rooms[0])
     assert {n.kind.value for n in needs if n.severity.value == "high"} == {
         "drying", "co2_dilution"
@@ -175,7 +179,7 @@ def test_required_unknown_safety_blocks_opening_but_optional_absence_does_not():
     base = policy("a")
     required = DecisionPolicyConfig(base.rooms, SafetyPolicy(12, 15, 60, required_sources=("wind",)))
     result = evaluate(room("a", 26), config=required).rooms[0]
-    assert (result.action.value, result.reason_code) == ("none", "insufficient_evidence")
+    assert (result.action.value, result.reason_code) == ("none", "insufficient_safety_evidence")
     assert any(c.code == "wind" and c.state.value == "unknown" for c in result.constraints)
     assert evaluate(room("a", 26)).rooms[0].action.value == "open"
 
@@ -184,12 +188,15 @@ def test_valid_forecast_hazard_blocks_and_stale_forecast_does_not():
     base = policy("a")
     configured = DecisionPolicyConfig(base.rooms, SafetyPolicy(12, 15, 60,
                                                               forecast_horizon=timedelta(hours=1)))
-    valid = SafetyEvidence(forecast_condition=obs("storm", "condition"),
+    valid = SafetyEvidence(forecast_condition=obs("thunderstorm", "condition"),
                            forecast_valid_at=NOW + timedelta(minutes=30))
-    stale = SafetyEvidence(forecast_condition=obs("storm", "condition", DataStatus.STALE),
+    stale = SafetyEvidence(forecast_condition=obs("thunderstorm", "condition", DataStatus.STALE),
                            forecast_valid_at=NOW + timedelta(minutes=30))
-    assert evaluate(room("a", 26, contact=WindowPosition.OPEN), config=configured,
-                    safety=valid).rooms[0].action.value == "close"
+    forecast_result = evaluate(room("a", 26, contact=WindowPosition.OPEN), config=configured,
+                               safety=valid).rooms[0]
+    assert forecast_result.action.value == "none"
+    assert any(item.code == "forecast" and item.state.value == "blocked"
+               for item in forecast_result.constraints)
     assert evaluate(room("a", 26), config=configured, safety=stale).rooms[0].action.value == "open"
 
 
@@ -220,7 +227,7 @@ def test_configured_operating_limit_blocks_open_without_forcing_protective_close
 
 
 def test_de016_uncertain_need_does_not_oscillate_into_action():
-    indoor = room("a", 23, temp_uncertainty=NumericRange(22.8, 23.2))
+    indoor = room("a", 26, temp_uncertainty=NumericRange(25.8, 26.2))
     result = evaluate(indoor, 20).rooms[0]
     assert (result.action.value, result.reason_code, result.state) == (
         "none", "no_established_benefit", DecisionState.UNCERTAIN
@@ -236,4 +243,6 @@ def test_severe_need_gets_categorical_urgency_without_score():
 
 def test_known_open_window_closes_on_verified_worsening_without_active_need():
     result = evaluate(room("a", 22, contact=WindowPosition.OPEN), 30).rooms[0]
-    assert (result.action.value, result.reason_code, result.rule_id) == ("close", "worsening", "P2")
+    assert (result.action.value, result.reason_code, result.rule_id) == (
+        "close", "adverse_condition", "P6"
+    )

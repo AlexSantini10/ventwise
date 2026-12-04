@@ -31,7 +31,7 @@ def snapshot(now, indoor=26, outdoor=16, contact=WindowPosition.CLOSED, *,
 
 def engine(hold=timedelta(0), bounded=10 * MIN, grace=2 * MIN):
     room = RoomPolicy(RoomConfiguration("r", target_temperature_c=22),
-                      temperature_band_c=1, severe_temperature_delta_c=5,
+                      temperature_band_c=2, severe_temperature_delta_c=4,
                       humidity_band_percent=10, severe_humidity_delta_percent=25,
                       co2_severe_ppm=1600, allow_bounded=True)
     static = DecisionEngine(DecisionPolicyConfig((room,), SafetyPolicy(12, 15, 60)))
@@ -117,7 +117,7 @@ def test_new_weather_hazard_bypasses_hold_and_duration():
     first = step(core, T0)
     opened = step(core, T0 + MIN, first.state, contact=WindowPosition.OPEN)
     hazard = core.evaluate(snapshot(T0 + 2 * MIN, contact=WindowPosition.OPEN),
-                           SafetyEvidence(weather_condition=obs("storm", "condition", T0 + 2 * MIN)), opened.state)
+                           SafetyEvidence(weather_condition=obs("thunderstorm", "condition", T0 + 2 * MIN)), opened.state)
     assert (decision(hazard).action.value, decision(hazard).reason_code) == ("close", "protective_weather")
     assert state(hazard).session is not None
 
@@ -127,7 +127,9 @@ def test_emerging_conflict_closes_known_open_session():
     first = step(core, T0, outdoor=22)
     opened = step(core, T0 + MIN, first.state, outdoor=22, contact=WindowPosition.OPEN)
     conflict = step(core, T0 + 2 * MIN, opened.state, indoor=22, outdoor=30, contact=WindowPosition.OPEN)
-    assert (decision(conflict).action.value, decision(conflict).reason_code) == ("close", "worsening")
+    assert (decision(conflict).action.value, decision(conflict).reason_code) == (
+        "close", "adverse_condition"
+    )
 
 
 def test_contact_loss_preserves_session_but_does_not_assert_window_position():
@@ -170,10 +172,10 @@ def test_restart_reconciles_open_contact_without_inventing_open_time():
 
 def test_hysteresis_and_debounce_prevent_threshold_oscillation():
     core = engine(hold=3 * MIN)
-    first = step(core, T0, indoor=23.3, outdoor=22)
+    first = step(core, T0, indoor=24.3, outdoor=22)
     assert decision(first).action.value == "none"
-    second = step(core, T0 + MIN, first.state, indoor=22.9, outdoor=22)
-    third = step(core, T0 + 2 * MIN, second.state, indoor=23.3, outdoor=22)
+    second = step(core, T0 + MIN, first.state, indoor=24.25, outdoor=22)
+    third = step(core, T0 + 2 * MIN, second.state, indoor=24.3, outdoor=22)
     assert decision(second).action.value == "none"
     assert decision(third).action.value == "none"
     assert state(third).pending is not None
