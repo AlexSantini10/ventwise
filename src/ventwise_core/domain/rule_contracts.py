@@ -1,0 +1,270 @@
+"""Contracts for the rule-based decision engine migration."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from enum import Enum
+
+from .decision_contracts import Availability, Observation, RecommendationAction
+
+
+class WindowState(str, Enum):
+    """Observed physical window state, independent of any recommendation."""
+
+    NOT_CONFIGURED = "not_configured"
+    OPEN = "open"
+    CLOSED = "closed"
+    UNKNOWN = "unknown"
+    UNAVAILABLE = "unavailable"
+
+
+class DecisionInputField(str, Enum):
+    """Currently supported environmental and window input fields."""
+
+    INDOOR_TEMPERATURE = "indoor_temperature"
+    OUTDOOR_TEMPERATURE = "outdoor_temperature"
+    INDOOR_HUMIDITY = "indoor_humidity"
+    OUTDOOR_HUMIDITY = "outdoor_humidity"
+    INDOOR_CO2 = "indoor_co2"
+    OUTDOOR_WIND_SPEED = "outdoor_wind_speed"
+    OUTDOOR_WIND_GUST = "outdoor_wind_gust"
+    OUTDOOR_PRESSURE = "outdoor_pressure"
+    OUTDOOR_CONDITION = "outdoor_condition"
+    FORECAST_TEMPERATURE = "forecast_temperature"
+    FORECAST_HUMIDITY = "forecast_humidity"
+    FORECAST_WIND_SPEED = "forecast_wind_speed"
+    FORECAST_WIND_GUST = "forecast_wind_gust"
+    FORECAST_CONDITION = "forecast_condition"
+    FORECAST_PRECIPITATION_PROBABILITY = "forecast_precipitation_probability"
+    FORECAST_VALID_AT = "forecast_valid_at"
+    WINDOW_STATE = "window_state"
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionConfiguration:
+    """Validation and source configuration required by rule evaluation.
+
+    Environmental thresholds are intentionally absent until policy is approved.
+    """
+
+    configured_inputs: frozenset[DecisionInputField]
+    max_observation_age: timedelta
+    ventilation_duration_minutes: int
+    co2_enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
+class RuleInputMeasurement:
+    """One typed field carried into a decision input snapshot."""
+
+    field: DecisionInputField
+    observation: Observation[float | str | datetime]
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionInputs:
+    """Unvalidated, immutable inputs for one room at one evaluation time."""
+
+    room_id: str
+    evaluated_at: datetime
+    window_state: WindowState
+    measurements: tuple[RuleInputMeasurement, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class InputQuality:
+    """Quality of one configured or optional input, using shared vocabulary."""
+
+    field: DecisionInputField
+    availability: Availability
+    reason_code: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class BlockingCondition:
+    """A named condition that prevents an otherwise relevant rule."""
+
+    code: str
+    field: DecisionInputField | None = None
+
+    def __post_init__(self) -> None:
+        if not self.code.strip():
+            raise ValueError("blocking condition code must not be empty")
+
+
+@dataclass(frozen=True, slots=True)
+class ValidatedDecisionInputs:
+    """Inputs checked for canonical units, domains, time, source, and config."""
+
+    room_id: str
+    evaluated_at: datetime
+    window_state: WindowState
+    measurements: tuple[RuleInputMeasurement, ...]
+    input_quality: tuple[InputQuality, ...]
+    blocking_conditions: tuple[BlockingCondition, ...]
+
+    def observation_for(
+        self, field: DecisionInputField
+    ) -> Observation[float | str | datetime] | None:
+        """Return the validated observation for a field, if configured/provided."""
+
+        return next(
+            (item.observation for item in self.measurements if item.field is field),
+            None,
+        )
+
+
+class SafetyStatus(str, Enum):
+    CLEAR = "clear"
+    BLOCKED = "blocked"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True, slots=True)
+class SafetyAssessment:
+    """Safety evidence summary; it does not select an environmental action."""
+
+    status: SafetyStatus
+    input_quality: tuple[InputQuality, ...] = ()
+    blocking_conditions: tuple[BlockingCondition, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.status is SafetyStatus.BLOCKED and not self.blocking_conditions:
+            raise ValueError("blocked safety assessment requires a blocking condition")
+
+
+@dataclass(frozen=True, slots=True)
+class EnvironmentalTrigger:
+    """A named environmental condition that a later rule may evaluate."""
+
+    code: str
+    fields: tuple[DecisionInputField, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.code.strip():
+            raise ValueError("trigger code must not be empty")
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionTradeoff:
+    """A qualitative relationship between triggers, without numeric weights."""
+
+    code: str
+    trigger_codes: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not self.code.strip():
+            raise ValueError("tradeoff code must not be empty")
+
+
+class RuleOutcome(str, Enum):
+    MATCHED = "matched"
+    NOT_MATCHED = "not_matched"
+    UNRESOLVED = "unresolved"
+    BLOCKED = "blocked"
+
+
+@dataclass(frozen=True, slots=True)
+class EnvironmentalRuleResult:
+    """Result of evaluating a rule before final action resolution."""
+
+    rule_code: str
+    outcome: RuleOutcome
+    triggers: tuple[EnvironmentalTrigger, ...] = ()
+    tradeoffs: tuple[DecisionTradeoff, ...] = ()
+    blocking_conditions: tuple[BlockingCondition, ...] = ()
+    safety: SafetyAssessment | None = None
+
+    def __post_init__(self) -> None:
+        if not self.rule_code.strip():
+            raise ValueError("rule_code must not be empty")
+        if self.outcome is RuleOutcome.BLOCKED and not self.blocking_conditions:
+            raise ValueError("blocked rule result requires a blocking condition")
+
+
+class DecisionDisposition(str, Enum):
+    RECOMMENDED = "recommended"
+    NO_CHANGE = "no_change"
+    BLOCKED = "blocked"
+    INSUFFICIENT_DATA = "insufficient_data"
+
+
+@dataclass(frozen=True, slots=True)
+class RuleDecisionResult:
+    """Rule-based recommendation, distinct from observed window state."""
+
+    action: RecommendationAction
+    disposition: DecisionDisposition
+    primary_reason_code: str
+    reason_codes: tuple[str, ...]
+    blocking_conditions: tuple[BlockingCondition, ...]
+    unresolved_triggers: tuple[EnvironmentalTrigger, ...]
+    ventilation_duration_minutes: int | None
+    urgent: bool
+    input_quality: tuple[InputQuality, ...]
+    evaluated_at: datetime
+    window_state: WindowState
+
+    def __post_init__(self) -> None:
+        if not self.primary_reason_code.strip():
+            raise ValueError("primary_reason_code must not be empty")
+        if (
+            not self.reason_codes
+            or self.reason_codes[0] != self.primary_reason_code
+            or len(set(self.reason_codes)) != len(self.reason_codes)
+        ):
+            raise ValueError("reason_codes must be unique and start with primary_reason_code")
+        if self.ventilation_duration_minutes is not None and (
+            isinstance(self.ventilation_duration_minutes, bool)
+            or not isinstance(self.ventilation_duration_minutes, int)
+            or self.ventilation_duration_minutes <= 0
+        ):
+            raise ValueError("ventilation duration must be a positive integer")
+        if (self.action is RecommendationAction.VENTILATE) != (
+            self.ventilation_duration_minutes is not None
+        ):
+            raise ValueError("only VENTILATE may have a required duration")
+        if self.disposition is DecisionDisposition.RECOMMENDED:
+            if self.action is RecommendationAction.NONE:
+                raise ValueError("a recommended result must have an actionable action")
+        elif self.action is not RecommendationAction.NONE:
+            raise ValueError("blocked, insufficient, and no-change results must use NONE")
+        if self.disposition is DecisionDisposition.BLOCKED and not self.blocking_conditions:
+            raise ValueError("blocked result requires a blocking condition")
+        if self.disposition is DecisionDisposition.INSUFFICIENT_DATA and not self.unresolved_triggers:
+            raise ValueError("insufficient-data result requires an unresolved trigger")
+        if not isinstance(self.evaluated_at, datetime) or self.evaluated_at.tzinfo is None or self.evaluated_at.utcoffset() is None:
+            raise ValueError("evaluated_at must be timezone-aware")
+        if not isinstance(self.window_state, WindowState):
+            raise ValueError("window_state must be a WindowState")
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionMemory:
+    """Previously emitted recommendation; it never represents window state."""
+
+    room_id: str
+    last_action: RecommendationAction | None = None
+    last_evaluated_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if not self.room_id.strip():
+            raise ValueError("room_id must not be empty")
+        if self.last_evaluated_at is not None and (
+            self.last_evaluated_at.tzinfo is None
+            or self.last_evaluated_at.utcoffset() is None
+        ):
+            raise ValueError("last_evaluated_at must be timezone-aware")
+
+
+@dataclass(frozen=True, slots=True)
+class DiagnosticTraceEntry:
+    """Stable diagnostic identifier with optional non-sensitive detail."""
+
+    code: str
+    detail: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.code.strip():
+            raise ValueError("trace code must not be empty")

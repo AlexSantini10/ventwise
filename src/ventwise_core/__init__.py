@@ -37,6 +37,27 @@ from .domain.objectives import ObjectiveAssessment, ObjectiveContribution
 from .engine.baseline_assessor import DefaultBaselineAssessor
 from .engine.heuristic_impact_estimator import HeuristicImpactEstimator
 from .domain.results import CandidateAssessment, SelectionResult
+from .domain.rule_contracts import (
+    BlockingCondition,
+    DecisionConfiguration,
+    DecisionDisposition,
+    DecisionInputs,
+    DecisionInputField,
+    DecisionMemory,
+    DecisionTradeoff,
+    DiagnosticTraceEntry,
+    EnvironmentalRuleResult,
+    EnvironmentalTrigger,
+    InputQuality,
+    RuleDecisionResult,
+    RuleInputMeasurement,
+    RuleOutcome,
+    SafetyAssessment,
+    SafetyStatus,
+    ValidatedDecisionInputs,
+    WindowState,
+)
+from .domain.input_validation import validate_decision_configuration, validate_decision_inputs
 from .engine.candidate_selector import HighestNetBenefitSelector
 from .engine.objective_registry import (
     CarbonDioxideObjective,
@@ -82,6 +103,12 @@ __all__ = [
     "DecisionRuntimeContext", "DecisionEngine", "DecisionOutdoor",
     "BaselineAssessment", "BaselineState", "ImpactEstimate",
     "ObjectiveAssessment", "ObjectiveContribution", "ObjectiveRegistry",
+    "BlockingCondition", "DecisionConfiguration", "DecisionDisposition",
+    "DecisionInputs", "DecisionInputField", "DecisionMemory", "DecisionTradeoff",
+    "DiagnosticTraceEntry", "EnvironmentalRuleResult", "EnvironmentalTrigger",
+    "InputQuality", "RuleDecisionResult", "RuleInputMeasurement", "RuleOutcome",
+    "SafetyAssessment", "SafetyStatus", "ValidatedDecisionInputs", "WindowState",
+    "validate_decision_configuration", "validate_decision_inputs",
     "ThermalComfortObjective", "MoistureExchangeObjective", "CarbonDioxideObjective",
     "DefaultBaselineAssessor", "HeuristicImpactEstimator",
     "CandidateAssessment", "SelectionResult", "HighestNetBenefitSelector",

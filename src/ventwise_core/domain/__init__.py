@@ -1,1 +1,46 @@
 """Canonical decision-domain data structures."""
+
+from .input_validation import validate_decision_configuration, validate_decision_inputs
+from .rule_contracts import (
+    BlockingCondition,
+    DecisionConfiguration,
+    DecisionDisposition,
+    DecisionInputs,
+    DecisionInputField,
+    DecisionMemory,
+    DecisionTradeoff,
+    DiagnosticTraceEntry,
+    EnvironmentalRuleResult,
+    EnvironmentalTrigger,
+    InputQuality,
+    RuleDecisionResult,
+    RuleInputMeasurement,
+    RuleOutcome,
+    SafetyAssessment,
+    SafetyStatus,
+    ValidatedDecisionInputs,
+    WindowState,
+)
+
+__all__ = [
+    "BlockingCondition",
+    "DecisionConfiguration",
+    "DecisionDisposition",
+    "DecisionInputs",
+    "DecisionInputField",
+    "DecisionMemory",
+    "DecisionTradeoff",
+    "DiagnosticTraceEntry",
+    "EnvironmentalRuleResult",
+    "EnvironmentalTrigger",
+    "InputQuality",
+    "RuleDecisionResult",
+    "RuleInputMeasurement",
+    "RuleOutcome",
+    "SafetyAssessment",
+    "SafetyStatus",
+    "ValidatedDecisionInputs",
+    "WindowState",
+    "validate_decision_configuration",
+    "validate_decision_inputs",
+]
