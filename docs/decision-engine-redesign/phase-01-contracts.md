@@ -163,6 +163,12 @@ Answers received after Phase 01; retain these as approved policy direction:
 13. **Notification scope:** Every notification is per room; no global combined
     recommendation/summary entity is needed. The notification engine sends
     once when new data arrives, after reevaluating all axes for that room.
+14. **Humidity rules:** Use the configured target RH with a symmetric ±5
+    percentage-point comfort and recovery band. A humidity-ratio difference
+    is meaningful at 0.5 g/kg dry air or greater. Permit the documented
+    1013.25 hPa pressure fallback when pressure is unavailable and retain its
+    estimated provenance. Outdoor temperature can change indoor RH, so a
+    favorable moisture gradient does not guarantee a favorable final RH.
 
 ## Clarifications still needed
 
@@ -200,8 +206,8 @@ never substituting zero for missing data.
    freshness check to available forecast data.
 2. The approved legacy comfort defaults are temperature 22 °C with a ±1 °C
    band, humidity target 50%, CO₂ disabled, and CO₂ activation at 1000 ppm;
-   the user can configure them globally and per room. What humidity comfort
-   and recovery band, and CO₂ recovery threshold, should apply?
+   the user can configure them globally and per room. The humidity band is
+   resolved above; the CO₂ recovery threshold remains unresolved.
 3. Decisions and notifications are per room, with no global summary. All axes
    are reevaluated whenever source data changes; the notifier sends once per
    room on that update. Recovery uses the same thresholds as activation.

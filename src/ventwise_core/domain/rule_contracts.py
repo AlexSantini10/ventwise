@@ -10,6 +10,7 @@ from math import isfinite
 from .constants import (
     DEFAULT_COMFORT_BAND_C,
     DEFAULT_MINIMUM_THERMAL_GRADIENT_C,
+    DEFAULT_TARGET_HUMIDITY_PERCENT,
     DEFAULT_TARGET_TEMPERATURE_C,
 )
 from .decision_contracts import Availability, Observation, RecommendationAction
@@ -46,6 +47,20 @@ class ThermalOpeningSuitability(str, Enum):
     UNKNOWN = "unknown"
 
 
+class IndoorHumidityState(str, Enum):
+    TOO_DRY = "too_dry"
+    WITHIN_TARGET = "within_target"
+    TOO_HUMID = "too_humid"
+    UNKNOWN = "unknown"
+
+
+class HumidityEffect(str, Enum):
+    BENEFICIAL = "beneficial"
+    NEUTRAL = "neutral"
+    ADVERSE = "adverse"
+    UNKNOWN = "unknown"
+
+
 @dataclass(frozen=True, slots=True)
 class ThermalComfortConfiguration:
     """Explicit settings for deterministic temperature-rule evaluation."""
@@ -71,6 +86,43 @@ class ThermalComfortConfiguration:
             raise ValueError("comfort_band_c must not be negative")
         if self.minimum_temperature_difference_c <= 0:
             raise ValueError("minimum_temperature_difference_c must be positive")
+
+
+@dataclass(frozen=True, slots=True)
+class HumidityComfortConfiguration:
+    """Explicit settings for deterministic relative-humidity rules."""
+
+    target_relative_humidity_percent: float = DEFAULT_TARGET_HUMIDITY_PERCENT
+    comfort_band_percent: float = 5.0
+    minimum_humidity_ratio_difference_g_kg: float = 0.5
+    allow_pressure_fallback: bool = True
+
+    def __post_init__(self) -> None:
+        values = (
+            self.target_relative_humidity_percent,
+            self.comfort_band_percent,
+            self.minimum_humidity_ratio_difference_g_kg,
+        )
+        if any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not isfinite(float(value))
+            for value in values
+        ):
+            raise ValueError("humidity comfort settings must be finite numbers")
+        if not 0.0 <= self.target_relative_humidity_percent <= 100.0:
+            raise ValueError("target_relative_humidity_percent must be between 0 and 100")
+        if self.comfort_band_percent < 0:
+            raise ValueError("comfort_band_percent must not be negative")
+        if (
+            self.target_relative_humidity_percent - self.comfort_band_percent < 0
+            or self.target_relative_humidity_percent + self.comfort_band_percent > 100
+        ):
+            raise ValueError("humidity comfort band must remain within 0 and 100 percent")
+        if self.minimum_humidity_ratio_difference_g_kg <= 0:
+            raise ValueError("minimum_humidity_ratio_difference_g_kg must be positive")
+        if not isinstance(self.allow_pressure_fallback, bool):
+            raise ValueError("allow_pressure_fallback must be a bool")
 
 
 class DecisionInputField(str, Enum):
@@ -299,6 +351,29 @@ class ThermalComfortAssessment:
             raise ValueError("thermal reason codes must be unique")
         if len({item.rule_code for item in self.rule_results}) != len(self.rule_results):
             raise ValueError("thermal rule results must have unique rule codes")
+
+
+@dataclass(frozen=True, slots=True)
+class HumidityComfortAssessment:
+    """Independent humidity findings; no future room state or action is inferred."""
+
+    indoor_state: IndoorHumidityState
+    outdoor_effect: HumidityEffect
+    indoor_humidity_ratio_g_kg: float | None
+    outdoor_humidity_ratio_g_kg: float | None
+    lower_reference_humidity_ratio_g_kg: float | None
+    upper_reference_humidity_ratio_g_kg: float | None
+    pressure_hpa: float | None
+    pressure_estimated: bool
+    rule_results: tuple[EnvironmentalRuleResult, ...]
+    reason_codes: tuple[str, ...]
+    input_quality: tuple[InputQuality, ...]
+
+    def __post_init__(self) -> None:
+        if len(set(self.reason_codes)) != len(self.reason_codes):
+            raise ValueError("humidity reason codes must be unique")
+        if len({item.rule_code for item in self.rule_results}) != len(self.rule_results):
+            raise ValueError("humidity rule results must have unique rule codes")
 
 
 class DecisionDisposition(str, Enum):

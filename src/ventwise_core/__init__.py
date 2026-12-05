@@ -33,6 +33,7 @@ from .domain.decision_contracts import (
 from .engine.decision_engine import DecisionConfig, DecisionEngine
 from .engine.safety_evaluator import evaluate_safety
 from .engine.thermal_evaluator import evaluate_thermal_comfort
+from .engine.humidity_evaluator import evaluate_humidity_comfort
 from .domain.baseline import BaselineAssessment, BaselineState
 from .domain.impacts import ImpactEstimate
 from .domain.objectives import ObjectiveAssessment, ObjectiveContribution
@@ -50,6 +51,10 @@ from .domain.rule_contracts import (
     DiagnosticTraceEntry,
     EnvironmentalRuleResult,
     EnvironmentalTrigger,
+    HumidityComfortAssessment,
+    HumidityComfortConfiguration,
+    HumidityEffect,
+    IndoorHumidityState,
     IndoorTemperatureState,
     InputQuality,
     OutdoorThermalEffect,
@@ -115,12 +120,13 @@ __all__ = [
     "BlockingCondition", "DecisionConfiguration", "DecisionDisposition",
     "DecisionInputs", "DecisionInputField", "DecisionMemory", "DecisionTradeoff",
     "DiagnosticTraceEntry", "EnvironmentalRuleResult", "EnvironmentalTrigger",
+    "HumidityComfortAssessment", "HumidityComfortConfiguration", "HumidityEffect", "IndoorHumidityState",
     "IndoorTemperatureState", "InputQuality", "OutdoorThermalEffect",
     "RuleDecisionResult", "RuleInputMeasurement", "RuleOutcome",
     "SafetyAssessment", "SafetyPolicyConfiguration", "SafetyPolicyMode", "SafetyStatus", "ValidatedDecisionInputs", "WindowState",
     "ThermalComfortAssessment", "ThermalComfortConfiguration", "ThermalOpeningSuitability",
     "validate_decision_configuration", "validate_decision_inputs",
-    "evaluate_safety", "evaluate_thermal_comfort",
+    "evaluate_safety", "evaluate_thermal_comfort", "evaluate_humidity_comfort",
     "ThermalComfortObjective", "MoistureExchangeObjective", "CarbonDioxideObjective",
     "DefaultBaselineAssessor", "HeuristicImpactEstimator",
     "CandidateAssessment", "SelectionResult", "HighestNetBenefitSelector",
