@@ -188,6 +188,8 @@ def snapshot_from_dict(data: Mapping[str, Any]) -> DecisionSnapshot:
             wind_gust_m_s=raw_forecast.get("wind_gust_m_s"),
             weather_condition=raw_forecast.get("weather_condition"),
             precipitation_probability=raw_forecast.get("precipitation_probability"),
+            valid_at=_parse_datetime(raw_forecast["valid_at"], "outdoor.forecast.valid_at") if raw_forecast.get("valid_at") else None,
+            observed_at=_parse_datetime(raw_forecast["observed_at"], "outdoor.forecast.observed_at") if raw_forecast.get("observed_at") else None,
         )
         if isinstance(raw_forecast, Mapping)
         else None

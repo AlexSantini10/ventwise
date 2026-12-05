@@ -84,6 +84,8 @@ class ForecastObservation:
     wind_gust_m_s: float | None = None
     weather_condition: str | None = None
     precipitation_probability: float | None = None
+    valid_at: datetime | None = None
+    observed_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)

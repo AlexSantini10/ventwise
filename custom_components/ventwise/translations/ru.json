@@ -148,6 +148,7 @@
           "co2_entity_id": "Датчик CO₂ в комнате",
           "co2_enabled": "Использовать CO₂ для этой комнаты",
           "window_sensor_entity_ids": "Датчики окон",
+          "window_sensor_inverted_entity_ids": "Инвертировать состояния выбранных датчиков",
           "action_change_hold_minutes": "Задержка смены рекомендации (минуты)",
           "action_lockout_minutes": "Удерживать рекомендацию комнаты (минуты)",
           "target_humidity_percent_override": "Собственная комфортная влажность комнаты (%)"
@@ -182,6 +183,7 @@
           "co2_entity_id": "Датчик CO₂ в комнате",
           "co2_enabled": "Использовать CO₂ для этой комнаты",
           "window_sensor_entity_ids": "Датчики окон",
+          "window_sensor_inverted_entity_ids": "Инвертировать состояния выбранных датчиков",
           "action_change_hold_minutes": "Задержка смены рекомендации (минуты)",
           "action_lockout_minutes": "Удерживать рекомендацию комнаты (минуты)",
           "target_temperature_c_override_enabled": "Задать свою комфортную температуру для комнаты",
@@ -220,6 +222,7 @@
           "co2_entity_id": "Датчик CO₂ в зоне",
           "co2_enabled": "Использовать CO₂ для этой зоны",
           "window_sensor_entity_ids": "Датчики окон",
+          "window_sensor_inverted_entity_ids": "Инвертировать состояния выбранных датчиков",
           "action_change_hold_minutes": "Задержка смены рекомендации (минуты)",
           "action_lockout_minutes": "Удерживать рекомендацию зоны (минуты)",
           "target_humidity_percent_override": "Собственная комфортная влажность зоны (%)"
@@ -254,6 +257,7 @@
           "co2_entity_id": "Датчик CO₂ в зоне",
           "co2_enabled": "Использовать CO₂ для этой зоны",
           "window_sensor_entity_ids": "Датчики окон",
+          "window_sensor_inverted_entity_ids": "Инвертировать состояния выбранных датчиков",
           "action_change_hold_minutes": "Задержка смены рекомендации (минуты)",
           "action_lockout_minutes": "Удерживать рекомендацию зоны (минуты)",
           "target_temperature_c_override_enabled": "Задать свою комфортную температуру для зоны",
@@ -493,6 +497,7 @@
           "humidity_entity_id": "Датчик влажности в помещении",
           "co2_entity_id": "Датчик CO₂ в комнате",
           "window_sensor_entity_ids": "Датчики окон",
+          "window_sensor_inverted_entity_ids": "Инвертировать состояния выбранных датчиков",
           "target_temperature_c_override_enabled": "Задать свою комфортную температуру для комнаты",
           "target_temperature_c_override": "Собственная комфортная температура комнаты",
           "target_humidity_percent_override_enabled": "Задать свою комфортную влажность для комнаты",
@@ -526,6 +531,7 @@
           "humidity_entity_id": "Датчик влажности в помещении",
           "co2_entity_id": "Датчик CO₂ в комнате",
           "window_sensor_entity_ids": "Датчики окон",
+          "window_sensor_inverted_entity_ids": "Инвертировать состояния выбранных датчиков",
           "target_temperature_c_override": "Собственная комфортная температура комнаты",
           "target_humidity_percent_override": "Собственная комфортная влажность комнаты (%)",
           "action_change_hold_minutes": "Задержка смены рекомендации (минуты)",
@@ -559,6 +565,7 @@
           "humidity_entity_id": "Датчик влажности в помещении",
           "co2_entity_id": "Датчик CO₂ в зоне",
           "window_sensor_entity_ids": "Датчики окон",
+          "window_sensor_inverted_entity_ids": "Инвертировать состояния выбранных датчиков",
           "target_temperature_c_override_enabled": "Задать свою комфортную температуру для зоны",
           "target_temperature_c_override": "Собственная комфортная температура зоны",
           "target_humidity_percent_override_enabled": "Задать свою комфортную влажность для зоны",
@@ -592,6 +599,7 @@
           "humidity_entity_id": "Датчик влажности в помещении",
           "co2_entity_id": "Датчик CO₂ в зоне",
           "window_sensor_entity_ids": "Датчики окон",
+          "window_sensor_inverted_entity_ids": "Инвертировать состояния выбранных датчиков",
           "target_temperature_c_override": "Собственная комфортная температура зоны",
           "target_humidity_percent_override": "Собственная комфортная влажность зоны (%)",
           "action_change_hold_minutes": "Задержка смены рекомендации (минуты)",
@@ -771,8 +779,8 @@
       "moisture_exchange_direction": {
         "name": "Влажность - Где влажнее",
         "state": {
-          "drying": "OUT (снаружи)",
-          "humidifying": "IN (в помещении)",
+          "drying": "IN (в помещении)",
+          "humidifying": "OUT (снаружи)",
           "neutral": "Одинаково"
         }
       },
@@ -791,7 +799,8 @@
           "open": "Открыты",
           "closed": "Закрыты",
           "not_configured": "Не настроено",
-          "unavailable": "Недоступно"
+          "unavailable": "Недоступно",
+          "unknown": "Неизвестно"
         }
       },
       "recommendation_score": {

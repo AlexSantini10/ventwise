@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -13,6 +13,7 @@ if os.name == "nt":
 pytest.importorskip("pytest_homeassistant_custom_component")
 
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import SupportsResponse
 from homeassistant.config_entries import SOURCE_USER
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -88,10 +89,52 @@ def _options(**overrides: object) -> dict[str, object]:
 def _seed_states(hass: HomeAssistant) -> None:
     """Publish complete fake sensor data through the real HA state machine."""
 
+    forecast_at = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
+
     hass.states.async_set(
         "weather.test_lab",
         "sunny",
-        {"temperature": 20.0, "humidity": 45.0, "wind_speed": 1.0},
+        {
+            "temperature": 20.0,
+            "humidity": 45.0,
+            "wind_speed": 1.0,
+            "forecast": [
+                {
+                    "datetime": forecast_at,
+                    "condition": "sunny",
+                    "temperature": 20.0,
+                    "humidity": 45.0,
+                    "wind_speed": 1.0,
+                    "wind_gust_speed": 2.0,
+                    "precipitation_probability": 0.0,
+                }
+            ],
+        },
+    )
+
+    async def _get_forecasts(_call) -> dict[str, object]:
+        now = max(coordinator_module.dt_util.now(), datetime.now(timezone.utc))
+        return {
+            "weather.test_lab": {
+                "forecast": [
+                    {
+                        "datetime": (now + timedelta(minutes=30)).isoformat(),
+                        "condition": "sunny",
+                        "temperature": 20.0,
+                        "humidity": 45.0,
+                        "wind_speed": 1.0,
+                        "wind_gust_speed": 2.0,
+                        "precipitation_probability": 0.0,
+                    }
+                ]
+            }
+        }
+
+    hass.services.async_register(
+        "weather",
+        "get_forecasts",
+        _get_forecasts,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     hass.states.async_set("sensor.test_temperature", "27")
     hass.states.async_set("sensor.test_co2", "700")
@@ -433,9 +476,6 @@ async def test_quiet_hours_block_automatic_delivery_in_a_real_ha_runtime(
         return True
 
     monkeypatch.setattr(coordinator_module, "async_send_notification", _capture_delivery)
-    fixed_now = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
-    monkeypatch.setattr(coordinator_module.dt_util, "now", lambda: fixed_now)
-    monkeypatch.setattr(coordinator_module.dt_util, "utcnow", lambda: fixed_now)
     options = _options(
         **{
             CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED: True,

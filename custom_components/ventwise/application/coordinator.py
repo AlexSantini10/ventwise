@@ -1185,6 +1185,8 @@ def _near_term_forecast(
                 ),
                 weather_condition=_optional_string(forecast.get("condition")),
                 precipitation_probability=_optional_float(forecast.get("precipitation_probability")),
+                valid_at=forecast_at,
+                observed_at=now,
             )))
     return max(candidates, default=(None, None), key=lambda item: _forecast_risk(item[1]))[1]
 

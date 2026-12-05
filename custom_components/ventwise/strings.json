@@ -147,6 +147,7 @@
           "co2_unit_override": "CO₂ sensor unit override",
           "co2_enabled": "Use CO₂ for this room",
           "window_sensor_entity_ids": "Window contacts",
+          "window_sensor_inverted_entity_ids": "Invert selected contact states",
           "action_change_hold_minutes": "Wait before reversing advice (minutes)",
           "action_lockout_minutes": "Keep room advice for (minutes)",
           "target_humidity_percent_override": "Room comfort humidity override (%)"
@@ -181,6 +182,7 @@
           "co2_unit_override": "CO₂ sensor unit override",
           "co2_enabled": "Use CO₂ for this room",
           "window_sensor_entity_ids": "Window contacts",
+          "window_sensor_inverted_entity_ids": "Invert selected contact states",
           "action_change_hold_minutes": "Wait before reversing advice (minutes)",
           "action_lockout_minutes": "Keep room advice for (minutes)",
           "target_temperature_c_override_enabled": "Enable room temperature override",
@@ -219,6 +221,7 @@
           "co2_unit_override": "CO₂ sensor unit override",
           "co2_enabled": "Use CO₂ for this room",
           "window_sensor_entity_ids": "Window contacts",
+          "window_sensor_inverted_entity_ids": "Invert selected contact states",
           "action_change_hold_minutes": "Wait before reversing advice (minutes)",
           "action_lockout_minutes": "Keep room advice for (minutes)",
           "target_humidity_percent_override": "Room comfort humidity override (%)"
@@ -253,6 +256,7 @@
           "co2_unit_override": "CO₂ sensor unit override",
           "co2_enabled": "Use CO₂ for this room",
           "window_sensor_entity_ids": "Window contacts",
+          "window_sensor_inverted_entity_ids": "Invert selected contact states",
           "action_change_hold_minutes": "Wait before reversing advice (minutes)",
           "action_lockout_minutes": "Keep room advice for (minutes)",
           "target_temperature_c_override_enabled": "Enable room temperature override",
@@ -492,6 +496,7 @@
           "humidity_entity_id": "Indoor humidity sensor",
           "co2_entity_id": "Indoor CO₂ sensor",
           "window_sensor_entity_ids": "Window contacts",
+          "window_sensor_inverted_entity_ids": "Invert selected contact states",
           "target_temperature_c_override_enabled": "Enable room temperature override",
           "target_temperature_c_override": "Room comfort temperature override",
           "target_humidity_percent_override_enabled": "Enable room humidity override",
@@ -525,6 +530,7 @@
           "humidity_entity_id": "Indoor humidity sensor",
           "co2_entity_id": "Indoor CO₂ sensor",
           "window_sensor_entity_ids": "Window contacts",
+          "window_sensor_inverted_entity_ids": "Invert selected contact states",
           "target_temperature_c_override": "Room comfort temperature override",
           "target_humidity_percent_override": "Room comfort humidity override (%)",
           "action_change_hold_minutes": "Wait before reversing advice (minutes)",
@@ -558,6 +564,7 @@
           "humidity_entity_id": "Indoor humidity sensor",
           "co2_entity_id": "Indoor CO₂ sensor",
           "window_sensor_entity_ids": "Window contacts",
+          "window_sensor_inverted_entity_ids": "Invert selected contact states",
           "target_temperature_c_override_enabled": "Enable room temperature override",
           "target_temperature_c_override": "Room comfort temperature override",
           "target_humidity_percent_override_enabled": "Enable room humidity override",
@@ -591,6 +598,7 @@
           "humidity_entity_id": "Indoor humidity sensor",
           "co2_entity_id": "Indoor CO₂ sensor",
           "window_sensor_entity_ids": "Window contacts",
+          "window_sensor_inverted_entity_ids": "Invert selected contact states",
           "target_temperature_c_override": "Room comfort temperature override",
           "target_humidity_percent_override": "Room comfort humidity override (%)",
           "action_change_hold_minutes": "Wait before reversing advice (minutes)",
@@ -770,8 +778,8 @@
       "moisture_exchange_direction": {
         "name": "Humidity - More humid zone",
         "state": {
-          "drying": "OUT",
-          "humidifying": "IN",
+          "drying": "IN",
+          "humidifying": "OUT",
           "neutral": "Equal"
         }
       },
@@ -790,7 +798,8 @@
           "open": "Open",
           "closed": "Closed",
           "not_configured": "Not configured",
-          "unavailable": "Unavailable"
+          "unavailable": "Unavailable",
+          "unknown": "Unknown"
         }
       },
       "recommendation_score": {

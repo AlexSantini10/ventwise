@@ -148,6 +148,7 @@
           "co2_entity_id": "CO₂-Sensor im Raum",
           "co2_enabled": "CO₂ für diesen Raum verwenden",
           "window_sensor_entity_ids": "Fensterkontakte",
+          "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
           "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
           "action_lockout_minutes": "Bewahren Sie den Zimmerhinweis für (Minuten) auf.",
           "target_humidity_percent_override": "Übersteuerung der Raumkomfort-Luftfeuchtigkeit (%)"
@@ -182,6 +183,7 @@
           "co2_entity_id": "CO₂-Sensor im Raum",
           "co2_enabled": "CO₂ für diesen Raum verwenden",
           "window_sensor_entity_ids": "Fensterkontakte",
+          "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
           "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
           "action_lockout_minutes": "Bewahren Sie den Zimmerhinweis für (Minuten) auf.",
           "target_temperature_c_override_enabled": "Aktivieren Sie die Übersteuerung der Raumtemperatur",
@@ -220,6 +222,7 @@
           "co2_entity_id": "CO₂-Sensor im Bereich",
           "co2_enabled": "CO₂ für diesen Bereich verwenden",
           "window_sensor_entity_ids": "Fensterkontakte",
+          "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
           "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
           "action_lockout_minutes": "Bewahren Sie den Zimmerhinweis für (Minuten) auf.",
           "target_humidity_percent_override": "Übersteuerung der Raumkomfort-Luftfeuchtigkeit (%)"
@@ -254,6 +257,7 @@
           "co2_entity_id": "CO₂-Sensor im Bereich",
           "co2_enabled": "CO₂ für diesen Bereich verwenden",
           "window_sensor_entity_ids": "Fensterkontakte",
+          "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
           "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
           "action_lockout_minutes": "Bewahren Sie den Zimmerhinweis für (Minuten) auf.",
           "target_temperature_c_override_enabled": "Aktivieren Sie die Übersteuerung der Raumtemperatur",
@@ -493,6 +497,7 @@
           "humidity_entity_id": "Innenfeuchtigkeitssensor",
           "co2_entity_id": "CO₂-Sensor im Raum",
           "window_sensor_entity_ids": "Fensterkontakte",
+          "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
           "target_temperature_c_override_enabled": "Aktivieren Sie die Übersteuerung der Raumtemperatur",
           "target_temperature_c_override": "Übersteuerung der Raumkomforttemperatur",
           "target_humidity_percent_override_enabled": "Aktivieren Sie die Übersteuerung der Raumfeuchtigkeit",
@@ -526,6 +531,7 @@
           "humidity_entity_id": "Innenfeuchtigkeitssensor",
           "co2_entity_id": "CO₂-Sensor im Raum",
           "window_sensor_entity_ids": "Fensterkontakte",
+          "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
           "target_temperature_c_override": "Übersteuerung der Raumkomforttemperatur",
           "target_humidity_percent_override": "Übersteuerung der Raumkomfort-Luftfeuchtigkeit (%)",
           "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
@@ -559,6 +565,7 @@
           "humidity_entity_id": "Innenfeuchtigkeitssensor",
           "co2_entity_id": "CO₂-Sensor im Bereich",
           "window_sensor_entity_ids": "Fensterkontakte",
+          "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
           "target_temperature_c_override_enabled": "Aktivieren Sie die Übersteuerung der Raumtemperatur",
           "target_temperature_c_override": "Übersteuerung der Raumkomforttemperatur",
           "target_humidity_percent_override_enabled": "Aktivieren Sie die Übersteuerung der Raumfeuchtigkeit",
@@ -592,6 +599,7 @@
           "humidity_entity_id": "Innenfeuchtigkeitssensor",
           "co2_entity_id": "CO₂-Sensor im Bereich",
           "window_sensor_entity_ids": "Fensterkontakte",
+          "window_sensor_inverted_entity_ids": "Ausgewählte Kontaktzustände umkehren",
           "target_temperature_c_override": "Übersteuerung der Raumkomforttemperatur",
           "target_humidity_percent_override": "Übersteuerung der Raumkomfort-Luftfeuchtigkeit (%)",
           "action_change_hold_minutes": "Warten Sie, bevor Sie den Hinweis umkehren (Minuten)",
@@ -771,8 +779,8 @@
       "moisture_exchange_direction": {
         "name": "Luftfeuchtigkeit - Feuchtere Zone",
         "state": {
-          "drying": "OUT (außen)",
-          "humidifying": "IN (innen)",
+          "drying": "IN (innen)",
+          "humidifying": "OUT (außen)",
           "neutral": "Gleich"
         }
       },
@@ -791,7 +799,8 @@
           "open": "Offen",
           "closed": "Geschlossen",
           "not_configured": "Nicht konfiguriert",
-          "unavailable": "Nicht verfügbar"
+          "unavailable": "Nicht verfügbar",
+          "unknown": "Unbekannt"
         }
       },
       "recommendation_score": {

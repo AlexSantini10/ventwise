@@ -148,6 +148,7 @@
           "co2_entity_id": "Sensore CO₂ della stanza",
           "co2_enabled": "Usa la CO₂ per questa stanza",
           "window_sensor_entity_ids": "Contatti finestre",
+          "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
           "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
           "action_lockout_minutes": "Mantieni il consiglio della stanza per (minuti)",
           "target_humidity_percent_override": "Override umidità di comfort (%) stanza"
@@ -182,6 +183,7 @@
           "co2_entity_id": "Sensore CO₂ della stanza",
           "co2_enabled": "Usa la CO₂ per questa stanza",
           "window_sensor_entity_ids": "Contatti finestre",
+          "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
           "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
           "action_lockout_minutes": "Mantieni il consiglio della stanza per (minuti)",
           "target_temperature_c_override_enabled": "Abilita override temperatura stanza",
@@ -220,6 +222,7 @@
           "co2_entity_id": "Sensore CO₂ dell'area",
           "co2_enabled": "Usa la CO₂ per questa area",
           "window_sensor_entity_ids": "Contatti finestre",
+          "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
           "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
           "action_lockout_minutes": "Mantieni il consiglio della stanza per (minuti)",
           "target_humidity_percent_override": "Override umidità di comfort (%) stanza"
@@ -254,6 +257,7 @@
           "co2_entity_id": "Sensore CO₂ dell'area",
           "co2_enabled": "Usa la CO₂ per questa area",
           "window_sensor_entity_ids": "Contatti finestre",
+          "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
           "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
           "action_lockout_minutes": "Mantieni il consiglio della stanza per (minuti)",
           "target_temperature_c_override_enabled": "Usa override temperatura di comfort stanza",
@@ -493,6 +497,7 @@
           "humidity_entity_id": "Sensore umidità interna",
           "co2_entity_id": "Sensore CO₂ della stanza",
           "window_sensor_entity_ids": "Contatti finestre",
+          "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
           "target_temperature_c_override_enabled": "Usa override temperatura di comfort stanza",
           "target_temperature_c_override": "Override temperatura di comfort stanza",
           "target_humidity_percent_override_enabled": "Usa override umidità di comfort stanza",
@@ -526,6 +531,7 @@
           "humidity_entity_id": "Sensore umidità interna",
           "co2_entity_id": "Sensore CO₂ della stanza",
           "window_sensor_entity_ids": "Contatti finestre",
+          "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
           "target_temperature_c_override": "Override temperatura di comfort stanza",
           "target_humidity_percent_override": "Override umidità di comfort (%) stanza",
           "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
@@ -559,6 +565,7 @@
           "humidity_entity_id": "Sensore umidità interna",
           "co2_entity_id": "Sensore CO₂ dell'area",
           "window_sensor_entity_ids": "Contatti finestre",
+          "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
           "target_temperature_c_override_enabled": "Usa override temperatura di comfort stanza",
           "target_temperature_c_override": "Override temperatura di comfort stanza",
           "target_humidity_percent_override_enabled": "Usa override umidità di comfort stanza",
@@ -592,6 +599,7 @@
           "humidity_entity_id": "Sensore umidità interna",
           "co2_entity_id": "Sensore CO₂ dell'area",
           "window_sensor_entity_ids": "Contatti finestre",
+          "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
           "target_temperature_c_override": "Override temperatura di comfort stanza",
           "target_humidity_percent_override": "Override umidità di comfort (%) stanza",
           "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
@@ -771,8 +779,8 @@
       "moisture_exchange_direction": {
         "name": "Umidità - Zona più umida",
         "state": {
-          "drying": "OUT (esterno)",
-          "humidifying": "IN (interno)",
+          "drying": "IN (interno)",
+          "humidifying": "OUT (esterno)",
           "neutral": "Uguale"
         }
       },
@@ -791,7 +799,8 @@
           "open": "Aperte",
           "closed": "Chiuse",
           "not_configured": "Non configurato",
-          "unavailable": "Non disponibile"
+          "unavailable": "Non disponibile",
+          "unknown": "Sconosciuto"
         }
       },
       "recommendation_score": {

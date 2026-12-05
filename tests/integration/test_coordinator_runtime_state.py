@@ -79,7 +79,24 @@ class _FakeServices:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict[str, object], dict[str, object] | None]] = []
 
-    async def async_call(self, domain, service, service_data, *, target=None, blocking=False):
+    async def async_call(self, domain, service, service_data, *, target=None, blocking=False, return_response=False):
+        if domain == "weather" and service == "get_forecasts":
+            now = coordinator_module.dt_util.now()
+            return {
+                service_data["entity_id"]: {
+                    "forecast": [
+                        {
+                            "datetime": (now + timedelta(minutes=30)).isoformat(),
+                            "condition": "sunny",
+                            "temperature": 20.0,
+                            "humidity": 50.0,
+                            "wind_speed": 1.0,
+                            "wind_gust_speed": 2.0,
+                            "precipitation_probability": 0.0,
+                        }
+                    ]
+                }
+            }
         self.calls.append((domain, service, service_data, target))
 
 

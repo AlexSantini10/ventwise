@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -49,7 +49,7 @@ from custom_components.ventwise.application.runtime.integration_runtime import (
     build_room_profiles,
     decision_to_summary,
 )
-from ventwise_core import DecisionEngine, RecommendationAction
+from ventwise_core import DecisionEngine, ForecastObservation, RecommendationAction
 
 
 class _StandaloneVentWiseConfigFlow(VentWiseConfigFlow):
@@ -112,11 +112,22 @@ def _evaluate(options: dict[str, object], states: dict[str, object]):
     """Evaluate the same data path used after the user saves setup."""
 
     config = build_integration_config(options)
-    rooms, outdoor = build_room_profiles(config, states.get)
+    evaluated_at = datetime.now(timezone.utc)
+    forecast = ForecastObservation(
+        temperature_c=None,
+        humidity_percent=None,
+        wind_speed_m_s=None,
+        wind_gust_m_s=2.0,
+        weather_condition="sunny",
+        precipitation_probability=0.0,
+        valid_at=evaluated_at + timedelta(minutes=30),
+        observed_at=evaluated_at,
+    )
+    rooms, outdoor = build_room_profiles(config, states.get, forecast=forecast)
     assert outdoor is not None
     summary = decision_to_summary(
         DecisionEngine(build_decision_config(config)),
-        build_decision_snapshot(rooms, outdoor, datetime.now(timezone.utc)),
+        build_decision_snapshot(rooms, outdoor, evaluated_at),
     )
     assert summary.room_recommendations
     return summary, summary.room_recommendations[0]

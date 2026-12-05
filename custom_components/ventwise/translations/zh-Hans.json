@@ -143,6 +143,7 @@
           "co2_entity_id": "室内二氧化碳传感器",
           "co2_enabled": "使用此房间的二氧化碳",
           "window_sensor_entity_ids": "窗户传感器",
+          "window_sensor_inverted_entity_ids": "反转所选触点状态",
           "target_temperature_c_override_enabled": "启用室温覆盖",
           "target_humidity_percent_override_enabled": "启用房间湿度覆盖",
           "action_change_hold_minutes": "撤销建议前等待（分钟）",
@@ -179,6 +180,7 @@
           "co2_entity_id": "室内二氧化碳传感器",
           "co2_enabled": "使用此房间的二氧化碳",
           "window_sensor_entity_ids": "窗户传感器",
+          "window_sensor_inverted_entity_ids": "反转所选触点状态",
           "action_change_hold_minutes": "撤销建议前等待（分钟）",
           "action_lockout_minutes": "保留房间建议（分钟）",
           "target_temperature_c_override_enabled": "启用室温覆盖",
@@ -215,6 +217,7 @@
           "co2_entity_id": "区域二氧化碳传感器",
           "co2_enabled": "使用此区域的二氧化碳",
           "window_sensor_entity_ids": "窗户传感器",
+          "window_sensor_inverted_entity_ids": "反转所选触点状态",
           "target_temperature_c_override_enabled": "启用室温覆盖",
           "target_humidity_percent_override_enabled": "启用房间湿度覆盖",
           "action_change_hold_minutes": "撤销建议前等待（分钟）",
@@ -251,6 +254,7 @@
           "co2_entity_id": "区域二氧化碳传感器",
           "co2_enabled": "使用此区域的二氧化碳",
           "window_sensor_entity_ids": "窗户传感器",
+          "window_sensor_inverted_entity_ids": "反转所选触点状态",
           "action_change_hold_minutes": "撤销建议前等待（分钟）",
           "action_lockout_minutes": "保留房间建议（分钟）",
           "target_temperature_c_override_enabled": "启用室温覆盖",
@@ -434,6 +438,7 @@
           "humidity_entity_id": "室内湿度传感器",
           "co2_entity_id": "室内二氧化碳传感器",
           "window_sensor_entity_ids": "窗户传感器",
+          "window_sensor_inverted_entity_ids": "反转所选触点状态",
           "target_temperature_c_override": "房间舒适温度覆盖",
           "target_humidity_percent_override": "房间舒适湿度覆盖（%）",
           "target_temperature_c_override_enabled": "启用室温覆盖",
@@ -467,6 +472,7 @@
           "humidity_entity_id": "室内湿度传感器",
           "co2_entity_id": "室内二氧化碳传感器",
           "window_sensor_entity_ids": "窗户传感器",
+          "window_sensor_inverted_entity_ids": "反转所选触点状态",
           "target_temperature_c_override": "房间舒适温度覆盖",
           "target_humidity_percent_override": "房间舒适湿度覆盖（%）",
           "action_change_hold_minutes": "撤销建议前等待（分钟）",
@@ -500,6 +506,7 @@
           "humidity_entity_id": "室内湿度传感器",
           "co2_entity_id": "区域二氧化碳传感器",
           "window_sensor_entity_ids": "窗户传感器",
+          "window_sensor_inverted_entity_ids": "反转所选触点状态",
           "target_temperature_c_override": "房间舒适温度覆盖",
           "target_humidity_percent_override": "房间舒适湿度覆盖（%）",
           "target_temperature_c_override_enabled": "启用室温覆盖",
@@ -533,6 +540,7 @@
           "humidity_entity_id": "室内湿度传感器",
           "co2_entity_id": "区域二氧化碳传感器",
           "window_sensor_entity_ids": "窗户传感器",
+          "window_sensor_inverted_entity_ids": "反转所选触点状态",
           "target_temperature_c_override": "房间舒适温度覆盖",
           "target_humidity_percent_override": "房间舒适湿度覆盖（%）",
           "action_change_hold_minutes": "撤销建议前等待（分钟）",
@@ -774,8 +782,8 @@
       "moisture_exchange_direction": {
         "name": "湿度 - 湿度较高区域",
         "state": {
-          "drying": "OUT（室外）",
-          "humidifying": "IN（室内）",
+          "drying": "IN（室内）",
+          "humidifying": "OUT（室外）",
           "neutral": "相同"
         }
       },
@@ -794,7 +802,8 @@
           "open": "打开",
           "closed": "关闭",
           "not_configured": "未配置",
-          "unavailable": "不可用"
+          "unavailable": "不可用",
+          "unknown": "未知"
         }
       },
       "recommendation_score": {

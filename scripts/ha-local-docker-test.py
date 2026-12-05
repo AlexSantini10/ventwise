@@ -581,6 +581,16 @@ TEMPLATE_YAML = """- binary_sensor:
       wind_speed_template: "{{ states('input_number.ventwise_test_wind_speed') | float(2) }}"
       wind_speed_unit: "m/s"
       wind_gust_speed_template: "{{ states('input_number.ventwise_test_wind_gust') | float(2) }}"
+      forecast_hourly_template: >-
+        {{ [{
+          "datetime": (now() + timedelta(minutes=30)).isoformat(),
+          "condition": states('input_select.ventwise_test_weather_condition'),
+          "temperature": states('input_number.ventwise_test_outdoor_temperature') | float(23),
+          "humidity": states('input_number.ventwise_test_outdoor_humidity') | float(45),
+          "wind_speed": states('input_number.ventwise_test_wind_speed') | float(2),
+          "wind_gust_speed": states('input_number.ventwise_test_wind_gust') | float(2),
+          "precipitation_probability": 0 if is_state('input_select.ventwise_test_weather_condition', 'sunny') else 100
+        }] }}
 """
 
 DASHBOARD_CONFIG_YAML = """dashboards:
@@ -1040,7 +1050,11 @@ views:
 
 BOOTSTRAP_MANIFEST = '{"domain":"ventwise_lab_bootstrap","name":"VentWise Test Lab Bootstrap","version":"1.0.0","integration_type":"helper","config_flow":true,"requirements":[],"codeowners":[]}'
 BOOTSTRAP_INIT = '''"""Provision the repeatable VentWise Lab config entries."""
+from datetime import timedelta
+
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import SupportsResponse
+from homeassistant.util import dt as dt_util
 
 DOMAIN = "ventwise_lab_bootstrap"
 FULL_DATA = {
@@ -1105,6 +1119,27 @@ ENTRIES = (
 
 async def async_setup(hass, config):
     hass.data["ventwise_lab_bootstrap"] = True
+
+    async def get_forecasts(_call):
+        condition = hass.states.get("input_select.ventwise_test_weather_condition")
+        wind = hass.states.get("input_number.ventwise_test_wind_speed")
+        gust = hass.states.get("input_number.ventwise_test_wind_gust")
+        condition_value = condition.state if condition is not None else "sunny"
+        return {"weather.ventwise_test_weather": {"forecast": [{
+            "datetime": (dt_util.now() + timedelta(minutes=30)).isoformat(),
+            "condition": condition_value,
+            "temperature": 23.0,
+            "humidity": 45.0,
+            "wind_speed": float(wind.state) if wind is not None else 2.0,
+            "wind_gust_speed": float(gust.state) if gust is not None else 2.0,
+            "precipitation_probability": 0.0 if condition_value == "sunny" else 100.0,
+        }]}}
+
+    if not hass.services.has_service("weather", "get_forecasts"):
+        hass.services.async_register(
+            "weather", "get_forecasts", get_forecasts,
+            supports_response=SupportsResponse.OPTIONAL,
+        )
     existing = {
         entry.unique_id
         for entry in hass.config_entries.async_entries("ventwise")
