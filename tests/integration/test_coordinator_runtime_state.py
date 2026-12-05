@@ -410,6 +410,7 @@ def test_core_guardrail_holds_reversals_until_the_room_action_is_stable() -> Non
             observation(outdoor_temperature, "Â°C"),
             observation(50.0, "%"),
             observation(1.0, "m/s"),
+            wind_gust_m_s=observation(2.0, "m/s"),
             weather_condition=observation("clear", ""),
         )
         return DecisionEngine().evaluate(
@@ -626,7 +627,7 @@ def test_coordinator_keeps_recommendation_active_during_notification_cooldown(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0},
+            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
         ),
         "sensor.room_temp": SimpleNamespace(state="28.0"),
         "sensor.room_humidity": SimpleNamespace(state="55.0"),
@@ -680,7 +681,7 @@ def test_coordinator_applies_cooldown_independently_per_room(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0},
+            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
         ),
         "sensor.camera_temp": SimpleNamespace(state="28.0"),
         "sensor.living_temp": SimpleNamespace(state="28.0"),
@@ -749,7 +750,7 @@ def test_coordinator_suppresses_equivalent_notification_after_cooldown_expiry(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0},
+            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
         ),
         "sensor.room_temp": SimpleNamespace(state="28.0"),
     }
@@ -797,7 +798,7 @@ def test_coordinator_delivers_changed_recommendation_after_cooldown_expiry(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0},
+            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
         ),
         "sensor.room_temp": SimpleNamespace(state="28.0"),
     }
@@ -1064,7 +1065,7 @@ def test_coordinator_notifies_each_eligible_room(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0},
+            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
         ),
         "sensor.camera_temp": SimpleNamespace(state="28.0"),
         "sensor.living_temp": SimpleNamespace(state="28.0"),
@@ -1119,7 +1120,7 @@ def test_coordinator_sends_notification_to_selected_devices(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0},
+            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
         ),
         "sensor.room_temp": SimpleNamespace(state="28.0"),
         "sensor.room_humidity": SimpleNamespace(state="55.0"),
@@ -1171,7 +1172,7 @@ def test_coordinator_sends_notification_to_home_assistant_when_selected(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0},
+            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
         ),
         "sensor.room_temp": SimpleNamespace(state="28.0"),
         "sensor.room_humidity": SimpleNamespace(state="55.0"),
@@ -1218,7 +1219,7 @@ def test_coordinator_uses_automatic_comfort_temperature_when_enabled(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0},
+            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
         ),
         "sensor.room_temp": SimpleNamespace(state="28.0"),
         "sensor.room_humidity": SimpleNamespace(state="50.0"),
@@ -1310,7 +1311,7 @@ def test_coordinator_logs_unavailable_required_data_once_and_recovery(
             {
                 "weather.home": SimpleNamespace(
                     state="sunny",
-                    attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0},
+                    attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
                 ),
                 "sensor.bedroom_temperature": SimpleNamespace(state="24.0"),
             }
@@ -1335,7 +1336,7 @@ def test_coordinator_averages_global_perceived_indoor_across_rooms(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0},
+            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
         ),
         "sensor.room_1_temp": SimpleNamespace(state="24.0"),
         "sensor.room_1_humidity": SimpleNamespace(state="50.0"),

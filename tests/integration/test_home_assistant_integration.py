@@ -98,6 +98,7 @@ def _seed_states(hass: HomeAssistant) -> None:
             "temperature": 20.0,
             "humidity": 45.0,
             "wind_speed": 1.0,
+            "wind_gust_speed": 2.0,
             "forecast": [
                 {
                     "datetime": forecast_at,

@@ -52,12 +52,14 @@
 - Automated coverage includes policy modes, thresholds and boundaries,
   simultaneous unsafe findings, stale/missing/invalid evidence, window state,
   recovery, configuration persistence, runtime provenance, and translation
-  contracts.
-- Validation: 192 unit tests passed and the relevant options/translation
-  integration tests passed. `scripts/run_tests.py --layer unit` could not
-  connect to Docker in this environment; direct host execution of all unit
-  tests succeeded. `scripts/check_localization.py --strict`, Python compile
-  checks, and `git diff --check` passed.
+  contracts. Integration fixtures that exercise recommendations now provide
+  current gust observations; missing-input scenarios continue to omit them.
+- Validation: `python scripts/run_tests.py --layer unit` passed (193 tests),
+  and `python scripts/run_tests.py --layer integration` passed (201 tests).
+  `python scripts/check_localization.py --strict`, Python compile checks, and
+  `git diff --check` passed. The first integration run exposed incomplete test
+  weather fixtures without current gust evidence; those fixtures were corrected
+  and the full integration layer then passed.
 
 ## Repository findings
 
