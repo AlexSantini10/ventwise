@@ -16,7 +16,7 @@ Start with the document for your role.
 3. [Testing](testing.md) for the test layers and Home Assistant sandbox.
 4. [Docker Test Lab](docker-test-lab.md) for local manual testing without hardware.
 5. [Standalone engine evaluator](standalone-evaluator.md) for deterministic JSON evaluation outside Home Assistant.
-6. [Architecture](ARCHITECTURE.md), [domain model](domain-model.md), [decision table](decision-table.md), and [decision-engine redesign](decision-engine-redesign/phase-07-resolver.md) for design details.
+6. [Architecture](ARCHITECTURE.md), [domain model](domain-model.md), [decision table](decision-table.md), and [decision-engine redesign](decision-engine-redesign/phase-08-temporal.md) for design details.
 7. [HACS packaging](hacs-packaging.md) for releases, discovery, and packaging.
 8. [Brand assets](brand-assets.md) for Home Assistant and repository artwork.
 
@@ -24,6 +24,7 @@ Start with the document for your role.
 
 - [Phase 00 audit](decision-engine-redesign/phase-00-audit.md)
 - [Phase 07 resolver](decision-engine-redesign/phase-07-resolver.md)
+- [Phase 08 temporal policy and ventilation lifecycle](decision-engine-redesign/phase-08-temporal.md)
 
 ## Purpose
 

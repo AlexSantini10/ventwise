@@ -127,6 +127,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             self._runtime_state.last_action_started_at or dt_util.utcnow()
         )
         self._notification_markers = dict(self._runtime_state.notification_markers)
+        self._decision_memories = dict(self._runtime_state.decision_memories)
         self._forecast: ForecastObservation | None = None
         self._forecast_series: tuple[ForecastObservation, ...] = ()
         self._forecast_fetched_at: datetime | None = None
@@ -463,7 +464,22 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             now,
             window_states=window_states,
         )
-        core_result = self._decision_engine.evaluate(decision_snapshot)
+        temporal_decisions = self._decision_engine.evaluate_temporally(
+            decision_snapshot,
+            self._decision_memories,
+        )
+        core_result = tuple(item.decision for item in temporal_decisions)
+        self._decision_memories = {
+            item.memory.room_id: item.memory for item in temporal_decisions
+        }
+        next_temporal_refresh = min(
+            (
+                item.next_evaluation_at
+                for item in temporal_decisions
+                if item.next_evaluation_at is not None
+            ),
+            default=None,
+        )
         core_result_by_room = {item.room_id: item for item in core_result}
         summary = decision_to_summary(
             self._decision_engine,
@@ -651,6 +667,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             core_snapshot=decision_snapshot,
             core_result=core_result,
             delivered_result=delivered_result,
+            next_temporal_refresh=next_temporal_refresh,
         )
         self._persist_runtime_state()
         self._refresh_time_listener(now, snapshot)
@@ -976,6 +993,11 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             )
             if target > now:
                 candidates.append(target)
+        if (
+            getattr(snapshot, "next_temporal_refresh", None) is not None
+            and snapshot.next_temporal_refresh > now
+        ):
+            candidates.append(snapshot.next_temporal_refresh)
         if self._config.quiet_hours_enabled:
             quiet_hours_target = _next_quiet_hours_transition(
                 now,
@@ -1044,6 +1066,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             last_action_started_at=self._last_action_started_at,
             notification_markers=dict(self._notification_markers),
             diagnostic_issue=self._diagnostic_issue,
+            decision_memories=dict(self._decision_memories),
         )
         if runtime_state == self._runtime_state:
             return

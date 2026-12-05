@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from collections.abc import Callable, Mapping
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Any
 
 try:
@@ -16,6 +16,7 @@ try:
         ExternalConditions,
         DecisionRoom,
         DecisionSnapshot,
+        DecisionMemory,
         ForecastObservation,
         ForecastSafetyConfiguration,
         Observation,
@@ -29,6 +30,9 @@ try:
         RoomRecommendation,
         SafetyPolicyConfiguration,
         SafetyPolicyMode,
+        TemporalPolicyConfiguration,
+        TemporalTriggerState,
+        WindowState,
         Validity,
     )
 except ImportError:  # Local source-tree development uses the standalone package.
@@ -40,6 +44,7 @@ except ImportError:  # Local source-tree development uses the standalone package
         ExternalConditions,
         DecisionRoom,
         DecisionSnapshot,
+        DecisionMemory,
         ForecastObservation,
         ForecastSafetyConfiguration,
         Observation,
@@ -53,6 +58,9 @@ except ImportError:  # Local source-tree development uses the standalone package
         RoomRecommendation,
         SafetyPolicyConfiguration,
         SafetyPolicyMode,
+        TemporalPolicyConfiguration,
+        TemporalTriggerState,
+        WindowState,
         Validity,
     )
 
@@ -110,7 +118,11 @@ from ...const import (
     CONF_RUNTIME_LAST_NOTIFICATION_AT,
     CONF_RUNTIME_NOTIFICATION_MARKERS,
     CONF_RUNTIME_DIAGNOSTIC_ISSUE,
+    CONF_RUNTIME_DECISION_MEMORIES,
     CONF_STABILITY_MINUTES,
+    CONF_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES,
+    CONF_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES,
+    CONF_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_TARGET_TEMPERATURE_C,
     CONF_TEMPERATURE_UNIT,
@@ -131,6 +143,9 @@ from ...const import (
     DEFAULT_SAFETY_WIND_MODE,
     DEFAULT_SAFETY_GUST_MODE,
     DEFAULT_STABILITY_MINUTES,
+    DEFAULT_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES,
+    DEFAULT_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES,
+    DEFAULT_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES,
     DEFAULT_TARGET_TEMPERATURE_C,
     DEFAULT_TEMPERATURE_UNIT,
     DEFAULT_WIND_SPEED_UNIT,
@@ -199,6 +214,7 @@ class IntegrationConfig:
     safety_bypass_quiet_hours: bool = DEFAULT_SAFETY_BYPASS_QUIET_HOURS
     safety_policies: SafetyPolicyConfiguration = SafetyPolicyConfiguration()
     forecast_safety_buffer_minutes: int | None = None
+    temporal_policy: TemporalPolicyConfiguration = TemporalPolicyConfiguration()
     enabled: bool = True
     outdoor_temperature_source: str = OUTDOOR_SOURCE_FORECAST
     outdoor_temperature_entity_id: str | None = None
@@ -246,6 +262,7 @@ class RuntimeSnapshot:
     core_snapshot: DecisionSnapshot | None = None
     core_result: tuple[Any, ...] | None = None
     delivered_result: Mapping[str, str] | None = None
+    next_temporal_refresh: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -258,6 +275,7 @@ class RuntimeState:
         default_factory=dict
     )
     diagnostic_issue: str | None = None
+    decision_memories: Mapping[str, DecisionMemory] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -353,6 +371,32 @@ def build_integration_config(data: Mapping[str, Any]) -> IntegrationConfig:
         cooldown_minutes=int(data.get(CONF_COOLDOWN_MINUTES, DEFAULT_COOLDOWN_MINUTES)),
         stability_minutes=int(
             data.get(CONF_STABILITY_MINUTES, DEFAULT_STABILITY_MINUTES)
+        ),
+        temporal_policy=TemporalPolicyConfiguration(
+            activation_persistence=timedelta(
+                minutes=int(
+                    data.get(
+                        CONF_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES,
+                        DEFAULT_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES,
+                    )
+                )
+            ),
+            recovery_persistence=timedelta(
+                minutes=int(
+                    data.get(
+                        CONF_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES,
+                        DEFAULT_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES,
+                    )
+                )
+            ),
+            recommendation_stability=timedelta(
+                minutes=int(
+                    data.get(
+                        CONF_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES,
+                        DEFAULT_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES,
+                    )
+                )
+            ),
         ),
         quiet_hours_enabled=bool(data.get(CONF_QUIET_HOURS_ENABLED, True)),
         quiet_hours_start=_time_or_default(
@@ -451,6 +495,7 @@ def build_decision_config(config: IntegrationConfig) -> DecisionConfig:
         co2_threshold_ppm=config.co2_threshold_ppm,
         safety_policies=config.safety_policies,
         forecast_safety_buffer_minutes=config.forecast_safety_buffer_minutes,
+        temporal_policy=config.temporal_policy,
     )
 
 
@@ -770,6 +815,9 @@ def load_runtime_state(data: Mapping[str, Any]) -> RuntimeState:
         ),
         notification_markers=notification_markers,
         diagnostic_issue=_string_or_none(raw_state.get(CONF_RUNTIME_DIAGNOSTIC_ISSUE)),
+        decision_memories=_load_decision_memories(
+            raw_state.get(CONF_RUNTIME_DECISION_MEMORIES)
+        ),
     )
 
 
@@ -804,7 +852,132 @@ def dump_runtime_state(state: RuntimeState) -> dict[str, Any]:
                 for room_name, marker in state.notification_markers.items()
             },
             CONF_RUNTIME_DIAGNOSTIC_ISSUE: state.diagnostic_issue,
+            CONF_RUNTIME_DECISION_MEMORIES: {
+                room_id: _dump_decision_memory(memory)
+                for room_id, memory in state.decision_memories.items()
+            },
         }
+    }
+
+
+def _load_decision_memories(value: Any) -> dict[str, DecisionMemory]:
+    """Load complete, valid per-room temporal memory; ignore malformed entries."""
+
+    if not isinstance(value, Mapping):
+        return {}
+    memories: dict[str, DecisionMemory] = {}
+    for room_id, raw in value.items():
+        if (
+            not isinstance(room_id, str)
+            or not room_id.strip()
+            or not isinstance(raw, Mapping)
+        ):
+            continue
+        try:
+            raw_triggers = raw.get("trigger_states", ())
+            if not isinstance(raw_triggers, (tuple, list)):
+                continue
+            trigger_states = tuple(
+                TemporalTriggerState(
+                    code=str(item["code"]),
+                    active_since=_load_datetime(item.get("active_since")),
+                    recovery_since=_load_datetime(item.get("recovery_since")),
+                )
+                for item in raw_triggers
+                if isinstance(item, Mapping)
+            )
+            if len(trigger_states) != len(raw_triggers):
+                continue
+            last_action = _decision_memory_action(raw.get("last_action"))
+            candidate_action = _decision_memory_action(raw.get("candidate_action"))
+            last_window_state = WindowState(
+                str(raw.get("last_window_state", WindowState.UNKNOWN.value))
+            )
+            pending_codes = raw.get("pending_recommendation_trigger_codes", ())
+            expired_codes = raw.get("expired_recommendation_trigger_codes", ())
+            if not isinstance(pending_codes, (tuple, list)) or not isinstance(
+                expired_codes, (tuple, list)
+            ):
+                continue
+            memory = DecisionMemory(
+                room_id=room_id,
+                last_action=last_action,
+                last_action_started_at=_load_datetime(
+                    raw.get("last_action_started_at")
+                ),
+                trigger_states=trigger_states,
+                candidate_action=candidate_action,
+                candidate_since=_load_datetime(raw.get("candidate_since")),
+                ventilation_started_at=_load_datetime(
+                    raw.get("ventilation_started_at")
+                ),
+                ventilation_deadline=_load_datetime(raw.get("ventilation_deadline")),
+                ventilation_max_deadline=_load_datetime(
+                    raw.get("ventilation_max_deadline")
+                ),
+                ventilation_total_minutes=int(raw.get("ventilation_total_minutes", 0)),
+                ventilation_confirmed=raw.get("ventilation_confirmed") is True,
+                pending_recommendation_since=_load_datetime(
+                    raw.get("pending_recommendation_since")
+                ),
+                pending_recommendation_trigger_codes=tuple(
+                    str(code) for code in pending_codes
+                ),
+                expired_recommendation_trigger_codes=tuple(
+                    str(code) for code in expired_codes
+                ),
+                reopen_after=_load_datetime(raw.get("reopen_after")),
+                last_window_state=last_window_state,
+                awaiting_reopen=raw.get("awaiting_reopen") is True,
+            )
+        except (KeyError, TypeError, ValueError, OverflowError):
+            continue
+        memories[room_id] = memory
+    return memories
+
+
+def _decision_memory_action(value: Any) -> RecommendationAction | None:
+    if value is None:
+        return None
+    try:
+        return RecommendationAction(str(value))
+    except ValueError:
+        raise ValueError("unsupported action in decision memory")
+
+
+def _dump_decision_memory(memory: DecisionMemory) -> dict[str, Any]:
+    return {
+        "last_action": memory.last_action.value if memory.last_action else None,
+        "last_action_started_at": _dump_datetime(memory.last_action_started_at),
+        "trigger_states": [
+            {
+                "code": item.code,
+                "active_since": _dump_datetime(item.active_since),
+                "recovery_since": _dump_datetime(item.recovery_since),
+            }
+            for item in memory.trigger_states
+        ],
+        "candidate_action": memory.candidate_action.value
+        if memory.candidate_action
+        else None,
+        "candidate_since": _dump_datetime(memory.candidate_since),
+        "ventilation_started_at": _dump_datetime(memory.ventilation_started_at),
+        "ventilation_deadline": _dump_datetime(memory.ventilation_deadline),
+        "ventilation_max_deadline": _dump_datetime(memory.ventilation_max_deadline),
+        "ventilation_total_minutes": memory.ventilation_total_minutes,
+        "ventilation_confirmed": memory.ventilation_confirmed,
+        "pending_recommendation_since": _dump_datetime(
+            memory.pending_recommendation_since
+        ),
+        "pending_recommendation_trigger_codes": list(
+            memory.pending_recommendation_trigger_codes
+        ),
+        "expired_recommendation_trigger_codes": list(
+            memory.expired_recommendation_trigger_codes
+        ),
+        "reopen_after": _dump_datetime(memory.reopen_after),
+        "last_window_state": memory.last_window_state.value,
+        "awaiting_reopen": memory.awaiting_reopen,
     }
 
 
@@ -1111,8 +1284,14 @@ def build_debug_attributes(
     """Build compact, Recorder-safe debug attributes for VentWise entities."""
 
     summary = snapshot.summary
+    core_by_room = {item.room_id: item for item in (snapshot.core_result or ())}
     room_details = [
-        _room_debug_attributes(room, recommendation, snapshot.window_states)
+        _room_debug_attributes(
+            room,
+            recommendation,
+            snapshot.window_states,
+            core_by_room.get(room.room_id),
+        )
         for room, recommendation in zip(config.rooms, summary.room_recommendations)
     ]
     return {
@@ -1232,6 +1411,16 @@ def _compact_decision_result(
         "blocking_conditions": [item.code for item in result.blocking_conditions],
         "unresolved_triggers": [item.code for item in result.unresolved_triggers],
         "ventilation_duration_minutes": result.ventilation_duration_minutes,
+        "ventilation_session_active": result.ventilation_session_active,
+        "ventilation_session_confirmed": result.ventilation_session_confirmed,
+        "ventilation_session_started_at": _dump_datetime(
+            result.ventilation_session_started_at
+        ),
+        "ventilation_session_expires_at": _dump_datetime(
+            result.ventilation_session_expires_at
+        ),
+        "ventilation_session_total_minutes": result.ventilation_session_total_minutes,
+        "temporal_reason_codes": list(result.temporal_reason_codes),
         "urgent": result.urgent,
         "tradeoffs": [item.code for item in result.tradeoffs],
         "input_quality": [
@@ -1480,6 +1669,7 @@ def _room_debug_attributes(
     room: RoomProfile,
     recommendation: RoomRecommendation,
     window_states: Mapping[str, str] | None = None,
+    decision: RuleDecisionResult | None = None,
 ) -> dict[str, Any]:
     return {
         "room_name": room.name,
@@ -1490,6 +1680,24 @@ def _room_debug_attributes(
         "outdoor_perceived_c": recommendation.outdoor_perceived_c,
         "suggested_comfort_temperature_c": recommendation.suggested_comfort_temperature_c,
         "ventilation_duration_minutes": recommendation.ventilation_duration_minutes,
+        "ventilation_session_active": bool(
+            decision and decision.ventilation_session_active
+        ),
+        "ventilation_session_confirmed": bool(
+            decision and decision.ventilation_session_confirmed
+        ),
+        "ventilation_session_started_at": _dump_datetime(
+            decision.ventilation_session_started_at if decision else None
+        ),
+        "ventilation_session_expires_at": _dump_datetime(
+            decision.ventilation_session_expires_at if decision else None
+        ),
+        "ventilation_session_total_minutes": (
+            decision.ventilation_session_total_minutes if decision else 0
+        ),
+        "temporal_reason_codes": list(decision.temporal_reason_codes)
+        if decision
+        else [],
         "co2_ppm": recommendation.co2_ppm,
         "window_state": (window_states or {}).get(
             room.room_id or room.name, WINDOW_STATE_NOT_CONFIGURED

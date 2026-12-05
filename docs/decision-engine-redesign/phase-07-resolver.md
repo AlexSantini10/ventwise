@@ -13,6 +13,7 @@
 - Removed aggregate environmental action/status, per-room action hold/lockout state, and obsolete score, objective, candidate-selection, and DDP engine modules and documentation.
 - Kept notification cooldown and delivery stability as notification behavior, separate from environmental action resolution.
 - Forecast safety buffer has no implicit default. When unset, forecast-required openings fail closed with `safety_buffer_not_configured`.
+- Temporal stability and confirmed ventilation sessions are documented in [Phase 08](phase-08-temporal.md).
 
 ## Validation
 

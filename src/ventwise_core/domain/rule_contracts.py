@@ -560,6 +560,12 @@ class RuleDecisionResult:
     evaluated_rule_results: tuple[EnvironmentalRuleResult, ...] = ()
     safety_assessment: SafetyAssessment | None = None
     forecast_assessment: ForecastSafetyAssessment | None = None
+    temporal_reason_codes: tuple[str, ...] = ()
+    ventilation_session_active: bool = False
+    ventilation_session_confirmed: bool = False
+    ventilation_session_started_at: datetime | None = None
+    ventilation_session_expires_at: datetime | None = None
+    ventilation_session_total_minutes: int = 0
 
     def __post_init__(self) -> None:
         if not self.primary_reason_code.strip():
@@ -615,6 +621,20 @@ class RuleDecisionResult:
             self.forecast_assessment, ForecastSafetyAssessment
         ):
             raise ValueError("forecast_assessment must be a ForecastSafetyAssessment")
+        if self.ventilation_session_confirmed and not self.ventilation_session_active:
+            raise ValueError("confirmed ventilation session must be active")
+        if self.ventilation_session_total_minutes < 0:
+            raise ValueError("ventilation session duration must not be negative")
+        for value in (
+            self.ventilation_session_started_at,
+            self.ventilation_session_expires_at,
+        ):
+            if value is not None and (
+                value.tzinfo is None or value.utcoffset() is None
+            ):
+                raise ValueError(
+                    "ventilation session timestamps must be timezone-aware"
+                )
         if len({item.rule_code for item in self.evaluated_rule_results}) != len(
             self.evaluated_rule_results
         ):
@@ -622,21 +642,165 @@ class RuleDecisionResult:
 
 
 @dataclass(frozen=True, slots=True)
+class TemporalTriggerState:
+    """Persisted activation/recovery timestamps for one independent demand."""
+
+    code: str
+    active_since: datetime | None = None
+    recovery_since: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if not self.code.strip():
+            raise ValueError("trigger code must not be empty")
+        if self.active_since is None:
+            raise ValueError("trigger active_since must not be empty")
+        for value in (self.active_since, self.recovery_since):
+            if value is not None and (
+                value.tzinfo is None or value.utcoffset() is None
+            ):
+                raise ValueError("trigger timestamps must be timezone-aware")
+
+
+@dataclass(frozen=True, slots=True)
+class TemporalPolicyConfiguration:
+    """Explicit temporal thresholds and ventilation-session limits."""
+
+    activation_persistence: timedelta = timedelta(0)
+    recovery_persistence: timedelta = timedelta(minutes=2)
+    recommendation_stability: timedelta = timedelta(minutes=2)
+    default_session_duration_minutes: int = DEFAULT_VENTILATION_DURATION_MINUTES
+    extension_minutes: int = 5
+    maximum_session_duration_minutes: int = 30
+    minimum_reopening_interval: timedelta = timedelta(minutes=5)
+
+    def __post_init__(self) -> None:
+        for name, value in (
+            ("activation_persistence", self.activation_persistence),
+            ("recovery_persistence", self.recovery_persistence),
+            ("recommendation_stability", self.recommendation_stability),
+            ("minimum_reopening_interval", self.minimum_reopening_interval),
+        ):
+            if not isinstance(value, timedelta) or value < timedelta(0):
+                raise ValueError(f"{name} must be a non-negative timedelta")
+        for name, value in (
+            ("default_session_duration_minutes", self.default_session_duration_minutes),
+            ("extension_minutes", self.extension_minutes),
+            ("maximum_session_duration_minutes", self.maximum_session_duration_minutes),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+                raise ValueError(f"{name} must be a positive integer")
+        if (
+            self.default_session_duration_minutes
+            > self.maximum_session_duration_minutes
+        ):
+            raise ValueError("maximum session duration must cover the default duration")
+
+
+@dataclass(frozen=True, slots=True)
 class DecisionMemory:
-    """Previously emitted recommendation; it never represents window state."""
+    """Per-room temporal state; physical state remains sensor-confirmed."""
 
     room_id: str
     last_action: RecommendationAction | None = None
-    last_evaluated_at: datetime | None = None
+    last_action_started_at: datetime | None = None
+    trigger_states: tuple[TemporalTriggerState, ...] = ()
+    candidate_action: RecommendationAction | None = None
+    candidate_since: datetime | None = None
+    ventilation_started_at: datetime | None = None
+    ventilation_deadline: datetime | None = None
+    ventilation_max_deadline: datetime | None = None
+    ventilation_total_minutes: int = 0
+    ventilation_confirmed: bool = False
+    pending_recommendation_since: datetime | None = None
+    pending_recommendation_trigger_codes: tuple[str, ...] = ()
+    expired_recommendation_trigger_codes: tuple[str, ...] = ()
+    reopen_after: datetime | None = None
+    last_window_state: WindowState = WindowState.UNKNOWN
+    awaiting_reopen: bool = False
 
     def __post_init__(self) -> None:
         if not self.room_id.strip():
             raise ValueError("room_id must not be empty")
-        if self.last_evaluated_at is not None and (
-            self.last_evaluated_at.tzinfo is None
-            or self.last_evaluated_at.utcoffset() is None
+        if self.last_action is not None and not isinstance(
+            self.last_action, RecommendationAction
         ):
-            raise ValueError("last_evaluated_at must be timezone-aware")
+            raise ValueError("last_action must be a RecommendationAction")
+        if self.candidate_action is not None and not isinstance(
+            self.candidate_action, RecommendationAction
+        ):
+            raise ValueError("candidate_action must be a RecommendationAction")
+        if isinstance(self.ventilation_total_minutes, bool) or not isinstance(
+            self.ventilation_total_minutes, int
+        ):
+            raise ValueError("ventilation_total_minutes must be an integer")
+        for value in (
+            self.last_action_started_at,
+            self.candidate_since,
+            self.ventilation_started_at,
+            self.ventilation_deadline,
+            self.ventilation_max_deadline,
+            self.pending_recommendation_since,
+            self.reopen_after,
+        ):
+            if value is not None and (
+                value.tzinfo is None or value.utcoffset() is None
+            ):
+                raise ValueError("decision memory timestamps must be timezone-aware")
+        if self.ventilation_total_minutes < 0:
+            raise ValueError("ventilation_total_minutes must not be negative")
+        if not isinstance(self.last_window_state, WindowState):
+            raise ValueError("last_window_state must be a WindowState")
+        if (self.candidate_action is None) != (self.candidate_since is None):
+            raise ValueError("candidate action and timestamp must be set together")
+        if self.ventilation_started_at is None:
+            if (
+                any(
+                    value is not None
+                    for value in (
+                        self.ventilation_deadline,
+                        self.ventilation_max_deadline,
+                    )
+                )
+                or self.ventilation_total_minutes
+                or self.ventilation_confirmed
+            ):
+                raise ValueError("inactive session cannot contain active session state")
+        elif (
+            self.ventilation_deadline is None
+            or self.ventilation_max_deadline is None
+            or self.ventilation_deadline < self.ventilation_started_at
+            or self.ventilation_deadline > self.ventilation_max_deadline
+            or self.ventilation_total_minutes <= 0
+        ):
+            raise ValueError("active session memory is incomplete")
+        if len(set(self.pending_recommendation_trigger_codes)) != len(
+            self.pending_recommendation_trigger_codes
+        ) or len(set(self.expired_recommendation_trigger_codes)) != len(
+            self.expired_recommendation_trigger_codes
+        ):
+            raise ValueError("recommendation trigger codes must be unique")
+        if len({item.code for item in self.trigger_states}) != len(self.trigger_states):
+            raise ValueError("trigger memory codes must be unique")
+        if any(
+            not isinstance(item, TemporalTriggerState) for item in self.trigger_states
+        ):
+            raise ValueError("trigger states must be TemporalTriggerState values")
+
+
+@dataclass(frozen=True, slots=True)
+class TemporalDecision:
+    """Action after temporal policy, plus updated memory and next clock tick."""
+
+    decision: RuleDecisionResult
+    memory: DecisionMemory
+    next_evaluation_at: datetime | None
+
+    def __post_init__(self) -> None:
+        if self.next_evaluation_at is not None and (
+            self.next_evaluation_at.tzinfo is None
+            or self.next_evaluation_at.utcoffset() is None
+        ):
+            raise ValueError("next_evaluation_at must be timezone-aware")
 
 
 @dataclass(frozen=True, slots=True)

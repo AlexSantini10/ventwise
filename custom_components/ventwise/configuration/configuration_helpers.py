@@ -67,6 +67,9 @@ from ..const import (
     CONF_ROOM_CO2_UNIT,
     CONF_ROOMS,
     CONF_STABILITY_MINUTES,
+    CONF_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES,
+    CONF_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES,
+    CONF_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_TARGET_TEMPERATURE_C,
     CONF_TEMPERATURE_UNIT,
@@ -81,6 +84,9 @@ from ..const import (
     DEFAULT_DEBUG_MODE_ENABLED,
     DEFAULT_AUTO_COMFORT_TEMPERATURE,
     DEFAULT_STABILITY_MINUTES,
+    DEFAULT_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES,
+    DEFAULT_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES,
+    DEFAULT_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES,
     DEFAULT_SAFETY_BYPASS_QUIET_HOURS,
     DEFAULT_SAFETY_SEVERE_WEATHER_MODE,
     DEFAULT_SAFETY_RAIN_SNOW_MODE,
@@ -595,6 +601,9 @@ COMFORT_FIELDS = {
     CONF_AUTO_COMFORT_TEMPERATURE,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_STABILITY_MINUTES,
+    CONF_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES,
+    CONF_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES,
+    CONF_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES,
     CONF_CO2_ENABLED,
     CONF_CO2_ENTITY_ID,
     CONF_CO2_THRESHOLD_PPM,
@@ -626,6 +635,23 @@ def build_comfort_schema(defaults: Mapping[str, object], hass=None) -> vol.Schem
         **build_config_schema(defaults, hass, include_units=False).schema,
         **build_advanced_options_schema(defaults).schema,
     }
+    for field, default in (
+        (
+            CONF_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES,
+            DEFAULT_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES,
+        ),
+        (
+            CONF_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES,
+            DEFAULT_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES,
+        ),
+        (
+            CONF_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES,
+            DEFAULT_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES,
+        ),
+    ):
+        fields[vol.Required(field, default=defaults.get(field, default))] = vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=MAX_DURATION_MINUTES)
+        )
     fields[
         vol.Required(CONF_CO2_ENABLED, default=defaults.get(CONF_CO2_ENABLED, False))
     ] = cv.boolean
@@ -986,6 +1012,15 @@ def normalize_comfort_config(
     data = dict(defaults)
     data.update(user_input)
     selected_unit = temperature_unit(defaults.get(CONF_TEMPERATURE_UNIT))
+    temporal_durations = {
+        CONF_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES: DEFAULT_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES,
+        CONF_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES: DEFAULT_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES,
+        CONF_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES: DEFAULT_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES,
+    }
+    for field, default in temporal_durations.items():
+        data[field] = _normalize_int(
+            data.get(field, default), field, 0, MAX_DURATION_MINUTES
+        )
     return {
         CONF_TARGET_TEMPERATURE_C: _normalize_float(
             temperature_to_celsius(
@@ -1006,6 +1041,7 @@ def normalize_comfort_config(
             MIN_TARGET_HUMIDITY_PERCENT,
             MAX_TARGET_HUMIDITY_PERCENT,
         ),
+        **{field: data[field] for field in temporal_durations},
         CONF_STABILITY_MINUTES: _normalize_int(
             data.get(CONF_STABILITY_MINUTES),
             CONF_STABILITY_MINUTES,

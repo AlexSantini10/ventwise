@@ -191,6 +191,9 @@ def test_split_options_schemas_do_not_expose_unrelated_fields(schema_name: str) 
             "co2_enabled",
             "co2_entity_id",
             "co2_threshold_ppm",
+            "temporal_activation_persistence_minutes",
+            "temporal_recovery_persistence_minutes",
+            "temporal_recommendation_stability_minutes",
         },
         "notifications": {
             "notification_device_id",

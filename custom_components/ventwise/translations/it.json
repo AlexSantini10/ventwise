@@ -393,13 +393,19 @@
           "stability_minutes": "Attesa prima della raccomandazione (minuti)",
           "co2_enabled": "Considera il CO₂ nelle raccomandazioni",
           "co2_entity_id": "Sensore CO₂ domestico",
-          "co2_threshold_ppm": "Soglia CO₂ (ppm)"
+          "co2_threshold_ppm": "Soglia CO₂ (ppm)",
+          "temporal_activation_persistence_minutes": "Persistenza attivazione (min)",
+          "temporal_recovery_persistence_minutes": "Persistenza recupero (min)",
+          "temporal_recommendation_stability_minutes": "Stabilit? raccomandazione (min)"
         },
         "data_description": {
           "target_temperature_c": "Inserisci la temperatura di comfort in {temperature_unit}.",
           "target_humidity_percent": "Imposta l’umidità di comfort interna.",
           "co2_threshold_ppm": "Imposta la soglia oltre la quale VentWise considera prioritario il ricambio d’aria.",
-          "stability_minutes": "Imposta per quanto tempo la raccomandazione deve restare invariata."
+          "stability_minutes": "Imposta per quanto tempo la raccomandazione deve restare invariata.",
+          "temporal_activation_persistence_minutes": "Tempo per cui una domanda osservata deve persistere prima di attivarsi. Zero attiva subito.",
+          "temporal_recovery_persistence_minutes": "Tempo per cui un trigger recuperato deve restare recuperato prima di essere cancellato.",
+          "temporal_recommendation_stability_minutes": "Tempo per cui una nuova azione deve restare stabile prima che il resolver cambi raccomandazione."
         }
       },
       "notifications": {

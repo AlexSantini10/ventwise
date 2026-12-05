@@ -392,13 +392,19 @@
           "stability_minutes": "Wait before recommending (min)",
           "co2_enabled": "Consider CO₂ in recommendations",
           "co2_entity_id": "Home CO₂ sensor",
-          "co2_threshold_ppm": "CO₂ threshold (ppm)"
+          "co2_threshold_ppm": "CO₂ threshold (ppm)",
+          "temporal_activation_persistence_minutes": "Activation persistence (min)",
+          "temporal_recovery_persistence_minutes": "Recovery persistence (min)",
+          "temporal_recommendation_stability_minutes": "Recommendation stability (min)"
         },
         "data_description": {
           "target_temperature_c": "Enter the comfort temperature in {temperature_unit}.",
           "target_humidity_percent": "Enter the comfort humidity as a percentage (%).",
           "co2_threshold_ppm": "Enter the CO2 threshold in ppm.",
-          "stability_minutes": "Enter the delay in minutes (min)."
+          "stability_minutes": "Enter the delay in minutes (min).",
+          "temporal_activation_persistence_minutes": "Time an observed demand must persist before activation. Zero activates immediately.",
+          "temporal_recovery_persistence_minutes": "Time a recovered trigger must remain recovered before clearing it.",
+          "temporal_recommendation_stability_minutes": "Time a new action must remain stable before the resolver changes its recommendation."
         }
       },
       "notifications": {

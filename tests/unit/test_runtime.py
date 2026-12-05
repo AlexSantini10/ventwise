@@ -37,6 +37,9 @@ from custom_components.ventwise.const import (
     CONF_SAFETY_WIND_MODE,
     CONF_SAFETY_GUST_MODE,
     CONF_FORECAST_SAFETY_BUFFER_MINUTES,
+    CONF_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES,
+    CONF_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES,
+    CONF_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES,
 )
 from custom_components.ventwise.application.runtime.integration_runtime import (
     build_decision_config,
@@ -62,16 +65,24 @@ from custom_components.ventwise.const import (
     CONF_RUNTIME_LAST_NOTIFICATION_SIGNATURE,
     CONF_RUNTIME_LAST_NOTIFICATION_AT,
     CONF_RUNTIME_NOTIFICATION_MARKERS,
+    CONF_RUNTIME_DECISION_MEMORIES,
 )
 from custom_components.ventwise.application.runtime.integration_runtime import (
     RuntimeSnapshot,
 )
 from ventwise_core import (
     ComfortObservation,
+    DecisionMemory,
     ForecastObservation,
+    RecommendationAction,
     RoomObservation,
     RoomProfile,
     SourceReading,
+    TemporalTriggerState,
+    WindowState,
+)
+from custom_components.ventwise.application.runtime.integration_runtime import (
+    RuntimeState,
 )
 from ventwise_core import snapshot_from_dict, snapshot_to_dict
 from ventwise_core import DecisionEngine
@@ -109,6 +120,22 @@ def test_forecast_safety_buffer_is_optional_and_preserved() -> None:
     assert unset.forecast_safety_buffer_minutes is None
     assert configured.forecast_safety_buffer_minutes == 7
     assert build_forecast_safety_config(configured).safety_buffer_minutes == 7
+
+
+def test_temporal_hysteresis_configuration_is_loaded_for_the_engine() -> None:
+    config = build_integration_config(
+        {
+            CONF_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES: "1",
+            CONF_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES: "4",
+            CONF_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES: "3",
+        }
+    )
+
+    temporal = build_decision_config(config).temporal_policy
+
+    assert temporal.activation_persistence.total_seconds() == 60
+    assert temporal.recovery_persistence.total_seconds() == 240
+    assert temporal.recommendation_stability.total_seconds() == 180
 
 
 def test_current_weather_condition_keeps_source_timestamp_and_provenance() -> None:
@@ -852,3 +879,47 @@ def test_load_runtime_state_ignores_corrupted_markers() -> None:
     marker = loaded.notification_markers["Camera"]
     assert marker.signature == ("open", "Camera")
     assert marker.notified_at == datetime(2026, 7, 21, 13, 5, tzinfo=timezone.utc)
+
+
+def test_runtime_state_round_trips_confirmed_ventilation_session_memory() -> None:
+    started_at = datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc)
+    memory = DecisionMemory(
+        room_id="room-1",
+        last_action=RecommendationAction.VENTILATE,
+        last_action_started_at=started_at,
+        trigger_states=(TemporalTriggerState("co2_ventilation_demand", started_at),),
+        ventilation_started_at=started_at,
+        ventilation_deadline=started_at.replace(minute=10),
+        ventilation_max_deadline=started_at.replace(minute=30),
+        ventilation_total_minutes=10,
+        ventilation_confirmed=True,
+        last_window_state=WindowState.OPEN,
+    )
+    dumped = dump_runtime_state(RuntimeState(decision_memories={"room-1": memory}))
+    loaded = load_runtime_state(dumped)
+
+    assert loaded.decision_memories == {"room-1": memory}
+    assert (
+        dump_runtime_state(loaded)[CONF_RUNTIME_STATE][CONF_RUNTIME_DECISION_MEMORIES][
+            "room-1"
+        ]["ventilation_confirmed"]
+        is True
+    )
+
+
+def test_runtime_state_ignores_invalid_temporal_memory() -> None:
+    loaded = load_runtime_state(
+        {
+            CONF_RUNTIME_STATE: {
+                CONF_RUNTIME_DECISION_MEMORIES: {
+                    "room-1": {
+                        "last_action": "ventilate",
+                        "ventilation_started_at": "not-a-date",
+                        "ventilation_confirmed": True,
+                    }
+                }
+            }
+        }
+    )
+
+    assert loaded.decision_memories == {}

@@ -9,7 +9,7 @@
   "failed_targets": "Failed targets",
   "action_ventilate": "Ventilate briefly",
   "on_demand_title": "VentWise · Recommendation requested now",
-  "ventilation_reason": "Ventilate for about {minutes} minutes, then close and check again.",
+  "ventilation_reason": "Ventilate for about {minutes} minutes, then reassess the current recommendation.",
   "status_quiet_hours": "Recommendations are paused during quiet hours.",
   "status_cooldown": "The same recommendation was sent recently.",
   "status_stability": "Waiting for the recommendation to remain stable.",

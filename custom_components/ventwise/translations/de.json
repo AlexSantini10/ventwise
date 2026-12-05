@@ -393,13 +393,19 @@
           "stability_minutes": "Vor der Empfehlung warten (Minuten)",
           "co2_enabled": "CO₂ bei Empfehlungen berücksichtigen",
           "co2_entity_id": "CO₂-Sensor im Haus",
-          "co2_threshold_ppm": "CO₂-Schwelle (ppm)"
+          "co2_threshold_ppm": "CO₂-Schwelle (ppm)",
+          "temporal_activation_persistence_minutes": "Aktivierungspersistenz (Min.)",
+          "temporal_recovery_persistence_minutes": "Erholungspersistenz (Min.)",
+          "temporal_recommendation_stability_minutes": "Empfehlungsstabilit?t (Min.)"
         },
         "data_description": {
           "target_temperature_c": "Geben Sie die Komforttemperatur in {temperature_unit} ein.",
           "target_humidity_percent": "Geben Sie die Komfortfeuchtigkeit ein.",
           "co2_threshold_ppm": "Geben Sie die CO2-Schwelle in ppm ein.",
-          "stability_minutes": "Geben Sie die Verzögerung in Minuten (min) ein."
+          "stability_minutes": "Geben Sie die Verzögerung in Minuten (min) ein.",
+          "temporal_activation_persistence_minutes": "Wie lange eine erkannte Anforderung bestehen muss, bevor sie aktiviert wird. Null aktiviert sofort.",
+          "temporal_recovery_persistence_minutes": "Wie lange ein erholter Ausl?ser erholt bleiben muss, bevor er gel?scht wird.",
+          "temporal_recommendation_stability_minutes": "Wie lange eine neue Aktion stabil bleiben muss, bevor der Resolver die Empfehlung ?ndert."
         }
       },
       "notifications": {

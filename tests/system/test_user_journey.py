@@ -335,7 +335,7 @@ def test_setup_to_user_facing_open_and_close_recommendations() -> None:
     assert open_room.action is RecommendationAction.VENTILATE
     assert (
         build_recommendation_explanation(open_room, language="it")
-        == "Arieggia per circa 10 minuti, poi richiudi e ricontrolla."
+        == "Arieggia per circa 10 minuti, poi rivaluta la raccomandazione corrente."
     )
 
     states["weather.ventwise_test_weather"] = SimpleNamespace(
@@ -356,5 +356,5 @@ def test_setup_to_user_facing_open_and_close_recommendations() -> None:
     assert close_room.action is RecommendationAction.VENTILATE
     assert (
         build_recommendation_explanation(close_room, language="it")
-        == "Arieggia per circa 10 minuti, poi richiudi e ricontrolla."
+        == "Arieggia per circa 10 minuti, poi rivaluta la raccomandazione corrente."
     )

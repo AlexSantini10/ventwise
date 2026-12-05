@@ -336,13 +336,19 @@
           "stability_minutes": "建议前等待（min）",
           "co2_enabled": "在建议中考虑二氧化碳",
           "co2_entity_id": "室内二氧化碳传感器",
-          "co2_threshold_ppm": "二氧化碳阈值（ppm）"
+          "co2_threshold_ppm": "二氧化碳阈值（ppm）",
+          "temporal_activation_persistence_minutes": "??????????",
+          "temporal_recovery_persistence_minutes": "??????????",
+          "temporal_recommendation_stability_minutes": "??????????"
         },
         "data_description": {
           "target_temperature_c": "输入单位为 {temperature_unit} 的舒适温度。",
           "target_humidity_percent": "输入舒适湿度。",
           "co2_threshold_ppm": "输入 CO₂ 阈值，单位为 ppm。",
-          "stability_minutes": "输入延迟，单位为分钟 (min)。"
+          "stability_minutes": "输入延迟，单位为分钟 (min)。",
+          "temporal_activation_persistence_minutes": "?????????????????????????",
+          "temporal_recovery_persistence_minutes": "?????????????????????",
+          "temporal_recommendation_stability_minutes": "??????????????????????"
         }
       },
       "notifications": {

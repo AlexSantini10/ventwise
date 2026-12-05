@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import timedelta
+from typing import Mapping
 
 from ..domain.constants import (
     DEFAULT_CO2_THRESHOLD_PPM,
@@ -24,6 +25,9 @@ from ..domain.rule_contracts import (
     RuleDecisionResult,
     RuleInputMeasurement,
     SafetyPolicyConfiguration,
+    DecisionMemory,
+    TemporalDecision,
+    TemporalPolicyConfiguration,
     ThermalComfortConfiguration,
     WindowState,
 )
@@ -33,6 +37,7 @@ from .humidity_evaluator import evaluate_humidity_comfort
 from .safety_evaluator import evaluate_safety
 from .thermal_evaluator import evaluate_thermal_comfort
 from .decision_resolver import resolve_environmental_decision
+from .temporal_policy import apply_temporal_policy
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,10 +58,13 @@ class DecisionConfig:
     freshness_seconds: int = 300
     forecast_freshness_seconds: int = 900
     safety_policies: SafetyPolicyConfiguration = SafetyPolicyConfiguration()
+    temporal_policy: TemporalPolicyConfiguration = TemporalPolicyConfiguration()
 
     def __post_init__(self) -> None:
         if not isinstance(self.safety_policies, SafetyPolicyConfiguration):
             raise ValueError("safety_policies must be a SafetyPolicyConfiguration")
+        if not isinstance(self.temporal_policy, TemporalPolicyConfiguration):
+            raise ValueError("temporal_policy must be a TemporalPolicyConfiguration")
         if not isinstance(self.allow_pressure_fallback, bool):
             raise ValueError("allow_pressure_fallback must be a bool")
         for name, value in (
@@ -155,6 +163,25 @@ class DecisionEngine:
                 )
             )
         return tuple(results)
+
+    def evaluate_temporally(
+        self,
+        snapshot: DecisionSnapshot,
+        memory_by_room: Mapping[str, DecisionMemory] | None = None,
+    ) -> tuple[TemporalDecision, ...]:
+        """Resolve actions with persisted per-room temporal policy state."""
+
+        if memory_by_room is not None and not isinstance(memory_by_room, Mapping):
+            raise ValueError("memory_by_room must be a mapping")
+        memories = memory_by_room or {}
+        return tuple(
+            apply_temporal_policy(
+                decision,
+                memories.get(decision.room_id),
+                self.config.temporal_policy,
+            )
+            for decision in self.evaluate(snapshot)
+        )
 
     def _validated_inputs(self, room, snapshot):
         outdoor = snapshot.outdoor

@@ -336,13 +336,19 @@
           "stability_minutes": "Esperar antes de recomendar (min)",
           "co2_enabled": "Considerar el CO₂ en las recomendaciones",
           "co2_entity_id": "Sensor de CO₂ del hogar",
-          "co2_threshold_ppm": "Umbral de CO₂ (ppm)"
+          "co2_threshold_ppm": "Umbral de CO₂ (ppm)",
+          "temporal_activation_persistence_minutes": "Persistencia de activaci?n (min)",
+          "temporal_recovery_persistence_minutes": "Persistencia de recuperaci?n (min)",
+          "temporal_recommendation_stability_minutes": "Estabilidad de la recomendaci?n (min)"
         },
         "data_description": {
           "target_temperature_c": "Introduce la temperatura de confort en {temperature_unit}.",
           "target_humidity_percent": "Introduce la humedad de confort.",
           "co2_threshold_ppm": "Introduce el umbral de CO₂ en ppm.",
-          "stability_minutes": "Introduce el retraso en minutos (min)."
+          "stability_minutes": "Introduce el retraso en minutos (min).",
+          "temporal_activation_persistence_minutes": "Tiempo que debe persistir una demanda observada antes de activarse. Cero la activa inmediatamente.",
+          "temporal_recovery_persistence_minutes": "Tiempo que un activador recuperado debe permanecer recuperado antes de borrarse.",
+          "temporal_recommendation_stability_minutes": "Tiempo que una acci?n nueva debe permanecer estable antes de que el motor cambie la recomendaci?n."
         }
       },
       "notifications": {

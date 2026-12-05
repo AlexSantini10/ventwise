@@ -202,7 +202,7 @@ def test_brief_ventilation_notification_is_localized_and_includes_duration() -> 
     assert title == "Arieggia brevemente"
     assert (
         message
-        == "VentWise · Camera: Arieggia per circa 10 minuti, poi richiudi e ricontrolla."
+        == "VentWise · Camera: Arieggia per circa 10 minuti, poi rivaluta la raccomandazione corrente."
     )
 
 

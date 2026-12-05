@@ -393,13 +393,19 @@
           "stability_minutes": "Attendre avant de recommander (minutes)",
           "co2_enabled": "Tenir compte du CO₂ dans les recommandations",
           "co2_entity_id": "Capteur CO₂ domestique",
-          "co2_threshold_ppm": "Seuil de CO₂ (ppm)"
+          "co2_threshold_ppm": "Seuil de CO₂ (ppm)",
+          "temporal_activation_persistence_minutes": "Persistance d?activation (min)",
+          "temporal_recovery_persistence_minutes": "Persistance de r?cup?ration (min)",
+          "temporal_recommendation_stability_minutes": "Stabilit? de la recommandation (min)"
         },
         "data_description": {
           "target_temperature_c": "Saisissez la température de confort en {temperature_unit}.",
           "target_humidity_percent": "Saisissez l’humidité de confort.",
           "co2_threshold_ppm": "Saisissez le seuil de CO₂ en ppm.",
-          "stability_minutes": "Saisissez le délai en minutes (min)."
+          "stability_minutes": "Saisissez le délai en minutes (min).",
+          "temporal_activation_persistence_minutes": "Dur?e pendant laquelle une demande observ?e doit persister avant son activation. Z?ro active imm?diatement.",
+          "temporal_recovery_persistence_minutes": "Dur?e pendant laquelle un d?clencheur r?tabli doit le rester avant son effacement.",
+          "temporal_recommendation_stability_minutes": "Dur?e pendant laquelle une nouvelle action doit rester stable avant que le moteur ne change la recommandation."
         }
       },
       "notifications": {

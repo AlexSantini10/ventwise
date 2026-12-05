@@ -43,6 +43,9 @@ from custom_components.ventwise.const import (
     CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS,
     CONF_ROOMS,
     CONF_STABILITY_MINUTES,
+    CONF_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES,
+    CONF_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES,
+    CONF_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_TARGET_TEMPERATURE_C,
     CONF_WIND_SPEED_ENTITY_ID,
@@ -64,6 +67,8 @@ from custom_components.ventwise.configuration.configuration_helpers import (
     _notification_device_options,
     normalize_advanced_config,
     normalize_basic_config,
+    build_comfort_schema,
+    normalize_comfort_config,
     normalize_outdoor_override_config,
     normalize_outdoor_source_config,
     normalize_room_config,
@@ -323,6 +328,43 @@ def test_normalize_basic_config_strips_optional_entities() -> None:
     assert data[CONF_TARGET_HUMIDITY_PERCENT] == 48.0
     assert data[CONF_STABILITY_MINUTES] == 15
     assert data[CONF_NOTIFICATION_DEVICE_ID] == ["device-1", "device-2"]
+
+
+def test_comfort_schema_exposes_validated_temporal_hysteresis() -> None:
+    schema = build_comfort_schema({})
+    assert (
+        _schema_default(
+            _schema_entry(schema, CONF_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES)
+        )
+        == 0
+    )
+    assert (
+        _schema_default(
+            _schema_entry(schema, CONF_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES)
+        )
+        == 2
+    )
+    assert (
+        _schema_default(
+            _schema_entry(schema, CONF_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES)
+        )
+        == 2
+    )
+
+    normalized = normalize_comfort_config(
+        {
+            CONF_TARGET_TEMPERATURE_C: 22,
+            CONF_TARGET_HUMIDITY_PERCENT: 50,
+            CONF_STABILITY_MINUTES: 10,
+            CONF_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES: "1",
+            CONF_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES: "3",
+            CONF_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES: "4",
+        },
+        {},
+    )
+    assert normalized[CONF_TEMPORAL_ACTIVATION_PERSISTENCE_MINUTES] == 1
+    assert normalized[CONF_TEMPORAL_RECOVERY_PERSISTENCE_MINUTES] == 3
+    assert normalized[CONF_TEMPORAL_RECOMMENDATION_STABILITY_MINUTES] == 4
 
 
 def test_normalize_basic_config_allows_missing_notification_devices() -> None:

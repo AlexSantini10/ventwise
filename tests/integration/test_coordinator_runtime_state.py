@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
@@ -157,6 +158,18 @@ def _make_coordinator(options: dict[str, object] | None = None):
     )
     coordinator = VentWiseCoordinator(hass, entry, {**entry.data, **entry.options})
     return coordinator, hass, entry
+
+
+def _prime_temporal_recommendation_stability(coordinator, now: datetime) -> None:
+    """Keep notification tests focused on delivery policy, not action settling."""
+
+    asyncio.run(coordinator._async_update_data())
+    coordinator._decision_memories = {
+        room_id: replace(memory, candidate_since=now - timedelta(minutes=2))
+        if memory.candidate_action is not None
+        else memory
+        for room_id, memory in coordinator._decision_memories.items()
+    }
 
 
 def test_coordinator_watches_window_contacts_and_co2_sources() -> None:
@@ -655,6 +668,7 @@ def test_coordinator_keeps_recommendation_active_during_notification_cooldown(
         }
     )
     coordinator.hass.states = SimpleNamespace(get=fake_states.get)
+    _prime_temporal_recommendation_stability(coordinator, fixed_now)
     coordinator._last_action_signature = None
     coordinator._last_action_started_at = fixed_now - timedelta(minutes=15)
     initial_snapshot = asyncio.run(coordinator._async_update_data())
@@ -719,6 +733,7 @@ def test_coordinator_applies_cooldown_independently_per_room(
         }
     )
     coordinator.hass.states = SimpleNamespace(get=fake_states.get)
+    _prime_temporal_recommendation_stability(coordinator, fixed_now)
     initial_snapshot = asyncio.run(coordinator._async_update_data())
     camera_recommendation = next(
         recommendation
@@ -791,6 +806,7 @@ def test_coordinator_suppresses_equivalent_notification_after_cooldown_expiry(
         }
     )
     coordinator.hass.states = SimpleNamespace(get=fake_states.get)
+    _prime_temporal_recommendation_stability(coordinator, current_now[0])
 
     first_snapshot = asyncio.run(coordinator._async_update_data())
     suppressed_snapshot = asyncio.run(coordinator._async_update_data())
@@ -844,6 +860,7 @@ def test_coordinator_delivers_changed_recommendation_after_cooldown_expiry(
         }
     )
     coordinator.hass.states = SimpleNamespace(get=fake_states.get)
+    _prime_temporal_recommendation_stability(coordinator, current_now[0])
 
     first_snapshot = asyncio.run(coordinator._async_update_data())
     first_marker = coordinator._notification_markers["Camera"]
@@ -1100,6 +1117,7 @@ def test_coordinator_notifies_each_eligible_room(
         }
     )
     coordinator.hass.states = SimpleNamespace(get=fake_states.get)
+    _prime_temporal_recommendation_stability(coordinator, fixed_now)
 
     snapshot = asyncio.run(coordinator._async_update_data())
 
@@ -1159,6 +1177,7 @@ def test_coordinator_sends_notification_to_selected_devices(
         }
     )
     coordinator.hass.states = SimpleNamespace(get=fake_states.get)
+    _prime_temporal_recommendation_stability(coordinator, fixed_now)
     coordinator._last_action_signature = None
     coordinator._last_action_started_at = fixed_now - timedelta(minutes=15)
     coordinator._notification_markers = {}
@@ -1218,6 +1237,7 @@ def test_coordinator_sends_notification_to_home_assistant_when_selected(
         }
     )
     coordinator.hass.states = SimpleNamespace(get=fake_states.get)
+    _prime_temporal_recommendation_stability(coordinator, fixed_now)
     coordinator._last_action_signature = None
     coordinator._last_action_started_at = fixed_now - timedelta(minutes=15)
     coordinator._notification_markers = {}
@@ -1273,6 +1293,7 @@ def test_coordinator_uses_automatic_comfort_temperature_when_enabled(
         }
     )
     coordinator.hass.states = SimpleNamespace(get=fake_states.get)
+    _prime_temporal_recommendation_stability(coordinator, fixed_now)
 
     snapshot = asyncio.run(coordinator._async_update_data())
 
