@@ -632,13 +632,15 @@
           "safety_severe_weather_mode": "Unwetter",
           "safety_rain_snow_mode": "Regen und Schnee",
           "safety_wind_mode": "Anhaltender Wind",
-          "safety_gust_mode": "Windb?en"
+          "safety_gust_mode": "Windb?en",
+          "forecast_safety_buffer_minutes": "Sicherheitspuffer der Vorhersage (Min.)"
         },
         "data_description": {
           "safety_severe_weather_mode": "Blockiert bei Gewitter, Blitz, Sturm, Hagel, Tornados, Hurrikans und Schneest?rmen.",
           "safety_rain_snow_mode": "Regen, starker Regen, Schnee und Schneeregen. Standardm??ig ein Hinweis.",
           "safety_wind_mode": "Verhindert das ?ffnen ab einer anhaltenden Windgeschwindigkeit von 12 m/s.",
-          "safety_gust_mode": "Verhindert das ?ffnen ab Windb?en von 15 m/s."
+          "safety_gust_mode": "Verhindert das ?ffnen ab Windb?en von 15 m/s.",
+          "forecast_safety_buffer_minutes": "Zusätzliche Zeit nach der Lüftungsdauer, in der die vorhergesagten Bedingungen sicher bleiben müssen."
         }
       }
     },

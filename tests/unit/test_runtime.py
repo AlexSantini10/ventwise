@@ -37,9 +37,11 @@ from custom_components.ventwise.const import (
     CONF_SAFETY_RAIN_SNOW_MODE,
     CONF_SAFETY_WIND_MODE,
     CONF_SAFETY_GUST_MODE,
+    CONF_FORECAST_SAFETY_BUFFER_MINUTES,
 )
 from custom_components.ventwise.application.runtime.integration_runtime import (
     build_decision_config,
+    build_forecast_safety_config,
     build_decision_snapshot,
     build_integration_config,
     build_debug_attributes,
@@ -72,6 +74,7 @@ from ventwise_core import (
     RoomProfile,
     SourceReading,
 )
+from ventwise_core import snapshot_from_dict, snapshot_to_dict
 from ventwise_core import DecisionEngine
 from ventwise_core.domain.decision_contracts import (
     RecommendationAction,
@@ -103,6 +106,15 @@ def test_safety_policy_modes_load_into_decision_configuration() -> None:
     assert decision_config.safety_policies.rain_snow.value == "blocking"
     assert decision_config.safety_policies.wind.value == "disabled"
     assert decision_config.safety_policies.gust.value == "advisory"
+
+
+def test_forecast_safety_buffer_is_optional_and_preserved() -> None:
+    unset = build_integration_config({})
+    configured = build_integration_config({CONF_FORECAST_SAFETY_BUFFER_MINUTES: "7"})
+
+    assert unset.forecast_safety_buffer_minutes is None
+    assert configured.forecast_safety_buffer_minutes == 7
+    assert build_forecast_safety_config(configured).safety_buffer_minutes == 7
 
 
 def test_current_weather_condition_keeps_source_timestamp_and_provenance() -> None:
@@ -627,10 +639,17 @@ def test_decision_snapshot_carries_forecast_and_pressure() -> None:
         ),
         "sensor.room_temp": SimpleNamespace(state="24.0"),
     }
+    forecast_series = (
+        ForecastObservation(
+            valid_at=datetime(2026, 7, 21, 14, 0, tzinfo=timezone.utc),
+            observed_at=datetime(2026, 7, 21, 13, 0, tzinfo=timezone.utc),
+        ),
+    )
     rooms, outdoor = build_room_profiles(
         config,
         states.get,
         forecast=ForecastObservation(temperature_c=18.0, weather_condition="rainy"),
+        forecast_series=forecast_series,
     )
 
     snapshot = build_decision_snapshot(
@@ -643,6 +662,8 @@ def test_decision_snapshot_carries_forecast_and_pressure() -> None:
     assert snapshot.outdoor.pressure_hpa.value == 1012.0
     assert snapshot.outdoor.forecast is not None
     assert snapshot.outdoor.forecast.temperature_c == 18.0
+    assert snapshot.outdoor.forecast_series == forecast_series
+    assert snapshot_from_dict(snapshot_to_dict(snapshot)) == snapshot
 
 
 def test_build_room_profiles_falls_back_to_weather_state_without_attribute() -> None:

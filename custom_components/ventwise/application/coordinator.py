@@ -29,6 +29,7 @@ try:
     from ..ventwise_core.domain.constants import (
         COMFORT_TEMPERATURE_ADJUSTMENT_LIMIT_C,
         COMFORT_TEMPERATURE_OUTDOOR_REFERENCE_C,
+        DEFAULT_FORECAST_PRECIPITATION_BLOCK_PERCENT,
         MAX_COMFORT_TEMPERATURE_C,
         MIN_COMFORT_TEMPERATURE_C,
     )
@@ -43,6 +44,7 @@ except ImportError:  # Local source-tree development uses the standalone package
     from ventwise_core.domain.constants import (
         COMFORT_TEMPERATURE_ADJUSTMENT_LIMIT_C,
         COMFORT_TEMPERATURE_OUTDOOR_REFERENCE_C,
+        DEFAULT_FORECAST_PRECIPITATION_BLOCK_PERCENT,
         MAX_COMFORT_TEMPERATURE_C,
         MIN_COMFORT_TEMPERATURE_C,
     )
@@ -121,6 +123,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
         self._notification_markers = dict(self._runtime_state.notification_markers)
         self._room_action_guards = dict(self._runtime_state.room_action_guards)
         self._forecast: ForecastObservation | None = None
+        self._forecast_series: tuple[ForecastObservation, ...] = ()
         self._forecast_fetched_at: datetime | None = None
         self._diagnostic_issue = self._runtime_state.diagnostic_issue
         self._last_diagnostic_log_issue: str | None = None
@@ -155,6 +158,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
         """Send the current recommendations as immediate, manual notifications."""
 
         self._forecast_fetched_at = None
+        self._forecast_series = ()
         self._suppress_automatic_notifications = True
         try:
             # State changes from a contact, template, or helper can still be
@@ -239,6 +243,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
         if action not in {RecommendationAction.OPEN, RecommendationAction.CLOSE}:
             return False
         self._forecast_fetched_at = None
+        self._forecast_series = ()
         self._suppress_automatic_notifications = True
         try:
             await self.async_request_refresh()
@@ -335,6 +340,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             self._config,
             self.hass.states.get,
             forecast=forecast,
+            forecast_series=self._forecast_series,
         )
         window_states = room_window_states(self._config, self.hass.states.get)
         notification_entity_ids = (
@@ -669,7 +675,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
         await self._async_apply_options({"enabled": enabled})
 
     async def _async_forecast(self, now: datetime) -> ForecastObservation | None:
-        """Return the most relevant hourly forecast within the next two hours."""
+        """Return the earliest safety-relevant point, or the nearest forecast point."""
 
         weather_entity_id = self._config.outdoor_weather_entity_id
         if weather_entity_id is None:
@@ -702,12 +708,13 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             attributes = getattr(state, "attributes", {}) if state is not None else {}
             forecasts = attributes.get("forecast") if isinstance(attributes, dict) else None
         weather_state = self.hass.states.get(weather_entity_id)
-        self._forecast = _near_term_forecast(
+        self._forecast_series = _near_term_forecast_series(
             forecasts,
             now,
             temperature_source_unit=state_unit(weather_state, DEFAULT_TEMPERATURE_UNIT, "temperature"),
             wind_speed_source_unit=state_unit(weather_state, DEFAULT_WIND_SPEED_UNIT, "wind_speed"),
         )
+        self._forecast = _select_forecast(self._forecast_series)
         return self._forecast
 
     async def _set_diagnostic_issue(self, issue: str | None) -> None:
@@ -1150,17 +1157,17 @@ def _diagnostic_issue_log_message(issue: str) -> str:
     return messages.get(issue, f"VentWise diagnostic issue: {issue}")
 
 
-def _near_term_forecast(
+def _near_term_forecast_series(
     forecasts: Any,
     now: datetime,
     *,
     temperature_source_unit: str = DEFAULT_TEMPERATURE_UNIT,
     wind_speed_source_unit: str = DEFAULT_WIND_SPEED_UNIT,
-) -> ForecastObservation | None:
-    """Pick the most adverse usable hourly forecast in the next two hours."""
+) -> tuple[ForecastObservation, ...]:
+    """Normalize the existing hourly forecast samples without dropping times."""
 
     if not isinstance(forecasts, list):
-        return None
+        return ()
     candidates: list[tuple[datetime, ForecastObservation]] = []
     for forecast in forecasts:
         if not isinstance(forecast, dict):
@@ -1188,7 +1195,7 @@ def _near_term_forecast(
                 valid_at=forecast_at,
                 observed_at=now,
             )))
-    return max(candidates, default=(None, None), key=lambda item: _forecast_risk(item[1]))[1]
+    return tuple(sample for _, sample in sorted(candidates, key=lambda item: item[0]))
 
 
 def _first_forecast_temperature(forecasts: Any, now: datetime) -> float | None:
@@ -1234,11 +1241,23 @@ def _optional_string(value: Any) -> str | None:
     return text or None
 
 
-def _forecast_risk(forecast: ForecastObservation) -> float:
-    return max(
-        forecast.precipitation_probability or 0.0,
-        forecast.wind_gust_m_s or forecast.wind_speed_m_s or 0.0,
-    )
+def _select_forecast(forecasts: tuple[ForecastObservation, ...]) -> ForecastObservation | None:
+    """Select the earliest matching safety condition without combining values."""
+
+    precipitation_conditions = ("rain", "pouring", "thunder", "lightning", "storm", "hail")
+    for forecast in forecasts:
+        condition = (forecast.weather_condition or "").lower()
+        if (
+            any(token in condition for token in precipitation_conditions)
+            or (
+                forecast.precipitation_probability is not None
+                and forecast.precipitation_probability >= DEFAULT_FORECAST_PRECIPITATION_BLOCK_PERCENT
+            )
+            or (forecast.wind_speed_m_s is not None and forecast.wind_speed_m_s >= 12.0)
+            or (forecast.wind_gust_m_s is not None and forecast.wind_gust_m_s >= 15.0)
+        ):
+            return forecast
+    return forecasts[0] if forecasts else None
 
 
 def _with_suggested_comfort_temperature(

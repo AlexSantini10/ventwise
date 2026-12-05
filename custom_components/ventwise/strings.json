@@ -631,13 +631,15 @@
           "safety_severe_weather_mode": "Severe weather",
           "safety_rain_snow_mode": "Rain and snow",
           "safety_wind_mode": "Sustained wind",
-          "safety_gust_mode": "Wind gusts"
+          "safety_gust_mode": "Wind gusts",
+          "forecast_safety_buffer_minutes": "Forecast safety buffer (min)"
         },
         "data_description": {
           "safety_severe_weather_mode": "Blocks thunder, lightning, storms, hail, tornadoes, hurricanes, and blizzards.",
           "safety_rain_snow_mode": "Rain, heavy rain, snow, and mixed snow-rain conditions. Advisory by default.",
           "safety_wind_mode": "Blocks opening when sustained wind reaches 12 m/s.",
-          "safety_gust_mode": "Blocks opening when wind gusts reach 15 m/s."
+          "safety_gust_mode": "Blocks opening when wind gusts reach 15 m/s.",
+          "forecast_safety_buffer_minutes": "Extra time beyond the ventilation duration that forecast conditions must remain safe."
         }
       }
     },

@@ -39,6 +39,7 @@ from ..const import (
     CONF_SAFETY_RAIN_SNOW_MODE,
     CONF_SAFETY_WIND_MODE,
     CONF_SAFETY_GUST_MODE,
+    CONF_FORECAST_SAFETY_BUFFER_MINUTES,
     CONF_NOTIFICATION_DEVICE_ID,
     LAB_NOTIFICATION_ENTITY_ID,
     CONF_OUTDOOR_WEATHER_ENTITY_ID,
@@ -628,14 +629,24 @@ def build_safety_schema(defaults: Mapping[str, object]) -> vol.Schema:
         (CONF_SAFETY_WIND_MODE, DEFAULT_SAFETY_WIND_MODE),
         (CONF_SAFETY_GUST_MODE, DEFAULT_SAFETY_GUST_MODE),
     )
-    return vol.Schema(
-        {
-            vol.Required(field, default=defaults.get(field, default)): SelectSelector(
-                SelectSelectorConfig(options=list(SAFETY_POLICY_MODES))
-            )
-            for field, default in fields
-        }
-    )
+    fields_schema = {
+        vol.Required(field, default=defaults.get(field, default)): SelectSelector(
+            SelectSelectorConfig(options=list(SAFETY_POLICY_MODES))
+        )
+        for field, default in fields
+    }
+    buffer_minutes = defaults.get(CONF_FORECAST_SAFETY_BUFFER_MINUTES)
+    if buffer_minutes is None:
+        fields_schema[vol.Optional(CONF_FORECAST_SAFETY_BUFFER_MINUTES)] = vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=MAX_DURATION_MINUTES)
+        )
+    else:
+        fields_schema[
+            vol.Required(CONF_FORECAST_SAFETY_BUFFER_MINUTES, default=buffer_minutes)
+        ] = vol.All(
+            vol.Coerce(int), vol.Range(min=0, max=MAX_DURATION_MINUTES)
+        )
+    return vol.Schema(fields_schema)
 
 
 def build_override_schema(defaults: Mapping[str, object], hass=None) -> vol.Schema:
@@ -1047,7 +1058,7 @@ def normalize_notification_config(
 def normalize_safety_config(
     user_input: Mapping[str, object], defaults: Mapping[str, object]
 ) -> dict[str, object]:
-    """Validate the four current outdoor policy modes."""
+    """Validate safety modes and the optional forecast safety buffer."""
 
     fields = (
         (CONF_SAFETY_SEVERE_WEATHER_MODE, DEFAULT_SAFETY_SEVERE_WEATHER_MODE),
@@ -1063,6 +1074,14 @@ def normalize_safety_config(
         if value not in SAFETY_POLICY_MODES:
             raise ConfigValidationError(field)
         normalized[field] = value
+    buffer_minutes = data.get(CONF_FORECAST_SAFETY_BUFFER_MINUTES)
+    if buffer_minutes is not None:
+        normalized[CONF_FORECAST_SAFETY_BUFFER_MINUTES] = _normalize_int(
+            buffer_minutes,
+            CONF_FORECAST_SAFETY_BUFFER_MINUTES,
+            0,
+            MAX_DURATION_MINUTES,
+        )
     return normalized
 
 

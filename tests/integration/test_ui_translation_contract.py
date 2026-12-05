@@ -30,6 +30,7 @@ from custom_components.ventwise.configuration.configuration_helpers import (  # 
 )
 from custom_components.ventwise.const import (  # noqa: E402
     CONF_DIAGNOSTIC_NOTIFICATION_LEVEL,
+    CONF_FORECAST_SAFETY_BUFFER_MINUTES,
 )
 from scripts.ui_translation_contract import selector_option_ids, schema_field_ids  # noqa: E402
 
@@ -132,6 +133,14 @@ def test_safety_modes_have_localized_options(locale: str, field: str) -> None:
 
     assert options == {"disabled", "advisory", "blocking"}
     assert all(labels.get(option) for option in options)
+
+
+def test_safety_buffer_is_an_optional_configurable_field() -> None:
+    schema = build_safety_schema({CONF_FORECAST_SAFETY_BUFFER_MINUTES: 5})
+
+    normalized = schema({CONF_FORECAST_SAFETY_BUFFER_MINUTES: "8"})
+
+    assert normalized[CONF_FORECAST_SAFETY_BUFFER_MINUTES] == 8
 
 
 def test_selector_options_are_declared_in_the_source_catalog() -> None:

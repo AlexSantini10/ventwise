@@ -103,6 +103,7 @@ def snapshot_to_dict(snapshot: DecisionSnapshot) -> dict[str, Any]:
             "wind_gust_m_s": observation_to_dict(outdoor.wind_gust_m_s),
             "weather_condition": observation_to_dict(outdoor.weather_condition),
         "forecast": _json_value(outdoor.forecast),
+            "forecast_series": _json_value(outdoor.forecast_series),
             "safety_evidence_configured": outdoor.safety_evidence_configured,
             "pressure_hpa": observation_to_dict(outdoor.pressure_hpa),
         },
@@ -194,6 +195,20 @@ def snapshot_from_dict(data: Mapping[str, Any]) -> DecisionSnapshot:
         if isinstance(raw_forecast, Mapping)
         else None
     )
+    forecast_series = tuple(
+        ForecastObservation(
+            temperature_c=item.get("temperature_c"),
+            humidity_percent=item.get("humidity_percent"),
+            wind_speed_m_s=item.get("wind_speed_m_s"),
+            wind_gust_m_s=item.get("wind_gust_m_s"),
+            weather_condition=item.get("weather_condition"),
+            precipitation_probability=item.get("precipitation_probability"),
+            valid_at=_parse_datetime(item["valid_at"], "outdoor.forecast_series.valid_at") if item.get("valid_at") else None,
+            observed_at=_parse_datetime(item["observed_at"], "outdoor.forecast_series.observed_at") if item.get("observed_at") else None,
+        )
+        for item in raw_outdoor.get("forecast_series", ())
+        if isinstance(item, Mapping)
+    )
     outdoor = DecisionOutdoor(
         temperature_c=_observation(raw_outdoor["temperature_c"], "outdoor.temperature_c"),
         humidity_percent=_observation(raw_outdoor.get("humidity_percent"), "outdoor.humidity_percent"),
@@ -203,6 +218,7 @@ def snapshot_from_dict(data: Mapping[str, Any]) -> DecisionSnapshot:
         forecast=forecast,
         safety_evidence_configured=bool(raw_outdoor.get("safety_evidence_configured", False)),
         pressure_hpa=_observation(raw_outdoor.get("pressure_hpa"), "outdoor.pressure_hpa"),
+        forecast_series=forecast_series,
     )
     raw_context = data.get("context", {})
     raw_guardrails = raw_context.get("room_guardrails", ())

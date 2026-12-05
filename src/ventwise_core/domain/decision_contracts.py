@@ -107,6 +107,7 @@ class ComfortObservation:
     wind_gust_source: SourceReading | None = None
     pressure_source: SourceReading | None = None
     safety_evidence_configured: bool = False
+    forecast_series: Tuple[ForecastObservation, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -212,6 +213,7 @@ class ExternalConditions:
     forecast: "ForecastObservation" | None = None
     safety_evidence_configured: bool = False
     pressure_hpa: Observation[float] | None = None
+    forecast_series: Tuple["ForecastObservation", ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

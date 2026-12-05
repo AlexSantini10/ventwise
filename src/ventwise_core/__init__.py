@@ -32,6 +32,7 @@ from .domain.decision_contracts import (
 )
 from .engine.decision_engine import DecisionConfig, DecisionEngine
 from .engine.safety_evaluator import evaluate_safety
+from .engine.forecast_safety_evaluator import evaluate_forecast_safety
 from .engine.thermal_evaluator import evaluate_thermal_comfort
 from .engine.humidity_evaluator import evaluate_humidity_comfort
 from .engine.co2_evaluator import evaluate_co2_ventilation
@@ -58,6 +59,9 @@ from .domain.rule_contracts import (
     EnvironmentalTrigger,
     HumidityComfortAssessment,
     HumidityComfortConfiguration,
+    ForecastSafetyConfiguration,
+    ForecastSafetyAssessment,
+    ForecastRestriction,
     HumidityEffect,
     IndoorHumidityState,
     IndoorTemperatureState,
@@ -123,6 +127,7 @@ __all__ = [
     "BaselineAssessment", "BaselineState", "ImpactEstimate",
     "ObjectiveAssessment", "ObjectiveContribution", "ObjectiveRegistry",
     "BlockingCondition", "DecisionConfiguration", "DecisionDisposition",
+    "ForecastSafetyConfiguration", "ForecastSafetyAssessment", "ForecastRestriction",
     "Co2MonitoringStatus", "Co2Trend", "Co2VentilationAssessment", "Co2VentilationConfiguration",
     "DecisionInputs", "DecisionInputField", "DecisionMemory", "DecisionTradeoff",
     "DiagnosticTraceEntry", "EnvironmentalRuleResult", "EnvironmentalTrigger",
@@ -132,7 +137,7 @@ __all__ = [
     "SafetyAssessment", "SafetyPolicyConfiguration", "SafetyPolicyMode", "SafetyStatus", "ValidatedDecisionInputs", "WindowState",
     "ThermalComfortAssessment", "ThermalComfortConfiguration", "ThermalOpeningSuitability",
     "validate_decision_configuration", "validate_decision_inputs",
-    "evaluate_safety", "evaluate_thermal_comfort", "evaluate_humidity_comfort", "evaluate_co2_ventilation",
+    "evaluate_safety", "evaluate_forecast_safety", "evaluate_thermal_comfort", "evaluate_humidity_comfort", "evaluate_co2_ventilation",
     "ThermalComfortObjective", "MoistureExchangeObjective", "CarbonDioxideObjective",
     "DefaultBaselineAssessor", "HeuristicImpactEstimator",
     "CandidateAssessment", "SelectionResult", "HighestNetBenefitSelector",

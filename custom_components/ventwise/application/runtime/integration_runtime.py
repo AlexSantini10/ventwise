@@ -20,6 +20,7 @@ try:
         DecisionRoom,
         DecisionSnapshot,
         ForecastObservation,
+        ForecastSafetyConfiguration,
         Observation,
         RecommendationAction,
         RecommendationSummary,
@@ -51,6 +52,7 @@ except ImportError:  # Local source-tree development uses the standalone package
         DecisionRoom,
         DecisionSnapshot,
         ForecastObservation,
+        ForecastSafetyConfiguration,
         Observation,
         RecommendationAction,
         RecommendationSummary,
@@ -98,6 +100,7 @@ from ...const import (
     CONF_SAFETY_RAIN_SNOW_MODE,
     CONF_SAFETY_WIND_MODE,
     CONF_SAFETY_GUST_MODE,
+    CONF_FORECAST_SAFETY_BUFFER_MINUTES,
     CONF_ROOM_KIND,
     CONF_ROOM_ENABLED,
     CONF_ROOM_ID,
@@ -225,6 +228,7 @@ class IntegrationConfig:
     quiet_hours_end: str = DEFAULT_QUIET_HOURS_END
     safety_bypass_quiet_hours: bool = DEFAULT_SAFETY_BYPASS_QUIET_HOURS
     safety_policies: SafetyPolicyConfiguration = SafetyPolicyConfiguration()
+    forecast_safety_buffer_minutes: int | None = None
     enabled: bool = True
     outdoor_temperature_source: str = OUTDOOR_SOURCE_FORECAST
     outdoor_temperature_entity_id: str | None = None
@@ -418,6 +422,11 @@ def build_integration_config(data: Mapping[str, Any]) -> IntegrationConfig:
                 data.get(CONF_SAFETY_GUST_MODE), DEFAULT_SAFETY_GUST_MODE
             ),
         ),
+        forecast_safety_buffer_minutes=(
+            int(data[CONF_FORECAST_SAFETY_BUFFER_MINUTES])
+            if data.get(CONF_FORECAST_SAFETY_BUFFER_MINUTES) is not None
+            else None
+        ),
         enabled=bool(data.get(CONF_ENABLED, True)),
         outdoor_temperature_source=_outdoor_source(
             data,
@@ -449,6 +458,14 @@ def build_integration_config(data: Mapping[str, Any]) -> IntegrationConfig:
         co2_threshold_ppm=float(data.get(CONF_CO2_THRESHOLD_PPM, DEFAULT_CO2_THRESHOLD_PPM)),
         notification_device_ids=_string_list(data.get(CONF_NOTIFICATION_DEVICE_ID)),
         rooms=rooms,
+    )
+
+
+def build_forecast_safety_config(config: IntegrationConfig) -> ForecastSafetyConfiguration:
+    """Map the configured global forecast buffer into the independent evaluator."""
+
+    return ForecastSafetyConfiguration(
+        safety_buffer_minutes=config.forecast_safety_buffer_minutes,
     )
 
 
@@ -593,6 +610,7 @@ def build_decision_snapshot(
             ),
             forecast=outdoor.forecast,
             safety_evidence_configured=outdoor.safety_evidence_configured,
+            forecast_series=outdoor.forecast_series,
         ),
         evaluated_at=snapshot_evaluated_at,
         context=DecisionRuntimeContext(
@@ -778,6 +796,7 @@ def build_room_profiles(
     state_getter: Callable[[str], Any],
     forecast_temperature_c: float | None = None,
     forecast: ForecastObservation | None = None,
+    forecast_series: tuple[ForecastObservation, ...] = (),
 ) -> tuple[list[RoomProfile], ComfortObservation | None]:
     """Build room profiles and the outdoor observation from Home Assistant state."""
 
@@ -845,6 +864,7 @@ def build_room_profiles(
             ),
             forecast_temperature_c=forecast_temperature_c,
             forecast=forecast,
+            forecast_series=forecast_series,
             temperature_source=_source_reading(outdoor_temp_state, "temperature", "outdoor.temperature", config.outdoor_temperature_unit),
             humidity_source=_source_reading(outdoor_humidity_state, "humidity", "outdoor.humidity", config.outdoor_humidity_unit),
             wind_speed_source=_source_reading(wind_speed_state, "wind_speed", "outdoor.wind", config.outdoor_wind_speed_unit) if wind_speed_state is not None else None,

@@ -632,13 +632,15 @@
           "safety_severe_weather_mode": "M?t?o violente",
           "safety_rain_snow_mode": "Pluie et neige",
           "safety_wind_mode": "Vent soutenu",
-          "safety_gust_mode": "Rafales de vent"
+          "safety_gust_mode": "Rafales de vent",
+          "forecast_safety_buffer_minutes": "Marge de sécurité des prévisions (min)"
         },
         "data_description": {
           "safety_severe_weather_mode": "Bloque les orages, ?clairs, temp?tes, gr?le, tornades, ouragans et blizzards.",
           "safety_rain_snow_mode": "Pluie, fortes pluies, neige et pr?cipitations mixtes. Avertissement par d?faut.",
           "safety_wind_mode": "Bloque l?ouverture lorsque le vent soutenu atteint 12 m/s.",
-          "safety_gust_mode": "Bloque l?ouverture lorsque les rafales atteignent 15 m/s."
+          "safety_gust_mode": "Bloque l?ouverture lorsque les rafales atteignent 15 m/s.",
+          "forecast_safety_buffer_minutes": "Durée supplémentaire après la ventilation pendant laquelle les conditions prévues doivent rester sûres."
         }
       }
     },

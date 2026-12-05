@@ -9,6 +9,10 @@ from math import isfinite
 
 from .constants import (
     DEFAULT_COMFORT_BAND_C,
+    DEFAULT_FORECAST_FRESHNESS_SECONDS,
+    DEFAULT_FORECAST_LOOKAHEAD_HOURS,
+    DEFAULT_FORECAST_PRECIPITATION_BLOCK_PERCENT,
+    DEFAULT_VENTILATION_DURATION_MINUTES,
     DEFAULT_MINIMUM_THERMAL_GRADIENT_C,
     DEFAULT_CO2_THRESHOLD_PPM,
     DEFAULT_TARGET_HUMIDITY_PERCENT,
@@ -321,6 +325,74 @@ class SafetyAssessment:
             raise ValueError("a conditional close requires a close request")
         if self.urgent and not self.close_requested:
             raise ValueError("urgent status requires a close request")
+
+
+@dataclass(frozen=True, slots=True)
+class ForecastSafetyConfiguration:
+    """Forecast policy settings; buffer must be explicitly configured."""
+
+    ventilation_duration_minutes: int = DEFAULT_VENTILATION_DURATION_MINUTES
+    safety_buffer_minutes: int | None = None
+    forecast_freshness: timedelta = timedelta(seconds=DEFAULT_FORECAST_FRESHNESS_SECONDS)
+    precipitation_block_percent: float = DEFAULT_FORECAST_PRECIPITATION_BLOCK_PERCENT
+    maximum_sample_gap: timedelta = timedelta(hours=1)
+    forecast_lookahead: timedelta = timedelta(hours=DEFAULT_FORECAST_LOOKAHEAD_HOURS)
+
+    def __post_init__(self) -> None:
+        duration_values = (
+            ("ventilation_duration_minutes", self.ventilation_duration_minutes, 1),
+            ("safety_buffer_minutes", self.safety_buffer_minutes, 0),
+        )
+        for name, value, minimum in duration_values:
+            if value is not None and (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or value < minimum
+            ):
+                raise ValueError(f"{name} is outside the supported range")
+        if any(
+            not isinstance(value, timedelta) or value <= timedelta(0)
+            for value in (self.forecast_freshness, self.maximum_sample_gap, self.forecast_lookahead)
+        ):
+            raise ValueError(
+                "forecast freshness, maximum sample gap and lookahead must be positive"
+            )
+        if (
+            isinstance(self.precipitation_block_percent, bool)
+            or not isinstance(self.precipitation_block_percent, (int, float))
+            or not isfinite(float(self.precipitation_block_percent))
+            or not 0 <= self.precipitation_block_percent <= 100
+        ):
+            raise ValueError("precipitation_block_percent must be between 0 and 100")
+
+
+@dataclass(frozen=True, slots=True)
+class ForecastRestriction:
+    """A forecast sample that activates one or more safety rules."""
+
+    valid_at: datetime
+    reason_codes: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ForecastSafetyAssessment:
+    """Forecast safety window findings, separate from current safety and action choice."""
+
+    continuous_opening_admissible: bool
+    admissible_durations_minutes: tuple[int, ...]
+    next_restriction: ForecastRestriction | None
+    close_required: bool
+    current_safety: SafetyAssessment
+    input_quality: tuple[InputQuality, ...]
+    reason_codes: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if len(set(self.reason_codes)) != len(self.reason_codes):
+            raise ValueError("forecast safety reason codes must be unique")
+        if tuple(sorted(set(self.admissible_durations_minutes))) != self.admissible_durations_minutes:
+            raise ValueError("admissible durations must be sorted and unique")
+        if any(value <= 0 for value in self.admissible_durations_minutes):
+            raise ValueError("admissible durations must be positive")
 
 
 @dataclass(frozen=True, slots=True)

@@ -42,7 +42,12 @@ from custom_components.ventwise.const import (
     CONF_STABILITY_MINUTES,
     OUTDOOR_SOURCE_OVERRIDE,
 )
-from custom_components.ventwise.application.coordinator import VentWiseCoordinator, _first_forecast_temperature
+from custom_components.ventwise.application.coordinator import (
+    VentWiseCoordinator,
+    _first_forecast_temperature,
+    _near_term_forecast_series,
+    _select_forecast,
+)
 from custom_components.ventwise.application import coordinator as coordinator_module
 from custom_components.ventwise.application.runtime.integration_runtime import (
     NotificationMarker,
@@ -505,6 +510,35 @@ def test_short_term_forecast_uses_the_nearest_upcoming_temperature() -> None:
     )
 
     assert temperature == 26.0
+
+
+def test_forecast_safety_retains_all_hourly_valid_times() -> None:
+    now = datetime(2026, 7, 21, 13, 0, tzinfo=timezone.utc)
+    series = _near_term_forecast_series(
+        [
+            {"datetime": "2026-07-21T14:00:00+00:00", "temperature": 20.0},
+            {"datetime": "2026-07-21T15:00:00+00:00", "temperature": 21.0},
+        ],
+        now,
+    )
+
+    assert tuple(sample.valid_at for sample in series) == (
+        datetime(2026, 7, 21, 14, 0, tzinfo=timezone.utc),
+        datetime(2026, 7, 21, 15, 0, tzinfo=timezone.utc),
+    )
+
+
+def test_selected_legacy_forecast_uses_earliest_matching_rule() -> None:
+    now = datetime(2026, 7, 21, 13, 0, tzinfo=timezone.utc)
+    series = _near_term_forecast_series(
+        [
+            {"datetime": "2026-07-21T14:00:00+00:00", "temperature": 20.0, "wind_speed": 13.0},
+            {"datetime": "2026-07-21T15:00:00+00:00", "temperature": 20.0, "precipitation_probability": 90.0},
+        ],
+        now,
+    )
+
+    assert _select_forecast(series) is series[0]
 
 
 def test_coordinator_ignores_corrupted_runtime_state_payload() -> None:
