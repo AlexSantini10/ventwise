@@ -17,7 +17,9 @@ PACKAGE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PACKAGE)
 
 
-def test_release_package_embeds_the_standalone_core_at_the_integration_root(tmp_path: Path) -> None:
+def test_release_package_embeds_the_standalone_core_at_the_integration_root(
+    tmp_path: Path,
+) -> None:
     output = tmp_path / "ventwise.zip"
     PACKAGE.build_package(Path(__file__).parents[2], output)
 
@@ -30,10 +32,15 @@ def test_release_package_embeds_the_standalone_core_at_the_integration_root(tmp_
         assert "decision.py" not in names
         assert "custom_components/ventwise/ventwise_core/decision.py" not in names
         assert "ventwise_core/engine/decision_engine.py" in names
-        assert "ModuleNotFoundError" not in archive.read("ventwise_core/__init__.py").decode()
+        assert (
+            "ModuleNotFoundError"
+            not in archive.read("ventwise_core/__init__.py").decode()
+        )
 
 
-def test_release_package_contains_config_flow_when_manifest_enables_it(tmp_path: Path) -> None:
+def test_release_package_contains_config_flow_when_manifest_enables_it(
+    tmp_path: Path,
+) -> None:
     output = tmp_path / "ventwise.zip"
     PACKAGE.build_package(Path(__file__).parents[2], output)
 
@@ -41,7 +48,9 @@ def test_release_package_contains_config_flow_when_manifest_enables_it(tmp_path:
         assert "config_flow.py" in archive.namelist()
 
 
-def test_release_package_core_runs_without_the_repository_on_pythonpath(tmp_path: Path) -> None:
+def test_release_package_core_runs_without_the_repository_on_pythonpath(
+    tmp_path: Path,
+) -> None:
     output = tmp_path / "ventwise.zip"
     extracted = tmp_path / "package"
     PACKAGE.build_package(Path(__file__).parents[2], output)
@@ -65,4 +74,4 @@ def test_release_package_core_runs_without_the_repository_on_pythonpath(tmp_path
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert '"schema_version":"ventwise.engine.v3"' in result.stdout
+    assert '"schema_version":"ventwise.rules.v1"' in result.stdout

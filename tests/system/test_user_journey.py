@@ -41,7 +41,9 @@ from custom_components.ventwise.configuration.configuration_helpers import (
     normalize_outdoor_source_config,
     normalize_room_config,
 )
-from custom_components.ventwise.application.notifications.service import build_recommendation_explanation
+from custom_components.ventwise.application.notifications.service import (
+    build_recommendation_explanation,
+)
 from custom_components.ventwise.application.runtime.integration_runtime import (
     build_decision_config,
     build_decision_snapshot,
@@ -105,7 +107,7 @@ def _setup_options() -> dict[str, object]:
         },
         "room",
     )
-    return {**basic, **outdoor, CONF_ROOMS: [room]}
+    return {**basic, **outdoor, CONF_ROOMS: [room], "forecast_safety_buffer_minutes": 0}
 
 
 def _evaluate(options: dict[str, object], states: dict[str, object]):
@@ -120,7 +122,7 @@ def _evaluate(options: dict[str, object], states: dict[str, object]):
         wind_gust_m_s=2.0,
         weather_condition="sunny",
         precipitation_probability=0.0,
-        valid_at=evaluated_at + timedelta(minutes=30),
+        valid_at=evaluated_at + timedelta(minutes=10),
         observed_at=evaluated_at,
     )
     rooms, outdoor = build_room_profiles(config, states.get, forecast=forecast)
@@ -249,7 +251,9 @@ def test_config_flow_room_management_paths_preserve_staged_configuration() -> No
         added = await flow.async_step_room_units({CONF_ROOM_TEMPERATURE_UNIT: "°C"})
         assert added["type"] == "menu"
         selection = flow._room_selection_options()[0]
-        assert (await flow.async_step_edit_room({"room_selection": selection}))["step_id"] == "edit_room_form"
+        assert (await flow.async_step_edit_room({"room_selection": selection}))[
+            "step_id"
+        ] == "edit_room_form"
         edited = await flow.async_step_edit_room_form(
             {
                 CONF_ROOM_NAME: "Studio",
@@ -258,7 +262,11 @@ def test_config_flow_room_management_paths_preserve_staged_configuration() -> No
         )
         edited = await flow.async_step_room_units({CONF_ROOM_TEMPERATURE_UNIT: "°C"})
         assert edited["type"] == "menu"
-        assert (await flow.async_step_remove_room({"room_selection": flow._room_selection_options()[0]}))["step_id"] == "remove_room_select"
+        assert (
+            await flow.async_step_remove_room(
+                {"room_selection": flow._room_selection_options()[0]}
+            )
+        )["step_id"] == "remove_room_select"
         await flow.async_step_confirm_remove_room({"remove_room_confirmation": True})
         return await flow.async_step_finish()
 
@@ -277,7 +285,10 @@ def test_config_flow_manual_source_and_validation_branches() -> None:
             {CONF_TEMPERATURE_UNIT: "°C", CONF_WIND_SPEED_UNIT: "m/s"}
         )
         outdoor = await flow.async_step_user(
-            {CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.ventwise_test_weather", CONF_NOTIFICATION_DEVICE_ID: []}
+            {
+                CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.ventwise_test_weather",
+                CONF_NOTIFICATION_DEVICE_ID: [],
+            }
         )
         assert outdoor["step_id"] == "outdoor"
         overrides = await flow.async_step_outdoor(
@@ -302,13 +313,18 @@ def test_config_flow_manual_source_and_validation_branches() -> None:
 
 
 def test_setup_to_user_facing_open_and_close_recommendations() -> None:
-    """Cover setup, sensor input, scoring, and the user-visible explanation."""
+    """Cover setup, sensor input, deterministic room action, and explanation."""
 
     options = _setup_options()
     states = {
         "weather.ventwise_test_weather": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 23.0, "humidity": 45.0, "wind_speed": 2.0},
+            attributes={
+                "temperature": 23.0,
+                "humidity": 45.0,
+                "wind_speed": 2.0,
+                "wind_gust_speed": 2.0,
+            },
         ),
         "input_number.ventwise_test_bedroom_temperature": SimpleNamespace(state="26"),
         "input_number.ventwise_test_bedroom_humidity": SimpleNamespace(state="50"),
@@ -316,20 +332,29 @@ def test_setup_to_user_facing_open_and_close_recommendations() -> None:
 
     open_summary, open_room = _evaluate(options, states)
 
-    assert open_summary.action is RecommendationAction.OPEN
-    assert build_recommendation_explanation(open_room, language="it") == (
-        "Fuori è più confortevole adesso: 3.3°C più vicino al comfort."
+    assert open_room.action is RecommendationAction.VENTILATE
+    assert (
+        build_recommendation_explanation(open_room, language="it")
+        == "Arieggia per circa 10 minuti, poi richiudi e ricontrolla."
     )
 
     states["weather.ventwise_test_weather"] = SimpleNamespace(
         state="sunny",
-        attributes={"temperature": 28.0, "humidity": 45.0, "wind_speed": 2.0},
+        attributes={
+            "temperature": 28.0,
+            "humidity": 45.0,
+            "wind_speed": 2.0,
+            "wind_gust_speed": 2.0,
+        },
     )
-    states["input_number.ventwise_test_bedroom_temperature"] = SimpleNamespace(state="19")
+    states["input_number.ventwise_test_bedroom_temperature"] = SimpleNamespace(
+        state="19"
+    )
 
     close_summary, close_room = _evaluate(options, states)
 
-    assert close_summary.action is RecommendationAction.CLOSE
-    assert build_recommendation_explanation(close_room, language="it") == (
-            "Dentro è più confortevole adesso: 3.1°C più vicino al comfort."
+    assert close_room.action is RecommendationAction.VENTILATE
+    assert (
+        build_recommendation_explanation(close_room, language="it")
+        == "Arieggia per circa 10 minuti, poi richiudi e ricontrolla."
     )

@@ -164,8 +164,8 @@ The sandbox automatically provisions adjustable test fixtures:
 VentWise is configured automatically on the first Lab startup with a two-room
 test entry. Change the helpers from the **VentWise Test Lab** sidebar dashboard
 to create repeatable open, close, humidity, CO₂, wind, and multiple-window
-scenarios. The dashboard displays the resulting recommendation, score, reason,
-active flag, and aggregate window state for each room.
+scenarios. The dashboard displays the resulting per-room recommendation,
+reason, active flag, and window state for each room.
 
 The Lab also provisions a **VentWise Units Lab** entry and sidebar dashboard.
 Its adjustable helpers use Kelvin for temperature, ratio for humidity, and

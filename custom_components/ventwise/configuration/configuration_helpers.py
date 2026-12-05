@@ -20,9 +20,6 @@ from homeassistant.helpers.selector import (
     EntitySelectorConfig,
     SelectSelector,
     SelectSelectorConfig,
-    TextSelector,
-    TextSelectorConfig,
-    TextSelectorType,
 )
 
 from ..const import (
@@ -64,14 +61,11 @@ from ..const import (
     CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE,
     CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED,
     CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C,
-    CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-    CONF_ROOM_ACTION_LOCKOUT_MINUTES,
     CONF_ROOM_TEMPERATURE_ENTITY_ID,
     CONF_ROOM_TEMPERATURE_UNIT,
     CONF_ROOM_HUMIDITY_UNIT,
     CONF_ROOM_CO2_UNIT,
     CONF_ROOMS,
-    CONF_SOFT_OUTDOOR_THRESHOLD_C,
     CONF_STABILITY_MINUTES,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_TARGET_TEMPERATURE_C,
@@ -86,10 +80,6 @@ from ..const import (
     DEFAULT_DIAGNOSTIC_NOTIFICATION_LEVEL,
     DEFAULT_DEBUG_MODE_ENABLED,
     DEFAULT_AUTO_COMFORT_TEMPERATURE,
-    DEFAULT_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-    DEFAULT_ROOM_ACTION_LOCKOUT_MINUTES,
-    DEFAULT_MINIMUM_SCORE,
-    DEFAULT_SOFT_OUTDOOR_THRESHOLD_C,
     DEFAULT_STABILITY_MINUTES,
     DEFAULT_SAFETY_BYPASS_QUIET_HOURS,
     DEFAULT_SAFETY_SEVERE_WEATHER_MODE,
@@ -98,8 +88,6 @@ from ..const import (
     DEFAULT_SAFETY_GUST_MODE,
     SAFETY_POLICY_MODES,
     DEFAULT_TARGET_TEMPERATURE_C,
-    DEFAULT_TEMPERATURE_UNIT,
-    DEFAULT_WIND_SPEED_UNIT,
     DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC,
     DIAGNOSTIC_NOTIFICATION_LEVEL_ESSENTIAL,
     OUTDOOR_SOURCE_FORECAST,
@@ -121,12 +109,10 @@ from ..application.notifications.service import notification_entity_ids_for_devi
 from .limits import (
     MAX_CO2_THRESHOLD_PPM,
     MAX_DURATION_MINUTES,
-    MAX_OUTDOOR_OVERRIDE_TEMPERATURE_C,
     MAX_TARGET_HUMIDITY_PERCENT,
     MAX_TARGET_TEMPERATURE_C,
     MIN_CO2_THRESHOLD_PPM,
     MIN_DURATION_MINUTES,
-    MIN_OUTDOOR_OVERRIDE_TEMPERATURE_C,
     MIN_TARGET_HUMIDITY_PERCENT,
     MIN_TARGET_TEMPERATURE_C,
 )
@@ -160,7 +146,10 @@ OUTDOOR_OVERRIDE_FIELDS: tuple[tuple[str, str, str], ...] = (
     ),
 )
 OUTDOOR_UNIT_FIELDS = {
-    CONF_OUTDOOR_TEMPERATURE_OVERRIDE: (CONF_OUTDOOR_TEMPERATURE_UNIT, TEMPERATURE_UNITS),
+    CONF_OUTDOOR_TEMPERATURE_OVERRIDE: (
+        CONF_OUTDOOR_TEMPERATURE_UNIT,
+        TEMPERATURE_UNITS,
+    ),
     CONF_OUTDOOR_HUMIDITY_OVERRIDE: (CONF_OUTDOOR_HUMIDITY_UNIT, HUMIDITY_UNITS),
     CONF_WIND_SPEED_OVERRIDE: (CONF_OUTDOOR_WIND_SPEED_UNIT, WIND_SPEED_UNITS),
 }
@@ -195,19 +184,19 @@ def _notification_device_selector(hass) -> SelectSelector:
 
 
 def _notification_device_defaults(
-    defaults: Mapping[str, object], hass,
+    defaults: Mapping[str, object],
+    hass,
 ) -> list[str]:
     """Return saved notification devices which can still receive notifications."""
 
-    configured_ids = _normalize_notification_device_ids(
-        defaults.get(CONF_NOTIFICATION_DEVICE_ID)
-    ) or []
+    configured_ids = (
+        _normalize_notification_device_ids(defaults.get(CONF_NOTIFICATION_DEVICE_ID))
+        or []
+    )
     if hass is None:
         return configured_ids
 
-    available_ids = {
-        option["value"] for option in _notification_device_options(hass)
-    }
+    available_ids = {option["value"] for option in _notification_device_options(hass)}
     defaults: list[str] = []
     for target in configured_ids:
         if target in available_ids and target not in defaults:
@@ -253,89 +242,110 @@ def build_unit_schema(defaults: Mapping[str, object]) -> vol.Schema:
 
     return vol.Schema(
         {
-            vol.Required(CONF_TEMPERATURE_UNIT, default=temperature_unit(defaults.get(CONF_TEMPERATURE_UNIT))): SelectSelector(
-                SelectSelectorConfig(options=list(TEMPERATURE_UNITS))
-            ),
-            vol.Required(CONF_WIND_SPEED_UNIT, default=wind_speed_unit(defaults.get(CONF_WIND_SPEED_UNIT))): SelectSelector(
-                SelectSelectorConfig(options=list(WIND_SPEED_UNITS))
-            ),
+            vol.Required(
+                CONF_TEMPERATURE_UNIT,
+                default=temperature_unit(defaults.get(CONF_TEMPERATURE_UNIT)),
+            ): SelectSelector(SelectSelectorConfig(options=list(TEMPERATURE_UNITS))),
+            vol.Required(
+                CONF_WIND_SPEED_UNIT,
+                default=wind_speed_unit(defaults.get(CONF_WIND_SPEED_UNIT)),
+            ): SelectSelector(SelectSelectorConfig(options=list(WIND_SPEED_UNITS))),
         }
     )
 
 
-def build_config_schema(defaults: Mapping[str, object], hass=None, *, include_units: bool = True) -> vol.Schema:
+def build_config_schema(
+    defaults: Mapping[str, object], hass=None, *, include_units: bool = True
+) -> vol.Schema:
     """Create the minimal setup schema."""
 
     selected_temperature_unit = temperature_unit(defaults.get(CONF_TEMPERATURE_UNIT))
     fields: dict[object, object] = {
-            vol.Required(
-                CONF_OUTDOOR_WEATHER_ENTITY_ID,
-                default=defaults.get(CONF_OUTDOOR_WEATHER_ENTITY_ID),
-            ): EntitySelector(EntitySelectorConfig(domain="weather")),
-            vol.Required(
-                CONF_TARGET_TEMPERATURE_C,
-                default=temperature_from_celsius(
-                    float(defaults.get(CONF_TARGET_TEMPERATURE_C, DEFAULT_TARGET_TEMPERATURE_C)),
-                    selected_temperature_unit,
+        vol.Required(
+            CONF_OUTDOOR_WEATHER_ENTITY_ID,
+            default=defaults.get(CONF_OUTDOOR_WEATHER_ENTITY_ID),
+        ): EntitySelector(EntitySelectorConfig(domain="weather")),
+        vol.Required(
+            CONF_TARGET_TEMPERATURE_C,
+            default=temperature_from_celsius(
+                float(
+                    defaults.get(
+                        CONF_TARGET_TEMPERATURE_C, DEFAULT_TARGET_TEMPERATURE_C
+                    )
                 ),
-            ): vol.All(
-                vol.Coerce(float),
-                vol.Range(
-                    min=temperature_from_celsius(MIN_TARGET_TEMPERATURE_C, selected_temperature_unit),
-                    max=temperature_from_celsius(MAX_TARGET_TEMPERATURE_C, selected_temperature_unit),
+                selected_temperature_unit,
+            ),
+        ): vol.All(
+            vol.Coerce(float),
+            vol.Range(
+                min=temperature_from_celsius(
+                    MIN_TARGET_TEMPERATURE_C, selected_temperature_unit
+                ),
+                max=temperature_from_celsius(
+                    MAX_TARGET_TEMPERATURE_C, selected_temperature_unit
                 ),
             ),
-            vol.Required(
-                CONF_AUTO_COMFORT_TEMPERATURE,
-                default=defaults.get(
-                    CONF_AUTO_COMFORT_TEMPERATURE, DEFAULT_AUTO_COMFORT_TEMPERATURE
-                ),
-            ): cv.boolean,
-            vol.Required(
-                CONF_TARGET_HUMIDITY_PERCENT,
-                default=defaults.get(CONF_TARGET_HUMIDITY_PERCENT, 50.0),
-            ): vol.All(vol.Coerce(float), vol.Range(min=MIN_TARGET_HUMIDITY_PERCENT, max=MAX_TARGET_HUMIDITY_PERCENT)),
-            vol.Required(
-                CONF_STABILITY_MINUTES,
-                default=defaults.get(CONF_STABILITY_MINUTES, DEFAULT_STABILITY_MINUTES),
-            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_DURATION_MINUTES, max=MAX_DURATION_MINUTES)),
-            vol.Required(
-                CONF_NOTIFICATION_DEVICE_ID,
-                default=_notification_device_defaults(defaults, hass),
-            ): _notification_device_selector(hass),
-            vol.Required(
-                CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED,
-                default=defaults.get(CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED, False),
-            ): cv.boolean,
-            vol.Required(
+        ),
+        vol.Required(
+            CONF_AUTO_COMFORT_TEMPERATURE,
+            default=defaults.get(
+                CONF_AUTO_COMFORT_TEMPERATURE, DEFAULT_AUTO_COMFORT_TEMPERATURE
+            ),
+        ): cv.boolean,
+        vol.Required(
+            CONF_TARGET_HUMIDITY_PERCENT,
+            default=defaults.get(CONF_TARGET_HUMIDITY_PERCENT, 50.0),
+        ): vol.All(
+            vol.Coerce(float),
+            vol.Range(min=MIN_TARGET_HUMIDITY_PERCENT, max=MAX_TARGET_HUMIDITY_PERCENT),
+        ),
+        vol.Required(
+            CONF_STABILITY_MINUTES,
+            default=defaults.get(CONF_STABILITY_MINUTES, DEFAULT_STABILITY_MINUTES),
+        ): vol.All(
+            vol.Coerce(int),
+            vol.Range(min=MIN_DURATION_MINUTES, max=MAX_DURATION_MINUTES),
+        ),
+        vol.Required(
+            CONF_NOTIFICATION_DEVICE_ID,
+            default=_notification_device_defaults(defaults, hass),
+        ): _notification_device_selector(hass),
+        vol.Required(
+            CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED,
+            default=defaults.get(CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED, False),
+        ): cv.boolean,
+        vol.Required(
+            CONF_SAFETY_BYPASS_QUIET_HOURS,
+            default=defaults.get(
                 CONF_SAFETY_BYPASS_QUIET_HOURS,
-                default=defaults.get(
-                    CONF_SAFETY_BYPASS_QUIET_HOURS,
-                    DEFAULT_SAFETY_BYPASS_QUIET_HOURS,
-                ),
-            ): cv.boolean,
-            vol.Required(
-                CONF_DIAGNOSTIC_NOTIFICATION_LEVEL,
-                default=defaults.get(
-                    CONF_DIAGNOSTIC_NOTIFICATION_LEVEL,
-                    DEFAULT_DIAGNOSTIC_NOTIFICATION_LEVEL,
-                ),
-            ): SelectSelector(
-                SelectSelectorConfig(
-                    options=[
-                        DIAGNOSTIC_NOTIFICATION_LEVEL_ESSENTIAL,
-                        DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC,
-                    ]
-                )
+                DEFAULT_SAFETY_BYPASS_QUIET_HOURS,
             ),
-            vol.Required(
-                CONF_DEBUG_MODE_ENABLED,
-                default=defaults.get(CONF_DEBUG_MODE_ENABLED, DEFAULT_DEBUG_MODE_ENABLED),
-            ): cv.boolean,
-            vol.Required(
-                CONF_CO2_THRESHOLD_PPM,
-                default=defaults.get(CONF_CO2_THRESHOLD_PPM, DEFAULT_CO2_THRESHOLD_PPM),
-            ): vol.All(vol.Coerce(float), vol.Range(min=MIN_CO2_THRESHOLD_PPM, max=MAX_CO2_THRESHOLD_PPM)),
+        ): cv.boolean,
+        vol.Required(
+            CONF_DIAGNOSTIC_NOTIFICATION_LEVEL,
+            default=defaults.get(
+                CONF_DIAGNOSTIC_NOTIFICATION_LEVEL,
+                DEFAULT_DIAGNOSTIC_NOTIFICATION_LEVEL,
+            ),
+        ): SelectSelector(
+            SelectSelectorConfig(
+                options=[
+                    DIAGNOSTIC_NOTIFICATION_LEVEL_ESSENTIAL,
+                    DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC,
+                ]
+            )
+        ),
+        vol.Required(
+            CONF_DEBUG_MODE_ENABLED,
+            default=defaults.get(CONF_DEBUG_MODE_ENABLED, DEFAULT_DEBUG_MODE_ENABLED),
+        ): cv.boolean,
+        vol.Required(
+            CONF_CO2_THRESHOLD_PPM,
+            default=defaults.get(CONF_CO2_THRESHOLD_PPM, DEFAULT_CO2_THRESHOLD_PPM),
+        ): vol.All(
+            vol.Coerce(float),
+            vol.Range(min=MIN_CO2_THRESHOLD_PPM, max=MAX_CO2_THRESHOLD_PPM),
+        ),
     }
     if include_units:
         fields = {**build_unit_schema(defaults).schema, **fields}
@@ -399,26 +409,46 @@ def _display_source_unit(unit: str | None) -> str:
     return unit or "missing or unsupported"
 
 
-def source_unit_summary(
-    sources: tuple[tuple[str, object, str], ...], hass=None
-) -> str:
+def source_unit_summary(sources: tuple[tuple[str, object, str], ...], hass=None) -> str:
     """Summarize detected source units for the unit-confirmation step."""
-    return "; ".join(
-        f"{label}: {_display_source_unit(_detected_source_unit(hass, entity_id, measurement))}"
-        for label, entity_id, measurement in sources
-        if entity_id
-    ) or "no sensors selected"
+    return (
+        "; ".join(
+            f"{label}: {_display_source_unit(_detected_source_unit(hass, entity_id, measurement))}"
+            for label, entity_id, measurement in sources
+            if entity_id
+        )
+        or "no sensors selected"
+    )
 
 
 def outdoor_source_unit_summary(defaults: Mapping[str, object], hass=None) -> str:
     """Summarize the units of enabled manual outdoor sources."""
     sources = (
-        ("temperature", defaults.get(CONF_OUTDOOR_TEMPERATURE_ENTITY_ID), "temperature", CONF_OUTDOOR_TEMPERATURE_OVERRIDE),
-        ("humidity", defaults.get(CONF_OUTDOOR_HUMIDITY_ENTITY_ID), "humidity", CONF_OUTDOOR_HUMIDITY_OVERRIDE),
-        ("wind speed", defaults.get(CONF_WIND_SPEED_ENTITY_ID), "wind_speed", CONF_WIND_SPEED_OVERRIDE),
+        (
+            "temperature",
+            defaults.get(CONF_OUTDOOR_TEMPERATURE_ENTITY_ID),
+            "temperature",
+            CONF_OUTDOOR_TEMPERATURE_OVERRIDE,
+        ),
+        (
+            "humidity",
+            defaults.get(CONF_OUTDOOR_HUMIDITY_ENTITY_ID),
+            "humidity",
+            CONF_OUTDOOR_HUMIDITY_OVERRIDE,
+        ),
+        (
+            "wind speed",
+            defaults.get(CONF_WIND_SPEED_ENTITY_ID),
+            "wind_speed",
+            CONF_WIND_SPEED_OVERRIDE,
+        ),
     )
     return source_unit_summary(
-        tuple((label, entity_id, measurement) for label, entity_id, measurement, enabled in sources if defaults.get(enabled)),
+        tuple(
+            (label, entity_id, measurement)
+            for label, entity_id, measurement, enabled in sources
+            if defaults.get(enabled)
+        ),
         hass,
     )
 
@@ -447,7 +477,9 @@ def build_room_unit_schema(room: Mapping[str, object], hass=None) -> vol.Schema:
         humidity_default = room.get(CONF_ROOM_HUMIDITY_UNIT) or _detected_source_unit(
             hass, room.get(CONF_ROOM_HUMIDITY_ENTITY_ID), "humidity"
         )
-        key, selector = _unit_selector_field(CONF_ROOM_HUMIDITY_UNIT, HUMIDITY_UNITS, humidity_default)
+        key, selector = _unit_selector_field(
+            CONF_ROOM_HUMIDITY_UNIT, HUMIDITY_UNITS, humidity_default
+        )
         fields[key] = selector
     if room.get(CONF_ROOM_CO2_ENTITY_ID):
         co2_default = room.get(CONF_ROOM_CO2_UNIT) or _detected_source_unit(
@@ -458,12 +490,16 @@ def build_room_unit_schema(room: Mapping[str, object], hass=None) -> vol.Schema:
     return vol.Schema(fields)
 
 
-def build_outdoor_override_schema(defaults: Mapping[str, object], hass=None) -> vol.Schema:
+def build_outdoor_override_schema(
+    defaults: Mapping[str, object], hass=None
+) -> vol.Schema:
     """Create the schema for the manual outdoor data step."""
 
     fields: dict[object, object] = {}
     for override_field, source_field, entity_field in OUTDOOR_OVERRIDE_FIELDS:
-        if not _default_outdoor_override(defaults, override_field, source_field, entity_field):
+        if not _default_outdoor_override(
+            defaults, override_field, source_field, entity_field
+        ):
             continue
         fields.update(
             _optional_selector_field(
@@ -506,7 +542,6 @@ def build_basic_options_schema(defaults: Mapping[str, object], hass=None) -> vol
 def build_advanced_options_schema(defaults: Mapping[str, object]) -> vol.Schema:
     """Create the advanced settings schema."""
 
-    selected_temperature_unit = temperature_unit(defaults.get(CONF_TEMPERATURE_UNIT))
     return vol.Schema(
         {
             vol.Required(
@@ -516,21 +551,12 @@ def build_advanced_options_schema(defaults: Mapping[str, object]) -> vol.Schema:
                 ),
             ): cv.boolean,
             vol.Required(
-                CONF_SOFT_OUTDOOR_THRESHOLD_C,
-                default=temperature_from_celsius(float(defaults.get(
-                    CONF_SOFT_OUTDOOR_THRESHOLD_C, DEFAULT_SOFT_OUTDOOR_THRESHOLD_C
-                )), selected_temperature_unit),
-            ): vol.All(
-                vol.Coerce(float),
-                vol.Range(
-                    min=temperature_from_celsius(MIN_OUTDOOR_OVERRIDE_TEMPERATURE_C, selected_temperature_unit),
-                    max=temperature_from_celsius(MAX_OUTDOOR_OVERRIDE_TEMPERATURE_C, selected_temperature_unit),
-                ),
-            ),
-            vol.Required(
                 CONF_COOLDOWN_MINUTES,
                 default=defaults.get(CONF_COOLDOWN_MINUTES, DEFAULT_COOLDOWN_MINUTES),
-            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_DURATION_MINUTES, max=MAX_DURATION_MINUTES)),
+            ): vol.All(
+                vol.Coerce(int),
+                vol.Range(min=MIN_DURATION_MINUTES, max=MAX_DURATION_MINUTES),
+            ),
         }
     )
 
@@ -569,7 +595,6 @@ COMFORT_FIELDS = {
     CONF_AUTO_COMFORT_TEMPERATURE,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_STABILITY_MINUTES,
-    CONF_SOFT_OUTDOOR_THRESHOLD_C,
     CONF_CO2_ENABLED,
     CONF_CO2_ENTITY_ID,
     CONF_CO2_THRESHOLD_PPM,
@@ -601,7 +626,9 @@ def build_comfort_schema(defaults: Mapping[str, object], hass=None) -> vol.Schem
         **build_config_schema(defaults, hass, include_units=False).schema,
         **build_advanced_options_schema(defaults).schema,
     }
-    fields[vol.Required(CONF_CO2_ENABLED, default=defaults.get(CONF_CO2_ENABLED, False))] = cv.boolean
+    fields[
+        vol.Required(CONF_CO2_ENABLED, default=defaults.get(CONF_CO2_ENABLED, False))
+    ] = cv.boolean
     fields.update(
         _optional_selector_field(
             CONF_CO2_ENTITY_ID,
@@ -643,9 +670,7 @@ def build_safety_schema(defaults: Mapping[str, object]) -> vol.Schema:
     else:
         fields_schema[
             vol.Required(CONF_FORECAST_SAFETY_BUFFER_MINUTES, default=buffer_minutes)
-        ] = vol.All(
-            vol.Coerce(int), vol.Range(min=0, max=MAX_DURATION_MINUTES)
-        )
+        ] = vol.All(vol.Coerce(int), vol.Range(min=0, max=MAX_DURATION_MINUTES))
     return vol.Schema(fields_schema)
 
 
@@ -745,20 +770,6 @@ def build_room_schema(
             ): EntitySelector(
                 EntitySelectorConfig(domain="binary_sensor", multiple=True)
             ),
-            vol.Required(
-                CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-                default=defaults.get(
-                    CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-                    DEFAULT_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-                ),
-            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_DURATION_MINUTES, max=MAX_DURATION_MINUTES)),
-            vol.Required(
-                CONF_ROOM_ACTION_LOCKOUT_MINUTES,
-                default=defaults.get(
-                    CONF_ROOM_ACTION_LOCKOUT_MINUTES,
-                    DEFAULT_ROOM_ACTION_LOCKOUT_MINUTES,
-                ),
-            ): vol.All(vol.Coerce(int), vol.Range(min=MIN_DURATION_MINUTES, max=MAX_DURATION_MINUTES)),
         }
     )
 
@@ -770,11 +781,20 @@ def normalize_basic_config(user_input: Mapping[str, object]) -> dict[str, object
     data[CONF_TEMPERATURE_UNIT] = temperature_unit(data.get(CONF_TEMPERATURE_UNIT))
     data[CONF_WIND_SPEED_UNIT] = wind_speed_unit(data.get(CONF_WIND_SPEED_UNIT))
     data[CONF_OUTDOOR_WEATHER_ENTITY_ID] = _normalize_required_entity_id(
-        data.get(CONF_OUTDOOR_WEATHER_ENTITY_ID), CONF_OUTDOOR_WEATHER_ENTITY_ID, "weather"
+        data.get(CONF_OUTDOOR_WEATHER_ENTITY_ID),
+        CONF_OUTDOOR_WEATHER_ENTITY_ID,
+        "weather",
     )
     if CONF_TARGET_TEMPERATURE_C in data:
-        value_c = temperature_to_celsius(float(data.get(CONF_TARGET_TEMPERATURE_C)), data[CONF_TEMPERATURE_UNIT])
-        data[CONF_TARGET_TEMPERATURE_C] = _normalize_float(value_c, CONF_TARGET_TEMPERATURE_C, MIN_TARGET_TEMPERATURE_C, MAX_TARGET_TEMPERATURE_C)
+        value_c = temperature_to_celsius(
+            float(data.get(CONF_TARGET_TEMPERATURE_C)), data[CONF_TEMPERATURE_UNIT]
+        )
+        data[CONF_TARGET_TEMPERATURE_C] = _normalize_float(
+            value_c,
+            CONF_TARGET_TEMPERATURE_C,
+            MIN_TARGET_TEMPERATURE_C,
+            MAX_TARGET_TEMPERATURE_C,
+        )
     data[CONF_AUTO_COMFORT_TEMPERATURE] = _normalize_bool(
         data.get(CONF_AUTO_COMFORT_TEMPERATURE),
         CONF_AUTO_COMFORT_TEMPERATURE,
@@ -827,7 +847,9 @@ def normalize_basic_config(user_input: Mapping[str, object]) -> dict[str, object
         data.get(CONF_CO2_ENABLED), CONF_CO2_ENABLED, default=False
     )
     _normalize_optional_entities(data, CONF_CO2_ENTITY_ID)
-    _normalize_optional_entity_ids(data, CONF_CO2_ENTITY_ID, domains=NUMERIC_ENTITY_DOMAINS)
+    _normalize_optional_entity_ids(
+        data, CONF_CO2_ENTITY_ID, domains=NUMERIC_ENTITY_DOMAINS
+    )
     data[CONF_CO2_THRESHOLD_PPM] = _normalize_float(
         data.get(CONF_CO2_THRESHOLD_PPM, DEFAULT_CO2_THRESHOLD_PPM),
         CONF_CO2_THRESHOLD_PPM,
@@ -846,7 +868,9 @@ def normalize_unit_config(user_input: Mapping[str, object]) -> dict[str, object]
     }
 
 
-def normalize_outdoor_source_config(user_input: Mapping[str, object]) -> dict[str, object]:
+def normalize_outdoor_source_config(
+    user_input: Mapping[str, object],
+) -> dict[str, object]:
     """Normalize the outdoor override checkbox selection."""
 
     data = dict(user_input)
@@ -875,7 +899,9 @@ def normalize_outdoor_override_config(
     data = dict(defaults)
     data.update(user_input)
     for override_field, source_field, entity_field in OUTDOOR_OVERRIDE_FIELDS:
-        override = _default_outdoor_override(data, override_field, source_field, entity_field)
+        override = _default_outdoor_override(
+            data, override_field, source_field, entity_field
+        )
         data[override_field] = override
         if not override:
             data[entity_field] = None
@@ -907,11 +933,6 @@ def normalize_advanced_config(user_input: Mapping[str, object]) -> dict[str, obj
         data.get(CONF_AUTO_COMFORT_TEMPERATURE),
         CONF_AUTO_COMFORT_TEMPERATURE,
         default=DEFAULT_AUTO_COMFORT_TEMPERATURE,
-    )
-    selected_temperature_unit = temperature_unit(data.get(CONF_TEMPERATURE_UNIT))
-    data[CONF_SOFT_OUTDOOR_THRESHOLD_C] = _normalize_float(
-        temperature_to_celsius(float(data.get(CONF_SOFT_OUTDOOR_THRESHOLD_C)), selected_temperature_unit),
-        CONF_SOFT_OUTDOOR_THRESHOLD_C, MIN_OUTDOOR_OVERRIDE_TEMPERATURE_C, MAX_OUTDOOR_OVERRIDE_TEMPERATURE_C,
     )
     data[CONF_COOLDOWN_MINUTES] = _normalize_int(
         data.get(CONF_COOLDOWN_MINUTES),
@@ -967,7 +988,9 @@ def normalize_comfort_config(
     selected_unit = temperature_unit(defaults.get(CONF_TEMPERATURE_UNIT))
     return {
         CONF_TARGET_TEMPERATURE_C: _normalize_float(
-            temperature_to_celsius(float(data.get(CONF_TARGET_TEMPERATURE_C)), selected_unit),
+            temperature_to_celsius(
+                float(data.get(CONF_TARGET_TEMPERATURE_C)), selected_unit
+            ),
             CONF_TARGET_TEMPERATURE_C,
             MIN_TARGET_TEMPERATURE_C,
             MAX_TARGET_TEMPERATURE_C,
@@ -984,15 +1007,10 @@ def normalize_comfort_config(
             MAX_TARGET_HUMIDITY_PERCENT,
         ),
         CONF_STABILITY_MINUTES: _normalize_int(
-            data.get(CONF_STABILITY_MINUTES), CONF_STABILITY_MINUTES, MIN_DURATION_MINUTES, MAX_DURATION_MINUTES
-        ),
-        CONF_SOFT_OUTDOOR_THRESHOLD_C: _normalize_float(
-            temperature_to_celsius(
-                float(data.get(CONF_SOFT_OUTDOOR_THRESHOLD_C)), selected_unit
-            ),
-            CONF_SOFT_OUTDOOR_THRESHOLD_C,
-            MIN_OUTDOOR_OVERRIDE_TEMPERATURE_C,
-            MAX_OUTDOOR_OVERRIDE_TEMPERATURE_C,
+            data.get(CONF_STABILITY_MINUTES),
+            CONF_STABILITY_MINUTES,
+            MIN_DURATION_MINUTES,
+            MAX_DURATION_MINUTES,
         ),
         CONF_CO2_ENABLED: _normalize_bool(
             data.get(CONF_CO2_ENABLED), CONF_CO2_ENABLED, default=False
@@ -1009,7 +1027,9 @@ def normalize_comfort_config(
 def _normalized_optional_co2(data: Mapping[str, object]) -> dict[str, object]:
     result = dict(data)
     _normalize_optional_entities(result, CONF_CO2_ENTITY_ID)
-    _normalize_optional_entity_ids(result, CONF_CO2_ENTITY_ID, domains=NUMERIC_ENTITY_DOMAINS)
+    _normalize_optional_entity_ids(
+        result, CONF_CO2_ENTITY_ID, domains=NUMERIC_ENTITY_DOMAINS
+    )
     return {CONF_CO2_ENTITY_ID: result.get(CONF_CO2_ENTITY_ID)}
 
 
@@ -1091,24 +1111,26 @@ def normalize_override_config(
     data = dict(defaults)
     data.update(user_input)
     data[CONF_OUTDOOR_WEATHER_ENTITY_ID] = _normalize_required_entity_id(
-        data.get(CONF_OUTDOOR_WEATHER_ENTITY_ID), CONF_OUTDOOR_WEATHER_ENTITY_ID, "weather"
+        data.get(CONF_OUTDOOR_WEATHER_ENTITY_ID),
+        CONF_OUTDOOR_WEATHER_ENTITY_ID,
+        "weather",
     )
     normalized = normalize_outdoor_source_config(data)
     normalized = normalize_outdoor_override_config(normalized, normalized)
-    return {
-        key: normalized.get(key)
-        for key in OVERRIDE_FIELDS
-        if key in normalized
-    }
+    return {key: normalized.get(key) for key in OVERRIDE_FIELDS if key in normalized}
 
 
-def normalize_room_config(user_input: Mapping[str, object], room_kind: str) -> dict[str, object]:
+def normalize_room_config(
+    user_input: Mapping[str, object], room_kind: str
+) -> dict[str, object]:
     """Normalize room flow data for storage."""
 
     data = dict(user_input)
     data[CONF_ROOM_ID] = _normalize_room_id(data.get(CONF_ROOM_ID))
     data[CONF_ROOM_KIND] = _normalize_room_kind(room_kind)
-    data[CONF_ROOM_ENABLED] = _normalize_bool(data.get(CONF_ROOM_ENABLED), CONF_ROOM_ENABLED, default=True)
+    data[CONF_ROOM_ENABLED] = _normalize_bool(
+        data.get(CONF_ROOM_ENABLED), CONF_ROOM_ENABLED, default=True
+    )
     data[CONF_ROOM_NAME] = str(data[CONF_ROOM_NAME]).strip()
     if not data[CONF_ROOM_NAME]:
         raise ConfigValidationError(CONF_ROOM_NAME)
@@ -1161,22 +1183,16 @@ def normalize_room_config(user_input: Mapping[str, object], room_kind: str) -> d
         MIN_TARGET_HUMIDITY_PERCENT,
         MAX_TARGET_HUMIDITY_PERCENT,
     )
-    if data[CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED] and data[CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C] is None:
+    if (
+        data[CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED]
+        and data[CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C] is None
+    ):
         raise ConfigValidationError(CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C)
-    if data[CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED] and data[CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE] is None:
+    if (
+        data[CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED]
+        and data[CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE] is None
+    ):
         raise ConfigValidationError(CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE)
-    data[CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES] = _normalize_int(
-        data.get(CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES, DEFAULT_ROOM_ACTION_CHANGE_HOLD_MINUTES),
-        CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-        0,
-        MAX_DURATION_MINUTES,
-    )
-    data[CONF_ROOM_ACTION_LOCKOUT_MINUTES] = _normalize_int(
-        data.get(CONF_ROOM_ACTION_LOCKOUT_MINUTES, DEFAULT_ROOM_ACTION_LOCKOUT_MINUTES),
-        CONF_ROOM_ACTION_LOCKOUT_MINUTES,
-        0,
-        MAX_DURATION_MINUTES,
-    )
     _normalize_optional_entity_ids(
         data,
         CONF_ROOM_HUMIDITY_ENTITY_ID,
@@ -1207,14 +1223,12 @@ def normalize_room_config(user_input: Mapping[str, object], room_kind: str) -> d
     return data
 
 
-def split_config_data(data: Mapping[str, object]) -> tuple[dict[str, object], list[dict[str, object]]]:
+def split_config_data(
+    data: Mapping[str, object],
+) -> tuple[dict[str, object], list[dict[str, object]]]:
     """Split a saved config entry into global settings and rooms."""
 
-    global_data = {
-        key: value
-        for key, value in data.items()
-        if key != CONF_ROOMS
-    }
+    global_data = {key: value for key, value in data.items() if key != CONF_ROOMS}
     rooms = [dict(room) for room in data.get(CONF_ROOMS, [])]
     return global_data, rooms
 
@@ -1249,11 +1263,15 @@ def _optional_numeric_field(
     minimum: float = MIN_TARGET_TEMPERATURE_C,
     maximum: float = MAX_TARGET_TEMPERATURE_C,
 ) -> dict[object, object]:
-    optional_numeric = vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=minimum, max=maximum)))
+    optional_numeric = vol.Any(
+        None, vol.All(vol.Coerce(float), vol.Range(min=minimum, max=maximum))
+    )
     if suggested_value is None:
         return {vol.Optional(field): optional_numeric}
     return {
-        vol.Optional(field, description={"suggested_value": suggested_value}): optional_numeric
+        vol.Optional(
+            field, description={"suggested_value": suggested_value}
+        ): optional_numeric
     }
 
 
@@ -1374,7 +1392,9 @@ def _optional_selector_field(
     if suggested_value is None:
         return {vol.Optional(field): optional_selector}
     return {
-        vol.Optional(field, description={"suggested_value": suggested_value}): optional_selector
+        vol.Optional(
+            field, description={"suggested_value": suggested_value}
+        ): optional_selector
     }
 
 
@@ -1415,7 +1435,9 @@ def _normalize_int(value: object, field: str, minimum: int, maximum: int) -> int
     return number
 
 
-def _normalize_float(value: object, field: str, minimum: float, maximum: float) -> float:
+def _normalize_float(
+    value: object, field: str, minimum: float, maximum: float
+) -> float:
     try:
         number = float(value)
     except (TypeError, ValueError) as exc:
@@ -1453,7 +1475,9 @@ def _normalize_room_kind(value: object) -> str:
     return text
 
 
-def _localized_room_default(room_kind: str, room_number: int, language: str | None) -> str:
+def _localized_room_default(
+    room_kind: str, room_number: int, language: str | None
+) -> str:
     label = _localized_room_kind_label(room_kind, language)
     return f"{label} {room_number + 1}"
 

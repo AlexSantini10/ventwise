@@ -149,8 +149,6 @@
           "co2_enabled": "Utiliser le CO₂ pour cette pièce",
           "window_sensor_entity_ids": "Contacts de fenêtre",
           "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
-          "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
-          "action_lockout_minutes": "Conserver les conseils sur la chambre pendant (minutes)",
           "target_humidity_percent_override": "Correction de l'humidité du confort de la pièce (%)"
         },
         "data_description": {
@@ -163,8 +161,6 @@
           "humidity_entity_id": "Facultatif. Choisissez le capteur d’humidité ambiante.",
           "co2_entity_id": "Facultatif. Choisissez le capteur CO₂ de la pièce.",
           "co2_enabled": "Utiliser le capteur CO₂ sélectionné pour cette pièce.",
-          "action_change_hold_minutes": "Attendez aussi longtemps avant de transformer une recommandation ouverte en recommandation fermée, ou inversement.",
-          "action_lockout_minutes": "Après une recommandation d'ouverture ou de fermeture, évitez une recommandation opposée pendant cette période. Les fermetures de sécurité urgentes ne sont jamais retardées.",
           "target_humidity_percent_override": "Facultatif. Utilisez ce pourcentage d'humidité de confort spécifique à la pièce au lieu du pourcentage global."
         }
       },
@@ -184,8 +180,6 @@
           "co2_enabled": "Utiliser le CO₂ pour cette pièce",
           "window_sensor_entity_ids": "Contacts de fenêtre",
           "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
-          "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
-          "action_lockout_minutes": "Conserver les conseils sur la chambre pendant (minutes)",
           "target_temperature_c_override_enabled": "Activer le remplacement de la température ambiante",
           "target_humidity_percent_override_enabled": "Activer le remplacement de l'humidité de la pièce",
           "target_humidity_percent_override": "Correction de l'humidité du confort de la pièce (%)"
@@ -198,8 +192,6 @@
           "humidity_entity_id": "Facultatif. Choisissez le capteur d’humidité ambiante.",
           "co2_entity_id": "Facultatif. Choisissez le capteur CO₂ de la pièce.",
           "co2_enabled": "Utiliser le capteur CO₂ sélectionné pour cette pièce.",
-          "action_change_hold_minutes": "Attendez aussi longtemps avant de transformer une recommandation ouverte en recommandation fermée, ou inversement.",
-          "action_lockout_minutes": "Après une recommandation d'ouverture ou de fermeture, évitez une recommandation opposée pendant cette période. Les fermetures de sécurité urgentes ne sont jamais retardées.",
           "target_temperature_c_override_enabled": "Activez cette option si vous souhaitez que VentWise utilise une température de confort spécifique à la pièce.",
           "target_humidity_percent_override_enabled": "Activez cette option si vous souhaitez que VentWise utilise une humidité de confort spécifique à la pièce.",
           "target_humidity_percent_override": "Facultatif. Utilisez ce pourcentage d'humidité de confort spécifique à la pièce au lieu du pourcentage global."
@@ -223,8 +215,6 @@
           "co2_enabled": "Utiliser le CO₂ pour cette zone",
           "window_sensor_entity_ids": "Contacts de fenêtre",
           "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
-          "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
-          "action_lockout_minutes": "Conserver les conseils sur la chambre pendant (minutes)",
           "target_humidity_percent_override": "Correction de l'humidité du confort de la pièce (%)"
         },
         "data_description": {
@@ -237,8 +227,6 @@
           "humidity_entity_id": "Facultatif. Choisissez le capteur d'humidité pour cette zone.",
           "co2_entity_id": "Facultatif. Choisissez le capteur CO₂ de cette zone.",
           "co2_enabled": "Utiliser le capteur CO₂ sélectionné pour cette zone.",
-          "action_change_hold_minutes": "Attendez aussi longtemps avant de transformer une recommandation ouverte en recommandation fermée, ou inversement.",
-          "action_lockout_minutes": "Après une recommandation d'ouverture ou de fermeture, évitez une recommandation opposée pendant cette période. Les fermetures de sécurité urgentes ne sont jamais retardées.",
           "target_humidity_percent_override": "Facultatif. Utilisez ce pourcentage d’humidité de confort spécifique à la zone au lieu du pourcentage global."
         }
       },
@@ -258,8 +246,6 @@
           "co2_enabled": "Utiliser le CO₂ pour cette zone",
           "window_sensor_entity_ids": "Contacts de fenêtre",
           "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
-          "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
-          "action_lockout_minutes": "Conserver les conseils sur la chambre pendant (minutes)",
           "target_temperature_c_override_enabled": "Activer le remplacement de la température ambiante",
           "target_humidity_percent_override_enabled": "Activer le remplacement de l'humidité de la pièce",
           "target_humidity_percent_override": "Correction de l'humidité du confort de la pièce (%)"
@@ -272,8 +258,6 @@
           "humidity_entity_id": "Facultatif. Choisissez le capteur d'humidité pour cette zone.",
           "co2_entity_id": "Facultatif. Choisissez le capteur CO₂ de cette zone.",
           "co2_enabled": "Utiliser le capteur CO₂ sélectionné pour cette zone.",
-          "action_change_hold_minutes": "Attendez aussi longtemps avant de transformer une recommandation ouverte en recommandation fermée, ou inversement.",
-          "action_lockout_minutes": "Après une recommandation d'ouverture ou de fermeture, évitez une recommandation opposée pendant cette période. Les fermetures de sécurité urgentes ne sont jamais retardées.",
           "target_temperature_c_override_enabled": "Activez cette option si vous souhaitez que VentWise utilise une température de confort spécifique à une zone.",
           "target_humidity_percent_override_enabled": "Activez cette option si vous souhaitez que VentWise utilise une humidité de confort spécifique à une zone.",
           "target_humidity_percent_override": "Facultatif. Utilisez ce pourcentage d’humidité de confort spécifique à la zone au lieu du pourcentage global."
@@ -329,7 +313,6 @@
           "co2_enabled": "Tenir compte du CO₂ dans les recommandations",
           "co2_entity_id": "Capteur CO₂ domestique",
           "co2_threshold_ppm": "Seuil CO₂ (ppm)",
-          "soft_outdoor_threshold_c": "Seuil de confort extérieur",
           "cooldown_minutes": "Temps de recharge des notifications par pièce (minutes)",
           "safety_bypass_quiet_hours": "Autoriser les notifications de sécurité pendant les heures silencieuses",
           "outdoor_temperature_override": "Utiliser la température extérieure manuelle",
@@ -352,7 +335,6 @@
           "co2_enabled": "Recommandé lorsqu'un capteur CO₂ est disponible. Il donne la priorité à l'air frais lorsque le CO₂ est élevé.",
           "co2_entity_id": "Capteur CO₂ par défaut en option utilisé par les pièces sans leur propre capteur.",
           "co2_threshold_ppm": "Niveau de CO₂ auquel VentWise commence à donner la priorité à l'air frais.",
-          "soft_outdoor_threshold_c": "Au-dessus de cette température extérieure, ouvrir les fenêtres devient moins utile.",
           "cooldown_minutes": "Combien de temps VentWise attend avant d’envoyer une recommandation mise à jour pour chaque pièce. Les recommandations identiques restent supprimées.",
           "safety_bypass_quiet_hours": "Si cette option est activée, les notifications de sécurité urgentes peuvent être envoyées pendant les heures silencieuses. La stabilité, le délai et la déduplication restent appliqués.",
           "outdoor_temperature_override": "Utilisez l'entité de température manuelle ci-dessous au lieu des prévisions météorologiques.",
@@ -394,12 +376,10 @@
         "description": "Affinez les valeurs de confort utilisées par VentWise.",
         "data": {
           "auto_comfort_temperature": "Utiliser un objectif de confort adapté au climat",
-          "soft_outdoor_threshold_c": "Seuil de confort extérieur",
           "cooldown_minutes": "Temps de recharge des notifications (minutes)"
         },
         "data_description": {
           "auto_comfort_temperature": "Utilise votre température de confort comme référence et l'ajuste progressivement à partir de la température extérieure perçue. Le réglage est limité à ±2 °C dans une plage de sécurité intérieure de 18 à 26 °C. Les capteurs d'ambiance déterminent la recommandation mais ne déplacent jamais la cible. Cela ne contrôle pas un thermostat ou un système CVC.",
-          "soft_outdoor_threshold_c": "Au-dessus de cette température extérieure, ouvrir les fenêtres devient moins utile.",
           "cooldown_minutes": "Combien de temps VentWise attend avant d’envoyer une notification mise à jour. Les recommandations identiques restent supprimées."
         }
       },
@@ -411,7 +391,6 @@
           "auto_comfort_temperature": "Adapter automatiquement la température de confort",
           "target_humidity_percent": "Humidité de confort",
           "stability_minutes": "Attendre avant de recommander (minutes)",
-          "soft_outdoor_threshold_c": "Seuil de confort extérieur",
           "co2_enabled": "Tenir compte du CO₂ dans les recommandations",
           "co2_entity_id": "Capteur CO₂ domestique",
           "co2_threshold_ppm": "Seuil de CO₂ (ppm)"
@@ -419,7 +398,6 @@
         "data_description": {
           "target_temperature_c": "Saisissez la température de confort en {temperature_unit}.",
           "target_humidity_percent": "Saisissez l’humidité de confort.",
-          "soft_outdoor_threshold_c": "Saisissez le seuil de confort extérieur en {temperature_unit}.",
           "co2_threshold_ppm": "Saisissez le seuil de CO₂ en ppm.",
           "stability_minutes": "Saisissez le délai en minutes (min)."
         }
@@ -503,8 +481,6 @@
           "target_temperature_c_override": "Dépassement de la température de confort de la pièce",
           "target_humidity_percent_override_enabled": "Activer le remplacement de l'humidité de la pièce",
           "target_humidity_percent_override": "Correction de l'humidité du confort de la pièce (%)",
-          "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
-          "action_lockout_minutes": "Conserver les conseils sur la chambre pendant (minutes)",
           "enabled": "Activer cette salle",
           "co2_enabled": "Utiliser le CO₂ pour cette pièce"
         },
@@ -517,8 +493,6 @@
           "target_temperature_c_override": "Facultatif. Utilisez cette température de confort spécifique à la pièce au lieu de la température globale.",
           "target_humidity_percent_override_enabled": "Activez cette option si vous souhaitez que VentWise utilise une humidité de confort spécifique à la pièce.",
           "target_humidity_percent_override": "Facultatif. Utilisez ce pourcentage d'humidité de confort spécifique à la pièce au lieu du pourcentage global.",
-          "action_change_hold_minutes": "Attendez aussi longtemps avant de transformer une recommandation ouverte en recommandation fermée, ou inversement.",
-          "action_lockout_minutes": "Après une recommandation d'ouverture ou de fermeture, évitez une recommandation opposée pendant cette période. Les fermetures de sécurité urgentes ne sont jamais retardées.",
           "enabled": "Désactivez cette option si vous ne souhaitez pas que VentWise prenne en compte cette pièce.",
           "co2_enabled": "Utiliser le capteur CO₂ sélectionné pour cette pièce."
         }
@@ -535,8 +509,6 @@
           "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
           "target_temperature_c_override": "Dépassement de la température de confort de la pièce",
           "target_humidity_percent_override": "Correction de l'humidité du confort de la pièce (%)",
-          "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
-          "action_lockout_minutes": "Conserver les conseils sur la chambre pendant (minutes)",
           "target_temperature_c_override_enabled": "Activer le remplacement de la température ambiante",
           "target_humidity_percent_override_enabled": "Activer le remplacement de l'humidité de la pièce",
           "enabled": "Activer cette salle",
@@ -549,8 +521,6 @@
           "co2_entity_id": "Facultatif. Choisissez le capteur CO₂ de la pièce.",
           "target_temperature_c_override": "Facultatif. Utilisez cette température de confort spécifique à la pièce au lieu de la température globale.",
           "target_humidity_percent_override": "Facultatif. Utilisez ce pourcentage d'humidité de confort spécifique à la pièce au lieu du pourcentage global.",
-          "action_change_hold_minutes": "Attendez aussi longtemps avant de transformer une recommandation ouverte en recommandation fermée, ou inversement.",
-          "action_lockout_minutes": "Après une recommandation d'ouverture ou de fermeture, évitez une recommandation opposée pendant cette période. Les fermetures de sécurité urgentes ne sont jamais retardées.",
           "target_temperature_c_override_enabled": "Activez cette option si vous souhaitez que VentWise utilise une température de confort spécifique à la pièce.",
           "target_humidity_percent_override_enabled": "Activez cette option si vous souhaitez que VentWise utilise une humidité de confort spécifique à la pièce.",
           "enabled": "Désactivez cette option si vous ne souhaitez pas que VentWise prenne en compte cette pièce.",
@@ -571,8 +541,6 @@
           "target_temperature_c_override": "Dépassement de la température de confort de la pièce",
           "target_humidity_percent_override_enabled": "Activer le remplacement de l'humidité de la pièce",
           "target_humidity_percent_override": "Correction de l'humidité du confort de la pièce (%)",
-          "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
-          "action_lockout_minutes": "Conserver les conseils sur la chambre pendant (minutes)",
           "enabled": "Activer cette salle",
           "co2_enabled": "Utiliser le CO₂ pour cette zone"
         },
@@ -585,8 +553,6 @@
           "target_temperature_c_override": "Facultatif. Utilisez cette température de confort spécifique à une zone plutôt que la température globale.",
           "target_humidity_percent_override_enabled": "Activez cette option si vous souhaitez que VentWise utilise une humidité de confort spécifique à une zone.",
           "target_humidity_percent_override": "Facultatif. Utilisez ce pourcentage d’humidité de confort spécifique à la zone au lieu du pourcentage global.",
-          "action_change_hold_minutes": "Attendez aussi longtemps avant de transformer une recommandation ouverte en recommandation fermée, ou inversement.",
-          "action_lockout_minutes": "Après une recommandation d'ouverture ou de fermeture, évitez une recommandation opposée pendant cette période. Les fermetures de sécurité urgentes ne sont jamais retardées.",
           "enabled": "Désactivez cette option si vous ne souhaitez pas que VentWise prenne en compte cette zone.",
           "co2_enabled": "Utiliser le capteur CO₂ sélectionné pour cette zone."
         }
@@ -603,8 +569,6 @@
           "window_sensor_inverted_entity_ids": "Inverser les états des contacts sélectionnés",
           "target_temperature_c_override": "Dépassement de la température de confort de la pièce",
           "target_humidity_percent_override": "Correction de l'humidité du confort de la pièce (%)",
-          "action_change_hold_minutes": "Attendez avant d'annuler l'avis (minutes)",
-          "action_lockout_minutes": "Conserver les conseils sur la chambre pendant (minutes)",
           "target_temperature_c_override_enabled": "Activer le remplacement de la température ambiante",
           "target_humidity_percent_override_enabled": "Activer le remplacement de l'humidité de la pièce",
           "enabled": "Activer cette salle",
@@ -617,8 +581,6 @@
           "co2_entity_id": "Facultatif. Choisissez le capteur CO₂ de cette zone.",
           "target_temperature_c_override": "Facultatif. Utilisez cette température de confort spécifique à une zone plutôt que la température globale.",
           "target_humidity_percent_override": "Facultatif. Utilisez ce pourcentage d’humidité de confort spécifique à la zone au lieu du pourcentage global.",
-          "action_change_hold_minutes": "Attendez aussi longtemps avant de transformer une recommandation ouverte en recommandation fermée, ou inversement.",
-          "action_lockout_minutes": "Après une recommandation d'ouverture ou de fermeture, évitez une recommandation opposée pendant cette période. Les fermetures de sécurité urgentes ne sont jamais retardées.",
           "target_temperature_c_override_enabled": "Activez cette option si vous souhaitez que VentWise utilise une température de confort spécifique à une zone.",
           "target_humidity_percent_override_enabled": "Activez cette option si vous souhaitez que VentWise utilise une humidité de confort spécifique à une zone.",
           "enabled": "Désactivez cette option si vous ne souhaitez pas que VentWise prenne en compte cette zone.",
@@ -729,9 +691,6 @@
       }
     },
     "sensor": {
-      "core_recommendation": {
-        "name": "Recommandation calculée"
-      },
       "co2_status": {
         "name": "État du CO₂ intérieur",
         "state": {
@@ -740,9 +699,6 @@
           "not_configured": "Non configuré",
           "unavailable": "Capteur indisponible"
         }
-      },
-      "ventilation_score": {
-        "name": "Note - Aération"
       },
       "co2": {
         "name": "Qualité de l’air - CO₂ intérieur",
@@ -850,9 +806,6 @@
           "unknown": "Inconnu"
         }
       },
-      "recommendation_score": {
-        "name": "Score - Recommandation"
-      },
       "recommendation_reason": {
         "name": "Recommandation - Motif"
       },
@@ -864,6 +817,9 @@
       },
       "indoor_humidity": {
         "name": "Humidité - Intérieure"
+      },
+      "core_recommendation": {
+        "name": "Recommandation principale"
       }
     },
     "switch": {

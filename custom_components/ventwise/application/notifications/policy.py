@@ -21,7 +21,6 @@ class DeliveryRequest:
     """Inputs required to decide notification eligibility for one room."""
 
     action: RecommendationAction
-    score: float
     notification_enabled: bool
     channel_available: bool
     quiet_hours_active: bool = False
@@ -29,7 +28,6 @@ class DeliveryRequest:
     stable_for_seconds: int = 0
     stability_seconds_required: int = 0
     duplicate: bool = False
-    minimum_score: float = 0.0
     is_safety: bool = False
     safety_bypasses_quiet_hours: bool = False
 
@@ -61,6 +59,4 @@ def evaluate_delivery(request: DeliveryRequest) -> DeliveryDecision:
         return DeliveryDecision(False, "stability")
     if request.cooldown_active and not request.is_safety:
         return DeliveryDecision(False, "cooldown")
-    if request.score < request.minimum_score:
-        return DeliveryDecision(False, "minimum_score")
     return DeliveryDecision(True)

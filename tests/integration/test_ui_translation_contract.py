@@ -35,7 +35,9 @@ from custom_components.ventwise.const import (  # noqa: E402
 from scripts.ui_translation_contract import selector_option_ids, schema_field_ids  # noqa: E402
 
 
-TRANSLATIONS_DIR = Path(__file__).parents[2] / "custom_components" / "ventwise" / "translations"
+TRANSLATIONS_DIR = (
+    Path(__file__).parents[2] / "custom_components" / "ventwise" / "translations"
+)
 LOCALES = ("en", "it", "es", "fr", "de", "ru", "zh-Hans")
 ROOM_STEPS = (
     ("add_room", "room"),
@@ -62,8 +64,7 @@ def _field_names(schema) -> set[str]:
 
 def _schemas() -> dict[tuple[str, str], Any]:
     room_schemas = {
-        f"{step}:{kind}": build_room_schema({}, 0, kind)
-        for step, kind in ROOM_STEPS
+        f"{step}:{kind}": build_room_schema({}, 0, kind) for step, kind in ROOM_STEPS
     }
     return {
         ("config", "user"): build_config_schema({}),
@@ -84,8 +85,16 @@ def _schemas() -> dict[tuple[str, str], Any]:
         ("options", "overrides"): build_override_schema({}),
         ("options", "basic"): build_basic_options_schema({}),
         ("options", "advanced"): build_advanced_options_schema({}),
-        **{("config", step): schema for step, kind in ROOM_STEPS for schema in [room_schemas[f"{step}:{kind}"]]},
-        **{("options", step): schema for step, kind in ROOM_STEPS for schema in [room_schemas[f"{step}:{kind}"]]},
+        **{
+            ("config", step): schema
+            for step, kind in ROOM_STEPS
+            for schema in [room_schemas[f"{step}:{kind}"]]
+        },
+        **{
+            ("options", step): schema
+            for step, kind in ROOM_STEPS
+            for schema in [room_schemas[f"{step}:{kind}"]]
+        },
     }
 
 
@@ -105,10 +114,6 @@ def test_every_schema_field_has_a_localized_label(locale: str) -> None:
 def test_selector_options_have_localized_labels(locale: str) -> None:
     translations = _load(locale)
     schema = build_config_schema({})
-    entry = next(
-        key for key in schema.schema
-        if getattr(key, "schema", key) == CONF_DIAGNOSTIC_NOTIFICATION_LEVEL
-    )
     options = set(selector_option_ids(schema, CONF_DIAGNOSTIC_NOTIFICATION_LEVEL))
     labels = translations["selector"]["diagnostic_notification_level"]["options"]
     missing = sorted(option for option in options if not labels.get(option))
@@ -183,7 +188,6 @@ def test_split_options_schemas_do_not_expose_unrelated_fields(schema_name: str) 
             "auto_comfort_temperature",
             "target_humidity_percent",
             "stability_minutes",
-            "soft_outdoor_threshold_c",
             "co2_enabled",
             "co2_entity_id",
             "co2_threshold_ppm",
@@ -203,7 +207,7 @@ def test_split_options_schemas_do_not_expose_unrelated_fields(schema_name: str) 
             "wind_speed_override",
             "outdoor_temperature_entity_id",
             "outdoor_humidity_entity_id",
-                "wind_speed_entity_id",
+            "wind_speed_entity_id",
         },
     }
     assert fields == expected_groups[schema_name]

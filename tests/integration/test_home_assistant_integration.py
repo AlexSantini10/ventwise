@@ -8,7 +8,10 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 if os.name == "nt":
-    pytest.skip("Home Assistant's pytest framework requires a Unix runner", allow_module_level=True)
+    pytest.skip(
+        "Home Assistant's pytest framework requires a Unix runner",
+        allow_module_level=True,
+    )
 
 pytest.importorskip("pytest_homeassistant_custom_component")
 
@@ -43,7 +46,6 @@ from custom_components.ventwise.const import (
     CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED,
     CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS,
     CONF_STABILITY_MINUTES,
-    CONF_SOFT_OUTDOOR_THRESHOLD_C,
     CONF_TARGET_TEMPERATURE_C,
     CONF_TEMPERATURE_UNIT,
     CONF_WIND_SPEED_UNIT,
@@ -51,7 +53,9 @@ from custom_components.ventwise.const import (
     DOMAIN,
 )
 from custom_components.ventwise.application.coordinator import VentWiseCoordinator
-from custom_components.ventwise.application.notifications.service import async_send_notification
+from custom_components.ventwise.application.notifications.service import (
+    async_send_notification,
+)
 from custom_components.ventwise.application import coordinator as coordinator_module
 from custom_components.ventwise import IntegrationRuntimeData
 from ventwise_core import RecommendationAction
@@ -226,7 +230,6 @@ async def test_options_save_waits_for_updated_runtime_and_entities(
             CONF_AUTO_COMFORT_TEMPERATURE: False,
             CONF_TARGET_HUMIDITY_PERCENT: 55.0,
             CONF_STABILITY_MINUTES: 0,
-            CONF_SOFT_OUTDOOR_THRESHOLD_C: 22.0,
             CONF_CO2_ENABLED: False,
             CONF_CO2_ENTITY_ID: None,
             CONF_CO2_THRESHOLD_PPM: 1000.0,
@@ -324,7 +327,10 @@ async def test_clearing_optional_bindings_keeps_ventwise_entities_available(
     assert hass.states.get("sensor.test_room_co2") is not None
     assert hass.states.get("sensor.test_room_co2").state == "disabled"
     assert hass.states.get("sensor.test_room_indoor_humidity") is not None
-    assert hass.states.get("sensor.test_room_indoor_humidity").state in {"unknown", "unavailable"}
+    assert hass.states.get("sensor.test_room_indoor_humidity").state in {
+        "unknown",
+        "unavailable",
+    }
     assert hass.states.get("sensor.test_room_window_state") is not None
     assert hass.states.get("sensor.test_room_window_state").state == "not_configured"
 
@@ -345,17 +351,18 @@ async def test_entity_ids_stay_english_when_home_assistant_uses_italian(
 
     assert hass.states.get("sensor.test_room_recommendation") is not None
     assert hass.states.get("sensor.test_room_raccomandazione") is None
+    core_recommendation = hass.states.get("sensor.test_room_core_recommendation")
+    assert core_recommendation is not None
+    assert core_recommendation.state in {"open", "ventilate", "close", "none"}
+    assert hass.states.get("sensor.ventwise_recommendation") is None
 
     recommendation = hass.states.get("sensor.test_room_recommendation")
-    score = hass.states.get("sensor.test_room_score")
     reason = hass.states.get("sensor.test_room_reason")
     assert recommendation is not None
-    assert score is not None
+    assert hass.states.get("sensor.test_room_score") is None
     assert reason is not None
     assert "Raccomandazione" in recommendation.attributes["friendly_name"]
-    assert "Punteggio" in score.attributes["friendly_name"]
     assert "Recommendation" not in recommendation.attributes["friendly_name"]
-    assert "Score" not in score.attributes["friendly_name"]
     assert "Outside" not in reason.state
 
 
@@ -476,7 +483,9 @@ async def test_quiet_hours_block_automatic_delivery_in_a_real_ha_runtime(
         deliveries.append(kwargs)
         return True
 
-    monkeypatch.setattr(coordinator_module, "async_send_notification", _capture_delivery)
+    monkeypatch.setattr(
+        coordinator_module, "async_send_notification", _capture_delivery
+    )
     options = _options(
         **{
             CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED: True,

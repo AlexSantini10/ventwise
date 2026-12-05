@@ -42,7 +42,6 @@ from custom_components.ventwise.const import (
     CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS,
     CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS,
     CONF_ROOMS,
-    CONF_SOFT_OUTDOOR_THRESHOLD_C,
     CONF_STABILITY_MINUTES,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_TARGET_TEMPERATURE_C,
@@ -73,7 +72,9 @@ from custom_components.ventwise.configuration.configuration_helpers import (
 
 
 def _schema_entry(schema, field_name: str):
-    return next(entry for entry in schema.schema if getattr(entry, "schema", None) == field_name)
+    return next(
+        entry for entry in schema.schema if getattr(entry, "schema", None) == field_name
+    )
 
 
 def _schema_default(entry):
@@ -87,14 +88,21 @@ def test_config_schema_is_simple_and_weather_based() -> None:
     schema = build_config_schema({})
     schema_dict = schema.schema
 
-    assert schema_dict[CONF_OUTDOOR_WEATHER_ENTITY_ID].__class__.__name__ == "EntitySelector"
+    assert (
+        schema_dict[CONF_OUTDOOR_WEATHER_ENTITY_ID].__class__.__name__
+        == "EntitySelector"
+    )
     assert _schema_default(_schema_entry(schema, CONF_DEBUG_MODE_ENABLED)) is False
     assert schema_dict[CONF_TARGET_TEMPERATURE_C].__class__.__name__ == "All"
     assert callable(schema_dict[CONF_AUTO_COMFORT_TEMPERATURE])
     assert schema_dict[CONF_TARGET_HUMIDITY_PERCENT].__class__.__name__ == "All"
     assert schema_dict[CONF_STABILITY_MINUTES].__class__.__name__ == "All"
-    assert schema_dict[CONF_NOTIFICATION_DEVICE_ID].__class__.__name__ == "SelectSelector"
-    assert _schema_default(_schema_entry(schema, CONF_SAFETY_BYPASS_QUIET_HOURS)) is False
+    assert (
+        schema_dict[CONF_NOTIFICATION_DEVICE_ID].__class__.__name__ == "SelectSelector"
+    )
+    assert (
+        _schema_default(_schema_entry(schema, CONF_SAFETY_BYPASS_QUIET_HOURS)) is False
+    )
 
 
 def test_debug_mode_is_normalized_with_a_safe_default() -> None:
@@ -147,8 +155,13 @@ def test_basic_options_schema_covers_simple_controls() -> None:
     schema = build_basic_options_schema({})
     schema_dict = schema.schema
 
-    assert schema_dict[CONF_OUTDOOR_WEATHER_ENTITY_ID].__class__.__name__ == "EntitySelector"
-    assert schema_dict[CONF_NOTIFICATION_DEVICE_ID].__class__.__name__ == "SelectSelector"
+    assert (
+        schema_dict[CONF_OUTDOOR_WEATHER_ENTITY_ID].__class__.__name__
+        == "EntitySelector"
+    )
+    assert (
+        schema_dict[CONF_NOTIFICATION_DEVICE_ID].__class__.__name__ == "SelectSelector"
+    )
 
 
 def test_notification_device_options_include_only_devices_with_notify_entities(
@@ -184,9 +197,13 @@ def test_notification_device_options_include_only_devices_with_notify_entities(
     monkeypatch.setattr(flow.er, "async_get", lambda _hass: entity_registry)
     monkeypatch.setattr(flow.dr, "async_get", lambda _hass: device_registry)
     monkeypatch.setattr(
-        flow.er, "async_entries_for_device", lambda registry, device_id: [
-            entry for entry in registry.entities.values() if entry.device_id == device_id
-        ]
+        flow.er,
+        "async_entries_for_device",
+        lambda registry, device_id: [
+            entry
+            for entry in registry.entities.values()
+            if entry.device_id == device_id
+        ],
     )
 
     hass = object()
@@ -205,7 +222,7 @@ def test_advanced_options_schema_contains_the_technical_overrides() -> None:
     schema_dict = schema.schema
 
     assert callable(schema_dict[CONF_AUTO_COMFORT_TEMPERATURE])
-    assert schema_dict[CONF_SOFT_OUTDOOR_THRESHOLD_C].__class__.__name__ == "All"
+    assert all("soft_outdoor_threshold_c" not in str(key) for key in schema_dict)
     assert schema_dict[CONF_COOLDOWN_MINUTES].__class__.__name__ == "All"
     assert CONF_STABILITY_MINUTES not in schema_dict
     assert CONF_QUIET_HOURS_START not in schema_dict
@@ -216,14 +233,27 @@ def test_room_schema_supports_normal_room_defaults() -> None:
 
     room_schema = build_room_schema({}, 0, "room")
     assert _schema_default(_schema_entry(room_schema, CONF_ROOM_NAME)) == "Room 1"
-    assert room_schema.schema[CONF_ROOM_TEMPERATURE_ENTITY_ID].__class__.__name__ == "EntitySelector"
+    assert (
+        room_schema.schema[CONF_ROOM_TEMPERATURE_ENTITY_ID].__class__.__name__
+        == "EntitySelector"
+    )
     assert room_schema.schema[CONF_ROOM_HUMIDITY_ENTITY_ID].__class__.__name__ == "Any"
     assert room_schema.schema[CONF_ROOM_CO2_ENTITY_ID].__class__.__name__ == "Any"
     assert callable(room_schema.schema[CONF_ROOM_CO2_ENABLED])
     assert callable(room_schema.schema[CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED])
-    assert room_schema.schema[CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C].__class__.__name__ == "Any"
-    assert callable(room_schema.schema[CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED])
-    assert room_schema.schema[CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE].__class__.__name__ == "Any"
+    assert (
+        room_schema.schema[CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C].__class__.__name__
+        == "Any"
+    )
+    assert callable(
+        room_schema.schema[CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED]
+    )
+    assert (
+        room_schema.schema[
+            CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE
+        ].__class__.__name__
+        == "Any"
+    )
     assert "start_entity_id" not in room_schema.schema
     assert "stop_entity_id" not in room_schema.schema
     assert list(room_schema.schema.keys())[:10] == [
@@ -263,11 +293,14 @@ def test_room_selection_label_localizes_room_kind() -> None:
 
     from custom_components.ventwise.config_flow import VentWiseConfigFlow
 
-    assert VentWiseConfigFlow._room_selection_label(  # noqa: SLF001
-        {CONF_ROOM_NAME: "Camera", CONF_ROOM_KIND: "room"},
-        0,
-        "it",
-    ) == "1. Camera (Stanza)"
+    assert (
+        VentWiseConfigFlow._room_selection_label(  # noqa: SLF001
+            {CONF_ROOM_NAME: "Camera", CONF_ROOM_KIND: "room"},
+            0,
+            "it",
+        )
+        == "1. Camera (Stanza)"
+    )
 
 
 def test_normalize_basic_config_strips_optional_entities() -> None:
@@ -324,7 +357,9 @@ def test_normalize_outdoor_source_config_defaults_and_clears_overrides() -> None
     assert data.get(CONF_WIND_SPEED_ENTITY_ID) is None
 
 
-def test_normalize_outdoor_override_config_rejects_invalid_override_entity_domain() -> None:
+def test_normalize_outdoor_override_config_rejects_invalid_override_entity_domain() -> (
+    None
+):
     with pytest.raises(ConfigValidationError) as exc_info:
         normalize_outdoor_override_config(
             {
@@ -393,7 +428,9 @@ def test_normalize_basic_config_rejects_invalid_weather_domain() -> None:
     assert exc_info.value.field == CONF_OUTDOOR_WEATHER_ENTITY_ID
 
 
-def test_normalize_outdoor_override_config_rejects_invalid_outdoor_sensor_domain() -> None:
+def test_normalize_outdoor_override_config_rejects_invalid_outdoor_sensor_domain() -> (
+    None
+):
     with pytest.raises(ConfigValidationError) as exc_info:
         normalize_outdoor_override_config(
             {
@@ -454,7 +491,6 @@ def test_normalize_advanced_config_normalizes_times_and_entities() -> None:
 
     data = normalize_advanced_config(
         {
-            CONF_SOFT_OUTDOOR_THRESHOLD_C: 24.0,
             CONF_COOLDOWN_MINUTES: 60,
             CONF_AUTO_COMFORT_TEMPERATURE: True,
             CONF_OUTDOOR_TEMPERATURE_ENTITY_ID: "input_number.outdoor_temp",
@@ -476,13 +512,12 @@ def test_normalize_advanced_config_rejects_out_of_range_numeric_values() -> None
             {
                 CONF_QUIET_HOURS_START: "22:00",
                 CONF_QUIET_HOURS_END: "07:00",
-                CONF_SOFT_OUTDOOR_THRESHOLD_C: 60.0,
-                CONF_COOLDOWN_MINUTES: 60,
+                CONF_COOLDOWN_MINUTES: -1,
                 CONF_STABILITY_MINUTES: 10,
             }
         )
 
-    assert exc_info.value.field == CONF_SOFT_OUTDOOR_THRESHOLD_C
+    assert exc_info.value.field == CONF_COOLDOWN_MINUTES
 
 
 def test_normalize_room_config_sets_kind_and_trims_names() -> None:
@@ -490,13 +525,13 @@ def test_normalize_room_config_sets_kind_and_trims_names() -> None:
 
     data = normalize_room_config(
         {
-                CONF_ROOM_NAME: "  Bedroom  ",
-                CONF_ROOM_TEMPERATURE_ENTITY_ID: "sensor.bedroom_temp",
-                CONF_ROOM_HUMIDITY_ENTITY_ID: " ",
-                CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED: True,
-                CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C: "23.5",
-                CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED: False,
-            },
+            CONF_ROOM_NAME: "  Bedroom  ",
+            CONF_ROOM_TEMPERATURE_ENTITY_ID: "sensor.bedroom_temp",
+            CONF_ROOM_HUMIDITY_ENTITY_ID: " ",
+            CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED: True,
+            CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C: "23.5",
+            CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED: False,
+        },
         "room",
     )
 

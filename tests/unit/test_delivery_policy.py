@@ -11,12 +11,10 @@ from custom_components.ventwise.application.notifications.policy import (
 def request(**overrides):
     values = {
         "action": RecommendationAction.OPEN,
-        "score": 0.8,
         "notification_enabled": True,
         "channel_available": True,
         "stable_for_seconds": 120,
         "stability_seconds_required": 60,
-        "minimum_score": 0.5,
     }
     values.update(overrides)
     return DeliveryRequest(**values)
@@ -62,9 +60,7 @@ def test_safety_bypasses_stability_and_cooldown():
 
 
 def test_safety_respects_quiet_hours_by_default():
-    decision = evaluate_delivery(
-        request(is_safety=True, quiet_hours_active=True)
-    )
+    decision = evaluate_delivery(request(is_safety=True, quiet_hours_active=True))
 
     assert decision.should_notify is False
     assert decision.suppressed_by == "quiet_hours"

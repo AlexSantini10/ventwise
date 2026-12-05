@@ -149,8 +149,6 @@
           "co2_enabled": "Use CO₂ for this room",
           "window_sensor_entity_ids": "Window contacts",
           "window_sensor_inverted_entity_ids": "Invert selected contact states",
-          "action_change_hold_minutes": "Wait before reversing advice (minutes)",
-          "action_lockout_minutes": "Keep room advice for (minutes)",
           "target_humidity_percent_override": "Room comfort humidity override (%)"
         },
         "data_description": {
@@ -163,8 +161,6 @@
           "humidity_entity_id": "Optional. Pick the room humidity sensor.",
           "co2_entity_id": "Optional. Pick the room CO₂ sensor.",
           "co2_enabled": "Use the selected CO₂ sensor for this room.",
-          "action_change_hold_minutes": "Wait this long before changing an open recommendation into a close recommendation, or the reverse.",
-          "action_lockout_minutes": "After an open or close recommendation, prevent an opposite recommendation for this long. Urgent safety closures are never delayed.",
           "target_humidity_percent_override": "Optional. Use this room-specific comfort humidity percentage instead of the global one."
         }
       },
@@ -184,8 +180,6 @@
           "co2_enabled": "Use CO₂ for this room",
           "window_sensor_entity_ids": "Window contacts",
           "window_sensor_inverted_entity_ids": "Invert selected contact states",
-          "action_change_hold_minutes": "Wait before reversing advice (minutes)",
-          "action_lockout_minutes": "Keep room advice for (minutes)",
           "target_temperature_c_override_enabled": "Enable room temperature override",
           "target_humidity_percent_override_enabled": "Enable room humidity override",
           "target_humidity_percent_override": "Room comfort humidity override (%)"
@@ -198,8 +192,6 @@
           "humidity_entity_id": "Optional. Pick the room humidity sensor.",
           "co2_entity_id": "Optional. Pick the room CO₂ sensor.",
           "co2_enabled": "Use the selected CO₂ sensor for this room.",
-          "action_change_hold_minutes": "Wait this long before changing an open recommendation into a close recommendation, or the reverse.",
-          "action_lockout_minutes": "After an open or close recommendation, prevent an opposite recommendation for this long. Urgent safety closures are never delayed.",
           "target_temperature_c_override_enabled": "Turn this on if you want VentWise to use a room-specific comfort temperature.",
           "target_humidity_percent_override_enabled": "Turn this on if you want VentWise to use a room-specific comfort humidity.",
           "target_humidity_percent_override": "Optional. Use this room-specific comfort humidity percentage instead of the global one."
@@ -223,8 +215,6 @@
           "co2_enabled": "Use CO₂ for this room",
           "window_sensor_entity_ids": "Window contacts",
           "window_sensor_inverted_entity_ids": "Invert selected contact states",
-          "action_change_hold_minutes": "Wait before reversing advice (minutes)",
-          "action_lockout_minutes": "Keep room advice for (minutes)",
           "target_humidity_percent_override": "Room comfort humidity override (%)"
         },
         "data_description": {
@@ -237,8 +227,6 @@
           "humidity_entity_id": "Optional. Pick the humidity sensor for this area.",
           "co2_entity_id": "Optional. Pick the CO₂ sensor for this area.",
           "co2_enabled": "Use the selected CO₂ sensor for this area.",
-          "action_change_hold_minutes": "Wait this long before changing an open recommendation into a close recommendation, or the reverse.",
-          "action_lockout_minutes": "After an open or close recommendation, prevent an opposite recommendation for this long. Urgent safety closures are never delayed.",
           "target_humidity_percent_override": "Optional. Use this area-specific comfort humidity percentage instead of the global one."
         }
       },
@@ -258,8 +246,6 @@
           "co2_enabled": "Use CO₂ for this room",
           "window_sensor_entity_ids": "Window contacts",
           "window_sensor_inverted_entity_ids": "Invert selected contact states",
-          "action_change_hold_minutes": "Wait before reversing advice (minutes)",
-          "action_lockout_minutes": "Keep room advice for (minutes)",
           "target_temperature_c_override_enabled": "Enable room temperature override",
           "target_humidity_percent_override_enabled": "Enable room humidity override",
           "target_humidity_percent_override": "Room comfort humidity override (%)"
@@ -272,8 +258,6 @@
           "humidity_entity_id": "Optional. Pick the humidity sensor for this area.",
           "co2_entity_id": "Optional. Pick the CO₂ sensor for this area.",
           "co2_enabled": "Use the selected CO₂ sensor for this area.",
-          "action_change_hold_minutes": "Wait this long before changing an open recommendation into a close recommendation, or the reverse.",
-          "action_lockout_minutes": "After an open or close recommendation, prevent an opposite recommendation for this long. Urgent safety closures are never delayed.",
           "target_temperature_c_override_enabled": "Turn this on if you want VentWise to use an area-specific comfort temperature.",
           "target_humidity_percent_override_enabled": "Turn this on if you want VentWise to use an area-specific comfort humidity.",
           "target_humidity_percent_override": "Optional. Use this area-specific comfort humidity percentage instead of the global one."
@@ -329,7 +313,6 @@
           "co2_enabled": "Consider CO₂ in recommendations",
           "co2_entity_id": "Home CO₂ sensor",
           "co2_threshold_ppm": "CO₂ threshold (ppm)",
-          "soft_outdoor_threshold_c": "Outdoor comfort threshold",
           "cooldown_minutes": "Per-room notification cooldown (minutes)",
           "safety_bypass_quiet_hours": "Allow safety notifications during quiet hours",
           "outdoor_temperature_override": "Use manual outdoor temperature",
@@ -352,7 +335,6 @@
           "co2_enabled": "Recommended when a CO₂ sensor is available. It prioritizes fresh air when CO₂ is high.",
           "co2_entity_id": "Optional default CO₂ sensor used by rooms without their own sensor.",
           "co2_threshold_ppm": "CO₂ level at which VentWise starts prioritizing fresh air.",
-          "soft_outdoor_threshold_c": "Above this temperature outside, opening windows becomes less useful.",
           "cooldown_minutes": "How long VentWise waits before sending an updated recommendation for each room. Identical recommendations stay suppressed.",
           "safety_bypass_quiet_hours": "When enabled, urgent safety notifications may be delivered during quiet hours. Stability, cooldown, and duplicate suppression still apply.",
           "outdoor_temperature_override": "Use the manual temperature entity below instead of the weather forecast.",
@@ -394,12 +376,10 @@
         "description": "Fine-tune the comfort values used by VentWise.",
         "data": {
           "auto_comfort_temperature": "Use a climate-adaptive comfort target",
-          "soft_outdoor_threshold_c": "Outdoor comfort threshold",
           "cooldown_minutes": "Notification cooldown (minutes)"
         },
         "data_description": {
           "auto_comfort_temperature": "Uses your comfort temperature as a baseline and adjusts it gradually from the perceived outdoor temperature. The adjustment is limited to ±2°C within an 18–26°C indoor safety range. Room sensors determine the recommendation but never move the target. This does not control a thermostat or HVAC system.",
-          "soft_outdoor_threshold_c": "Above this temperature outside, opening windows becomes less useful.",
           "cooldown_minutes": "How long VentWise waits before sending an updated notification. Identical recommendations stay suppressed."
         }
       },
@@ -411,7 +391,6 @@
           "auto_comfort_temperature": "Adapt comfort temperature automatically",
           "target_humidity_percent": "Comfort humidity (%)",
           "stability_minutes": "Wait before recommending (min)",
-          "soft_outdoor_threshold_c": "Outdoor comfort threshold",
           "co2_enabled": "Consider CO₂ in recommendations",
           "co2_entity_id": "Home CO₂ sensor",
           "co2_threshold_ppm": "CO₂ threshold (ppm)"
@@ -419,7 +398,6 @@
         "data_description": {
           "target_temperature_c": "Enter the comfort temperature in {temperature_unit}.",
           "target_humidity_percent": "Enter the indoor comfort humidity.",
-          "soft_outdoor_threshold_c": "Enter the outdoor comfort threshold in {temperature_unit}.",
           "co2_threshold_ppm": "Set the level at which VentWise starts prioritizing fresh air.",
           "stability_minutes": "Set how long the recommendation must remain unchanged."
         }
@@ -503,8 +481,6 @@
           "target_temperature_c_override": "Room comfort temperature override",
           "target_humidity_percent_override_enabled": "Enable room humidity override",
           "target_humidity_percent_override": "Room comfort humidity override (%)",
-          "action_change_hold_minutes": "Wait before reversing advice (minutes)",
-          "action_lockout_minutes": "Keep room advice for (minutes)",
           "enabled": "Enable this room",
           "co2_enabled": "Use CO₂ for this room"
         },
@@ -517,8 +493,6 @@
           "target_temperature_c_override": "Optional. Use this room-specific comfort temperature instead of the global one.",
           "target_humidity_percent_override_enabled": "Turn this on if you want VentWise to use a room-specific comfort humidity.",
           "target_humidity_percent_override": "Optional. Use this room-specific comfort humidity percentage instead of the global one.",
-          "action_change_hold_minutes": "Wait this long before changing an open recommendation into a close recommendation, or the reverse.",
-          "action_lockout_minutes": "After an open or close recommendation, prevent an opposite recommendation for this long. Urgent safety closures are never delayed.",
           "enabled": "Turn this off if you do not want VentWise to consider this room.",
           "co2_enabled": "Use the selected CO₂ sensor for this room."
         }
@@ -535,8 +509,6 @@
           "window_sensor_inverted_entity_ids": "Invert selected contact states",
           "target_temperature_c_override": "Room comfort temperature override",
           "target_humidity_percent_override": "Room comfort humidity override (%)",
-          "action_change_hold_minutes": "Wait before reversing advice (minutes)",
-          "action_lockout_minutes": "Keep room advice for (minutes)",
           "target_temperature_c_override_enabled": "Enable room temperature override",
           "target_humidity_percent_override_enabled": "Enable room humidity override",
           "enabled": "Enable this room",
@@ -549,8 +521,6 @@
           "co2_entity_id": "Optional. Pick the room CO₂ sensor.",
           "target_temperature_c_override": "Optional. Use this room-specific comfort temperature instead of the global one.",
           "target_humidity_percent_override": "Optional. Use this room-specific comfort humidity percentage instead of the global one.",
-          "action_change_hold_minutes": "Wait this long before changing an open recommendation into a close recommendation, or the reverse.",
-          "action_lockout_minutes": "After an open or close recommendation, prevent an opposite recommendation for this long. Urgent safety closures are never delayed.",
           "target_temperature_c_override_enabled": "Turn this on if you want VentWise to use a room-specific comfort temperature.",
           "target_humidity_percent_override_enabled": "Turn this on if you want VentWise to use a room-specific comfort humidity.",
           "enabled": "Turn this off if you do not want VentWise to consider this room.",
@@ -571,8 +541,6 @@
           "target_temperature_c_override": "Room comfort temperature override",
           "target_humidity_percent_override_enabled": "Enable room humidity override",
           "target_humidity_percent_override": "Room comfort humidity override (%)",
-          "action_change_hold_minutes": "Wait before reversing advice (minutes)",
-          "action_lockout_minutes": "Keep room advice for (minutes)",
           "enabled": "Enable this room",
           "co2_enabled": "Use CO₂ for this room"
         },
@@ -585,8 +553,6 @@
           "target_temperature_c_override": "Optional. Use this area-specific comfort temperature instead of the global one.",
           "target_humidity_percent_override_enabled": "Turn this on if you want VentWise to use an area-specific comfort humidity.",
           "target_humidity_percent_override": "Optional. Use this area-specific comfort humidity percentage instead of the global one.",
-          "action_change_hold_minutes": "Wait this long before changing an open recommendation into a close recommendation, or the reverse.",
-          "action_lockout_minutes": "After an open or close recommendation, prevent an opposite recommendation for this long. Urgent safety closures are never delayed.",
           "enabled": "Turn this off if you do not want VentWise to consider this area.",
           "co2_enabled": "Use the selected CO₂ sensor for this area."
         }
@@ -603,8 +569,6 @@
           "window_sensor_inverted_entity_ids": "Invert selected contact states",
           "target_temperature_c_override": "Room comfort temperature override",
           "target_humidity_percent_override": "Room comfort humidity override (%)",
-          "action_change_hold_minutes": "Wait before reversing advice (minutes)",
-          "action_lockout_minutes": "Keep room advice for (minutes)",
           "target_temperature_c_override_enabled": "Enable room temperature override",
           "target_humidity_percent_override_enabled": "Enable room humidity override",
           "enabled": "Enable this room",
@@ -617,8 +581,6 @@
           "co2_entity_id": "Optional. Pick the CO₂ sensor for this area.",
           "target_temperature_c_override": "Optional. Use this area-specific comfort temperature instead of the global one.",
           "target_humidity_percent_override": "Optional. Use this area-specific comfort humidity percentage instead of the global one.",
-          "action_change_hold_minutes": "Wait this long before changing an open recommendation into a close recommendation, or the reverse.",
-          "action_lockout_minutes": "After an open or close recommendation, prevent an opposite recommendation for this long. Urgent safety closures are never delayed.",
           "target_temperature_c_override_enabled": "Turn this on if you want VentWise to use an area-specific comfort temperature.",
           "target_humidity_percent_override_enabled": "Turn this on if you want VentWise to use an area-specific comfort humidity.",
           "enabled": "Turn this off if you do not want VentWise to consider this area.",
@@ -729,9 +691,6 @@
       }
     },
     "sensor": {
-      "core_recommendation": {
-        "name": "Calculated recommendation"
-      },
       "co2_status": {
         "name": "Indoor CO₂ status",
         "state": {
@@ -740,9 +699,6 @@
           "not_configured": "Not configured",
           "unavailable": "Sensor unavailable"
         }
-      },
-      "ventilation_score": {
-        "name": "Score - Ventilation"
       },
       "co2": {
         "name": "Air quality - Indoor CO₂",
@@ -850,9 +806,6 @@
           "unknown": "Unknown"
         }
       },
-      "recommendation_score": {
-        "name": "Score - Recommendation"
-      },
       "recommendation_reason": {
         "name": "Recommendation - Reason"
       },
@@ -864,6 +817,9 @@
       },
       "indoor_humidity": {
         "name": "Humidity - Indoor"
+      },
+      "core_recommendation": {
+        "name": "Core recommendation"
       }
     },
     "switch": {

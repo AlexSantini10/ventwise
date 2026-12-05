@@ -12,7 +12,6 @@ The evaluator accepts a JSON object with:
 
 - `evaluated_at`: ISO-8601 timestamp;
 - `config`: fields from `DecisionConfig`;
-- `context`: persisted per-room guardrail state (delivery settings remain HA-only);
 - `rooms`: normalized observations and room targets;
 - `outdoor`: normalized outdoor observations and safety configuration.
 
@@ -31,20 +30,17 @@ Get-Content scenario.json | python -m ventwise_core
 ```
 
 The output is stable JSON containing `schema_version`, `config`,
-`normalized_input`, and the complete `core_result`. Schema v2 makes window
-state and guardrails explicit core inputs and returns updated guardrail state.
-Readers remain compatible with v1 input documents. Localized presentation
-strings are not part of the comparison contract.
+`normalized_input`, and independent `room_results`. The current schema is
+`ventwise.rules.v1`. Localized presentation strings are not part of the
+comparison contract.
 
-Each room result also exposes structured `option_evaluations` for `open`,
-`ventilate`, `close`, and `none`. The legacy `trace` and `candidate_scores`
-fields remain available for existing consumers. Each option evaluation also
-contains its explicit baseline assessment, heuristic impact estimate, and
-objective contributions.
+Each room result exposes exactly one environmental action (`open`,
+`ventilate`, `close`, or `none`), ordered reason codes, independent rule
+assessments, and input-quality information. No scores, ranked candidates, or
+aggregate action are produced.
 
 Home Assistant diagnostics expose the same normalized snapshot and core
-result, together with `delivered_result` and explicit delivery
-transformations. Recommendation summaries and sensors project `core_result`
-directly. Quiet hours, cooldown, channel availability, and stability filter
-notifications only. Parity is compared between standalone and Home Assistant
-`core_result`, not between core evaluation and notification delivery.
+result, together with per-room `delivered_result`. Quiet hours, cooldown,
+channel availability, and stability filter notifications only. Parity is
+compared between standalone and Home Assistant room results, not between core
+evaluation and notification delivery.

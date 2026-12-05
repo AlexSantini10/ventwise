@@ -149,8 +149,6 @@
           "co2_enabled": "Usa la CO₂ per questa stanza",
           "window_sensor_entity_ids": "Contatti finestre",
           "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
-          "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
-          "action_lockout_minutes": "Mantieni il consiglio della stanza per (minuti)",
           "target_humidity_percent_override": "Override umidità di comfort (%) stanza"
         },
         "data_description": {
@@ -163,8 +161,6 @@
           "humidity_entity_id": "Facoltativo. Seleziona il sensore dell'umidità della stanza.",
           "co2_entity_id": "Facoltativo. Seleziona il sensore CO₂ della stanza.",
           "co2_enabled": "Usa il sensore CO₂ selezionato per questa stanza.",
-          "action_change_hold_minutes": "Attendi questo tempo prima di cambiare un consiglio da apri a chiudi, o viceversa.",
-          "action_lockout_minutes": "Dopo un consiglio di apertura o chiusura, impedisce il consiglio opposto per questo tempo. Le chiusure urgenti non vengono ritardate.",
           "target_humidity_percent_override": "Facoltativo. Usa una percentuale di umidità di comfort specifica per questa stanza invece di quella globale."
         }
       },
@@ -184,8 +180,6 @@
           "co2_enabled": "Usa la CO₂ per questa stanza",
           "window_sensor_entity_ids": "Contatti finestre",
           "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
-          "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
-          "action_lockout_minutes": "Mantieni il consiglio della stanza per (minuti)",
           "target_temperature_c_override_enabled": "Abilita override temperatura stanza",
           "target_humidity_percent_override_enabled": "Abilita override umidità stanza",
           "target_humidity_percent_override": "Override umidità di comfort (%) stanza"
@@ -198,8 +192,6 @@
           "humidity_entity_id": "Facoltativo. Seleziona il sensore dell'umidità della stanza.",
           "co2_entity_id": "Facoltativo. Seleziona il sensore CO₂ della stanza.",
           "co2_enabled": "Usa il sensore CO₂ selezionato per questa stanza.",
-          "action_change_hold_minutes": "Attendi questo tempo prima di cambiare un consiglio da apri a chiudi, o viceversa.",
-          "action_lockout_minutes": "Dopo un consiglio di apertura o chiusura, impedisce il consiglio opposto per questo tempo. Le chiusure urgenti non vengono ritardate.",
           "target_temperature_c_override_enabled": "Attiva questa opzione se vuoi che VentWise usi una temperatura di comfort specifica per questa stanza.",
           "target_humidity_percent_override_enabled": "Attiva questa opzione se vuoi che VentWise usi un'umidità di comfort specifica per questa stanza.",
           "target_humidity_percent_override": "Facoltativo. Usa una percentuale di umidità di comfort specifica per questa stanza invece di quella globale."
@@ -223,8 +215,6 @@
           "co2_enabled": "Usa la CO₂ per questa area",
           "window_sensor_entity_ids": "Contatti finestre",
           "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
-          "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
-          "action_lockout_minutes": "Mantieni il consiglio della stanza per (minuti)",
           "target_humidity_percent_override": "Override umidità di comfort (%) stanza"
         },
         "data_description": {
@@ -237,8 +227,6 @@
           "humidity_entity_id": "Facoltativo. Seleziona il sensore dell'umidità di questa area.",
           "co2_entity_id": "Facoltativo. Seleziona il sensore CO₂ di questa area.",
           "co2_enabled": "Usa il sensore CO₂ selezionato per questa area.",
-          "action_change_hold_minutes": "Attendi questo tempo prima di cambiare un consiglio da apri a chiudi, o viceversa.",
-          "action_lockout_minutes": "Dopo un consiglio di apertura o chiusura, impedisce il consiglio opposto per questo tempo. Le chiusure urgenti non vengono ritardate.",
           "target_humidity_percent_override": "Facoltativo. Usa una percentuale di umidità di comfort specifica per questa area invece di quella globale."
         }
       },
@@ -258,8 +246,6 @@
           "co2_enabled": "Usa la CO₂ per questa area",
           "window_sensor_entity_ids": "Contatti finestre",
           "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
-          "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
-          "action_lockout_minutes": "Mantieni il consiglio della stanza per (minuti)",
           "target_temperature_c_override_enabled": "Usa override temperatura di comfort stanza",
           "target_humidity_percent_override_enabled": "Usa override umidità di comfort stanza",
           "target_humidity_percent_override": "Override umidità di comfort (%) stanza"
@@ -272,8 +258,6 @@
           "humidity_entity_id": "Facoltativo. Seleziona il sensore dell'umidità di questa area.",
           "co2_entity_id": "Facoltativo. Seleziona il sensore CO₂ di questa area.",
           "co2_enabled": "Usa il sensore CO₂ selezionato per questa area.",
-          "action_change_hold_minutes": "Attendi questo tempo prima di cambiare un consiglio da apri a chiudi, o viceversa.",
-          "action_lockout_minutes": "Dopo un consiglio di apertura o chiusura, impedisce il consiglio opposto per questo tempo. Le chiusure urgenti non vengono ritardate.",
           "target_temperature_c_override_enabled": "Attiva questa opzione se vuoi che VentWise usi una temperatura di comfort specifica per questa area.",
           "target_humidity_percent_override_enabled": "Attiva questa opzione se vuoi che VentWise usi un'umidità di comfort specifica per questa area.",
           "target_humidity_percent_override": "Facoltativo. Usa una percentuale di umidità di comfort specifica per questa area invece di quella globale."
@@ -329,7 +313,6 @@
           "co2_enabled": "Considera CO₂ nelle raccomandazioni",
           "co2_entity_id": "Sensore CO₂ della casa",
           "co2_threshold_ppm": "Soglia per ventilare (ppm CO₂)",
-          "soft_outdoor_threshold_c": "Soglia di comfort esterna",
           "cooldown_minutes": "Pausa notifiche per stanza (minuti)",
           "safety_bypass_quiet_hours": "Consenti le notifiche di sicurezza durante la fascia silenziosa",
           "outdoor_temperature_override": "Usa temperatura esterna manuale",
@@ -352,7 +335,6 @@
           "co2_enabled": "Consigliato se è disponibile un sensore CO₂. Dà priorità al ricambio quando il CO₂ è alto.",
           "co2_entity_id": "Sensore CO₂ predefinito per le stanze senza un proprio sensore.",
           "co2_threshold_ppm": "Sopra questo valore VentWise richiede VENTILATE, salvo condizioni di sicurezza.",
-          "soft_outdoor_threshold_c": "Sopra questa temperatura esterna aprire le finestre è meno utile.",
           "cooldown_minutes": "Per quanto tempo VentWise aspetta prima di inviare una raccomandazione aggiornata per ciascuna stanza. Le raccomandazioni identiche restano soppresse.",
           "safety_bypass_quiet_hours": "Se abilitato, le notifiche di sicurezza urgenti possono essere inviate durante la fascia silenziosa. Stabilità, cooldown e deduplicazione restano applicati.",
           "outdoor_temperature_override": "Usa l'entità manuale sotto invece del forecast meteo.",
@@ -394,12 +376,10 @@
         "description": "Rifinisci i valori di comfort usati da VentWise.",
         "data": {
           "auto_comfort_temperature": "Usa un target di comfort adattivo al clima",
-          "soft_outdoor_threshold_c": "Soglia di comfort esterna",
           "cooldown_minutes": "Pausa notifiche (minuti)"
         },
         "data_description": {
           "auto_comfort_temperature": "Usa la tua temperatura di comfort come base e la corregge gradualmente in base alla temperatura esterna percepita. Lo scostamento è limitato a ±2 °C nel range domestico di sicurezza 18–26 °C. I sensori della stanza determinano il consiglio, ma non spostano il target. Non controlla termostato o HVAC.",
-          "soft_outdoor_threshold_c": "Sopra questa temperatura esterna aprire le finestre è meno utile.",
           "cooldown_minutes": "Per quanto tempo VentWise aspetta prima di inviare una notifica aggiornata. Le raccomandazioni identiche restano soppresse."
         }
       },
@@ -411,7 +391,6 @@
           "auto_comfort_temperature": "Adatta automaticamente la temperatura di comfort",
           "target_humidity_percent": "Umidità di comfort",
           "stability_minutes": "Attesa prima della raccomandazione (minuti)",
-          "soft_outdoor_threshold_c": "Soglia di comfort esterna",
           "co2_enabled": "Considera il CO₂ nelle raccomandazioni",
           "co2_entity_id": "Sensore CO₂ domestico",
           "co2_threshold_ppm": "Soglia CO₂ (ppm)"
@@ -419,7 +398,6 @@
         "data_description": {
           "target_temperature_c": "Inserisci la temperatura di comfort in {temperature_unit}.",
           "target_humidity_percent": "Imposta l’umidità di comfort interna.",
-          "soft_outdoor_threshold_c": "Inserisci la soglia di comfort esterna in {temperature_unit}.",
           "co2_threshold_ppm": "Imposta la soglia oltre la quale VentWise considera prioritario il ricambio d’aria.",
           "stability_minutes": "Imposta per quanto tempo la raccomandazione deve restare invariata."
         }
@@ -503,8 +481,6 @@
           "target_temperature_c_override": "Override temperatura di comfort stanza",
           "target_humidity_percent_override_enabled": "Usa override umidità di comfort stanza",
           "target_humidity_percent_override": "Override umidità di comfort (%) stanza",
-          "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
-          "action_lockout_minutes": "Mantieni il consiglio della stanza per (minuti)",
           "enabled": "Abilita questa stanza",
           "co2_enabled": "Usa la CO₂ per questa stanza"
         },
@@ -517,8 +493,6 @@
           "target_temperature_c_override": "Facoltativo. Usa una temperatura di comfort specifica per questa stanza invece di quella globale.",
           "target_humidity_percent_override_enabled": "Attiva questa opzione se vuoi che VentWise usi un'umidità di comfort specifica per questa stanza.",
           "target_humidity_percent_override": "Facoltativo. Usa una percentuale di umidità di comfort specifica per questa stanza invece di quella globale.",
-          "action_change_hold_minutes": "Attendi questo tempo prima di cambiare un consiglio da apri a chiudi, o viceversa.",
-          "action_lockout_minutes": "Dopo un consiglio di apertura o chiusura, impedisce il consiglio opposto per questo tempo. Le chiusure urgenti non vengono ritardate.",
           "enabled": "Disattiva questa opzione se non vuoi che VentWise consideri questa stanza.",
           "co2_enabled": "Usa il sensore CO₂ selezionato per questa stanza."
         }
@@ -535,8 +509,6 @@
           "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
           "target_temperature_c_override": "Override temperatura di comfort stanza",
           "target_humidity_percent_override": "Override umidità di comfort (%) stanza",
-          "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
-          "action_lockout_minutes": "Mantieni il consiglio della stanza per (minuti)",
           "target_temperature_c_override_enabled": "Usa override temperatura di comfort stanza",
           "target_humidity_percent_override_enabled": "Usa override umidità di comfort stanza",
           "enabled": "Abilita questa stanza",
@@ -549,8 +521,6 @@
           "co2_entity_id": "Facoltativo. Seleziona il sensore CO₂ della stanza.",
           "target_temperature_c_override": "Facoltativo. Usa una temperatura di comfort specifica per questa stanza invece di quella globale.",
           "target_humidity_percent_override": "Facoltativo. Usa una percentuale di umidità di comfort specifica per questa stanza invece di quella globale.",
-          "action_change_hold_minutes": "Attendi questo tempo prima di cambiare un consiglio da apri a chiudi, o viceversa.",
-          "action_lockout_minutes": "Dopo un consiglio di apertura o chiusura, impedisce il consiglio opposto per questo tempo. Le chiusure urgenti non vengono ritardate.",
           "target_temperature_c_override_enabled": "Attiva questa opzione se vuoi che VentWise usi una temperatura di comfort specifica per questa stanza.",
           "target_humidity_percent_override_enabled": "Attiva questa opzione se vuoi che VentWise usi un'umidità di comfort specifica per questa stanza.",
           "enabled": "Disattiva questa opzione se non vuoi che VentWise consideri questa stanza.",
@@ -571,8 +541,6 @@
           "target_temperature_c_override": "Override temperatura di comfort stanza",
           "target_humidity_percent_override_enabled": "Usa override umidità di comfort stanza",
           "target_humidity_percent_override": "Override umidità di comfort (%) stanza",
-          "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
-          "action_lockout_minutes": "Mantieni il consiglio della stanza per (minuti)",
           "enabled": "Includi questa stanza",
           "co2_enabled": "Usa la CO₂ per questa area"
         },
@@ -585,8 +553,6 @@
           "target_temperature_c_override": "Facoltativo. Usa una temperatura di comfort specifica per questa area invece di quella globale.",
           "target_humidity_percent_override_enabled": "Attiva questa opzione se vuoi che VentWise usi un'umidità di comfort specifica per questa area.",
           "target_humidity_percent_override": "Facoltativo. Usa una percentuale di umidità di comfort specifica per questa area invece di quella globale.",
-          "action_change_hold_minutes": "Attendi questo tempo prima di cambiare un consiglio da apri a chiudi, o viceversa.",
-          "action_lockout_minutes": "Dopo un consiglio di apertura o chiusura, impedisce il consiglio opposto per questo tempo. Le chiusure urgenti non vengono ritardate.",
           "enabled": "Disattiva questa opzione se non vuoi che VentWise consideri questa area.",
           "co2_enabled": "Usa il sensore CO₂ selezionato per questa area."
         }
@@ -603,8 +569,6 @@
           "window_sensor_inverted_entity_ids": "Inverti gli stati dei contatti selezionati",
           "target_temperature_c_override": "Override temperatura di comfort stanza",
           "target_humidity_percent_override": "Override umidità di comfort (%) stanza",
-          "action_change_hold_minutes": "Attesa prima di invertire il consiglio (minuti)",
-          "action_lockout_minutes": "Mantieni il consiglio della stanza per (minuti)",
           "target_temperature_c_override_enabled": "Usa override temperatura di comfort stanza",
           "target_humidity_percent_override_enabled": "Usa override umidità di comfort stanza",
           "enabled": "Includi questa stanza",
@@ -617,8 +581,6 @@
           "co2_entity_id": "Facoltativo. Seleziona il sensore CO₂ di questa area.",
           "target_temperature_c_override": "Facoltativo. Usa una temperatura di comfort specifica per questa area invece di quella globale.",
           "target_humidity_percent_override": "Facoltativo. Usa una percentuale di umidità di comfort specifica per questa area invece di quella globale.",
-          "action_change_hold_minutes": "Attendi questo tempo prima di cambiare un consiglio da apri a chiudi, o viceversa.",
-          "action_lockout_minutes": "Dopo un consiglio di apertura o chiusura, impedisce il consiglio opposto per questo tempo. Le chiusure urgenti non vengono ritardate.",
           "target_temperature_c_override_enabled": "Attiva questa opzione se vuoi che VentWise usi una temperatura di comfort specifica per questa area.",
           "target_humidity_percent_override_enabled": "Attiva questa opzione se vuoi che VentWise usi un'umidità di comfort specifica per questa area.",
           "enabled": "Disattiva questa opzione se non vuoi che VentWise consideri questa area.",
@@ -729,9 +691,6 @@
       }
     },
     "sensor": {
-      "core_recommendation": {
-        "name": "Raccomandazione calcolata"
-      },
       "co2_status": {
         "name": "Stato CO₂ interna",
         "state": {
@@ -740,9 +699,6 @@
           "not_configured": "Non configurata",
           "unavailable": "Sensore non disponibile"
         }
-      },
-      "ventilation_score": {
-        "name": "Punteggio - Ventilazione"
       },
       "co2": {
         "name": "Qualità aria - CO₂ interna",
@@ -850,9 +806,6 @@
           "unknown": "Sconosciuto"
         }
       },
-      "recommendation_score": {
-        "name": "Punteggio - Raccomandazione"
-      },
       "recommendation_reason": {
         "name": "Raccomandazione - Motivo"
       },
@@ -864,6 +817,9 @@
       },
       "indoor_humidity": {
         "name": "Umidità - Interna"
+      },
+      "core_recommendation": {
+        "name": "Consiglio principale"
       }
     },
     "switch": {

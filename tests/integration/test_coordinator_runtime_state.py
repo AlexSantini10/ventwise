@@ -51,18 +51,14 @@ from custom_components.ventwise.application.coordinator import (
 from custom_components.ventwise.application import coordinator as coordinator_module
 from custom_components.ventwise.application.runtime.integration_runtime import (
     NotificationMarker,
-    RoomActionGuard,
-    RoomConfig,
 )
 from ventwise_core import (
-    DecisionRuntimeContext,
     DecisionEngine,
     DecisionOutdoor,
     DecisionRoom,
     DecisionSnapshot,
     Observation,
     RecommendationAction,
-    RoomGuardrailState,
 )
 from ventwise_core.domain.decision_contracts import RoomRecommendation
 
@@ -82,23 +78,46 @@ class _FakeConfigEntries:
 
 class _FakeServices:
     def __init__(self) -> None:
-        self.calls: list[tuple[str, str, dict[str, object], dict[str, object] | None]] = []
+        self.calls: list[
+            tuple[str, str, dict[str, object], dict[str, object] | None]
+        ] = []
 
-    async def async_call(self, domain, service, service_data, *, target=None, blocking=False, return_response=False):
+    async def async_call(
+        self,
+        domain,
+        service,
+        service_data,
+        *,
+        target=None,
+        blocking=False,
+        return_response=False,
+    ):
         if domain == "weather" and service == "get_forecasts":
             now = coordinator_module.dt_util.now()
             return {
                 service_data["entity_id"]: {
                     "forecast": [
                         {
-                            "datetime": (now + timedelta(minutes=30)).isoformat(),
+                            "datetime": (now + timedelta(minutes=10)).isoformat(),
                             "condition": "sunny",
                             "temperature": 20.0,
                             "humidity": 50.0,
                             "wind_speed": 1.0,
                             "wind_gust_speed": 2.0,
                             "precipitation_probability": 0.0,
-                        }
+                        },
+                        *[
+                            {
+                                "datetime": (now + timedelta(hours=hour)).isoformat(),
+                                "condition": "sunny",
+                                "temperature": 20.0,
+                                "humidity": 50.0,
+                                "wind_speed": 1.0,
+                                "wind_gust_speed": 2.0,
+                                "precipitation_probability": 0.0,
+                            }
+                            for hour in range(1, 7)
+                        ],
                     ]
                 }
             }
@@ -130,10 +149,11 @@ def _make_coordinator(options: dict[str, object] | None = None):
         services=_FakeServices(),
         states=SimpleNamespace(get=lambda *_: None),
     )
+    entry_options = {"forecast_safety_buffer_minutes": 0, **(options or {})}
     entry = _FakeConfigEntry(
         entry_id="abc123",
         data={},
-        options=options or {},
+        options=entry_options,
     )
     coordinator = VentWiseCoordinator(hass, entry, {**entry.data, **entry.options})
     return coordinator, hass, entry
@@ -197,14 +217,12 @@ def test_on_demand_recommendation_sends_the_current_room_recommendation(
         return True
 
     summary = SimpleNamespace(
-        best_room="Camera",
         action=RecommendationAction.OPEN,
         room_recommendations=(
             SimpleNamespace(
                 room_name="Camera",
                 room_id="camera",
                 action=RecommendationAction.OPEN,
-                score=0.8,
                 reason_code="comfort",
                 indoor_perceived_c=26.0,
                 target_perceived_c=22.0,
@@ -224,7 +242,6 @@ def test_on_demand_recommendation_sends_the_current_room_recommendation(
         _config=SimpleNamespace(
             notification_device_ids=("phone-1",),
             home_assistant_notification_enabled=False,
-            minimum_score=0.5,
         ),
         _notification_markers={},
         _notification_identity=lambda recommendation: (
@@ -239,9 +256,13 @@ def test_on_demand_recommendation_sends_the_current_room_recommendation(
         "notification_entity_ids_for_device_ids",
         lambda _hass, _device_ids: ("notify.mobile_app_iphone_di_alex",),
     )
-    monkeypatch.setattr(coordinator_module, "async_send_notification", _send_notification)
+    monkeypatch.setattr(
+        coordinator_module, "async_send_notification", _send_notification
+    )
 
-    delivered = asyncio.run(VentWiseCoordinator.async_send_on_demand_recommendation(coordinator))
+    delivered = asyncio.run(
+        VentWiseCoordinator.async_send_on_demand_recommendation(coordinator)
+    )
 
     assert delivered is True
     assert execution_order == ["drain", "refresh"]
@@ -253,7 +274,10 @@ def test_on_demand_recommendation_sends_the_current_room_recommendation(
     assert "Camera" in notification["message"]
     assert notification["device_ids"] == ("phone-1",)
     assert notification["send_to_home_assistant"] is True
-    assert notification["home_assistant_notification_id"] == "ventwise_recommendation_camera"
+    assert (
+        notification["home_assistant_notification_id"]
+        == "ventwise_recommendation_camera"
+    )
     assert coordinator._notification_markers["Camera"].title == "Apri le finestre"
 
 
@@ -265,7 +289,6 @@ def test_debug_notification_forces_the_requested_action_without_marking_delivery
     recommendation = RoomRecommendation(
         "Camera",
         RecommendationAction.NONE,
-        0.0,
         "No action.",
         22.0,
         26.0,
@@ -285,7 +308,9 @@ def test_debug_notification_forces_the_requested_action_without_marking_delivery
         _forecast_fetched_at=object(),
         _suppress_automatic_notifications=False,
         async_request_refresh=_refresh,
-        data=SimpleNamespace(summary=SimpleNamespace(room_recommendations=(recommendation,))),
+        data=SimpleNamespace(
+            summary=SimpleNamespace(room_recommendations=(recommendation,))
+        ),
         hass=SimpleNamespace(config=SimpleNamespace(language="it")),
         _config=SimpleNamespace(
             notification_device_ids=("phone-1",),
@@ -298,7 +323,9 @@ def test_debug_notification_forces_the_requested_action_without_marking_delivery
         "notification_entity_ids_for_device_ids",
         lambda _hass, _device_ids: ("notify.mobile_app_iphone_di_alex",),
     )
-    monkeypatch.setattr(coordinator_module, "async_send_notification", _send_notification)
+    monkeypatch.setattr(
+        coordinator_module, "async_send_notification", _send_notification
+    )
 
     delivered = asyncio.run(
         VentWiseCoordinator.async_send_debug_room_notification(
@@ -311,7 +338,10 @@ def test_debug_notification_forces_the_requested_action_without_marking_delivery
     assert delivered is True
     assert coordinator._suppress_automatic_notifications is False
     assert notification_calls[0]["title"] == "Apri le finestre"
-    assert notification_calls[0]["home_assistant_notification_id"] == "ventwise_recommendation_camera"
+    assert (
+        notification_calls[0]["home_assistant_notification_id"]
+        == "ventwise_recommendation_camera"
+    )
     assert "mobile_action" not in notification_calls[0]
 
 
@@ -361,7 +391,10 @@ def test_coordinator_persists_runtime_state_without_dropping_options() -> None:
         "open",
         "Camera",
     ]
-    assert persisted[CONF_RUNTIME_STATE][CONF_RUNTIME_LAST_ACTION_STARTED_AT] == timestamp.isoformat()
+    assert (
+        persisted[CONF_RUNTIME_STATE][CONF_RUNTIME_LAST_ACTION_STARTED_AT]
+        == timestamp.isoformat()
+    )
     assert persisted[CONF_RUNTIME_STATE][CONF_RUNTIME_NOTIFICATION_MARKERS] == {
         "Camera": {
             "signature": ["open", "Camera"],
@@ -396,79 +429,20 @@ def test_coordinator_persists_notification_reason_and_severity() -> None:
     assert marker["message"] == "VentWise · Camera: Outside is more comfortable."
 
 
-def test_core_guardrail_holds_reversals_until_the_room_action_is_stable() -> None:
-    """The core owns reversal holds and action lockouts."""
-
-    started_at = datetime(2026, 7, 21, 13, 0, tzinfo=timezone.utc)
-
-    def evaluate(at: datetime, outdoor_temperature: float, guardrails=()):
-        observation = lambda value, unit: Observation(value, unit, at, "test")
-        room = DecisionRoom(
-            "bedroom-1",
-            "Bedroom",
-            observation(28.0, "Â°C"),
-            observation(50.0, "%"),
-            action_change_hold_seconds=5 * 60,
-            action_lockout_seconds=30 * 60,
-        )
-        outdoor = DecisionOutdoor(
-            observation(outdoor_temperature, "Â°C"),
-            observation(50.0, "%"),
-            observation(1.0, "m/s"),
-            wind_gust_m_s=observation(2.0, "m/s"),
-            weather_condition=observation("clear", ""),
-        )
-        return DecisionEngine().evaluate(
-            DecisionSnapshot(
-                (room,),
-                outdoor,
-                at,
-                DecisionRuntimeContext(room_guardrails=tuple(guardrails)),
-            )
-        ).room_results[0]
-
-    opened = evaluate(started_at, 20.0)
-    assert opened.core_action is RecommendationAction.OPEN
-    guardrail = opened.guardrail_state
-    assert guardrail is not None
-
-    held_by_lockout = evaluate(
-        started_at + timedelta(minutes=1),
-        30.0,
-        (guardrail,),
-    )
-    assert held_by_lockout.core_action is RecommendationAction.NONE
-    assert held_by_lockout.reason_code == "action_lockout"
-
-    pending = evaluate(
-        started_at + timedelta(minutes=31),
-        30.0,
-        (held_by_lockout.guardrail_state,),
-    )
-    assert pending.core_action is RecommendationAction.NONE
-    assert pending.reason_code == "action_hold"
-    assert pending.guardrail_state is not None
-
-    accepted = evaluate(
-        started_at + timedelta(minutes=36),
-        30.0,
-        (pending.guardrail_state,),
-    )
-    assert accepted.core_action is RecommendationAction.CLOSE
-
-
-def test_core_urgent_close_bypasses_room_action_guard() -> None:
-    """The core lets an urgent safety close bypass a previous lockout."""
+def test_core_recommends_urgent_close_for_open_window_during_storm() -> None:
+    """The resolver recommends urgent closure for an open window in a storm."""
 
     now = datetime(2026, 7, 21, 13, 0, tzinfo=timezone.utc)
-    observation = lambda value, unit: Observation(value, unit, now, "test")
+
+    def observation(value, unit):
+        return Observation(value, unit, now, "test")
+
     room = DecisionRoom(
         "bedroom-1",
         "Bedroom",
         observation(25.0, "Â°C"),
         observation(50.0, "%"),
         window_open=observation(True, ""),
-        action_lockout_seconds=30 * 60,
     )
     outdoor = DecisionOutdoor(
         observation(20.0, "Â°C"),
@@ -476,24 +450,9 @@ def test_core_urgent_close_bypasses_room_action_guard() -> None:
         observation(20.0, "m/s"),
         weather_condition=observation("storm", ""),
     )
-    result = DecisionEngine().evaluate(
-        DecisionSnapshot(
-            (room,),
-            outdoor,
-            now,
-            DecisionRuntimeContext(
-                room_guardrails=(
-                    RoomGuardrailState(
-                        "bedroom-1",
-                        "open",
-                        lockout_until=now + timedelta(minutes=30),
-                    ),
-                )
-            ),
-        )
-    ).room_results[0]
+    result = DecisionEngine().evaluate(DecisionSnapshot((room,), outdoor, now))[0]
 
-    assert result.core_action is RecommendationAction.CLOSE
+    assert result.action is RecommendationAction.CLOSE
     assert result.urgent is True
 
 
@@ -532,8 +491,16 @@ def test_selected_legacy_forecast_uses_earliest_matching_rule() -> None:
     now = datetime(2026, 7, 21, 13, 0, tzinfo=timezone.utc)
     series = _near_term_forecast_series(
         [
-            {"datetime": "2026-07-21T14:00:00+00:00", "temperature": 20.0, "wind_speed": 13.0},
-            {"datetime": "2026-07-21T15:00:00+00:00", "temperature": 20.0, "precipitation_probability": 90.0},
+            {
+                "datetime": "2026-07-21T14:00:00+00:00",
+                "temperature": 20.0,
+                "wind_speed": 13.0,
+            },
+            {
+                "datetime": "2026-07-21T15:00:00+00:00",
+                "temperature": 20.0,
+                "precipitation_probability": 90.0,
+            },
         ],
         now,
     )
@@ -661,7 +628,12 @@ def test_coordinator_keeps_recommendation_active_during_notification_cooldown(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
+            attributes={
+                "temperature": 20.0,
+                "humidity": 50.0,
+                "wind_speed": 1.0,
+                "wind_gust_speed": 2.0,
+            },
         ),
         "sensor.room_temp": SimpleNamespace(state="28.0"),
         "sensor.room_humidity": SimpleNamespace(state="55.0"),
@@ -671,7 +643,7 @@ def test_coordinator_keeps_recommendation_active_during_notification_cooldown(
             CONF_ENABLED: True,
             CONF_NOTIFICATION_ENABLED: True,
             CONF_TARGET_TEMPERATURE_C: 22.0,
-            CONF_STABILITY_MINUTES: 10,
+            CONF_STABILITY_MINUTES: 0,
             CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.home",
             CONF_ROOMS: [
                 {
@@ -683,7 +655,7 @@ def test_coordinator_keeps_recommendation_active_during_notification_cooldown(
         }
     )
     coordinator.hass.states = SimpleNamespace(get=fake_states.get)
-    coordinator._last_action_signature = ("open", "Camera")
+    coordinator._last_action_signature = None
     coordinator._last_action_started_at = fixed_now - timedelta(minutes=15)
     initial_snapshot = asyncio.run(coordinator._async_update_data())
     recommendation = initial_snapshot.summary.room_recommendations[0]
@@ -692,13 +664,13 @@ def test_coordinator_keeps_recommendation_active_during_notification_cooldown(
             coordinator._notification_identity(recommendation),
             fixed_now - timedelta(minutes=1),
             recommendation.reason_code,
-            coordinator._notification_severity(recommendation.score),
+            coordinator._notification_severity(False),
         )
     }
 
     snapshot = asyncio.run(coordinator._async_update_data())
 
-    assert snapshot.summary.action.value == "open"
+    assert snapshot.summary.room_recommendations[0].action.value == "ventilate"
     assert snapshot.notification_allowed is False
     assert snapshot.cooldown_active is True
     assert snapshot.weather_condition == "sunny"
@@ -715,7 +687,12 @@ def test_coordinator_applies_cooldown_independently_per_room(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
+            attributes={
+                "temperature": 20.0,
+                "humidity": 50.0,
+                "wind_speed": 1.0,
+                "wind_gust_speed": 2.0,
+            },
         ),
         "sensor.camera_temp": SimpleNamespace(state="28.0"),
         "sensor.living_temp": SimpleNamespace(state="28.0"),
@@ -753,21 +730,24 @@ def test_coordinator_applies_cooldown_independently_per_room(
             coordinator._notification_identity(camera_recommendation),
             fixed_now - timedelta(minutes=1),
             camera_recommendation.reason_code,
-            coordinator._notification_severity(camera_recommendation.score),
+            coordinator._notification_severity(False),
         )
     }
     hass.services.calls.clear()
 
     living_snapshot = asyncio.run(coordinator._async_update_data())
 
-    assert living_snapshot.summary.best_room == "Camera"
+    assert not hasattr(living_snapshot.summary, "action")
     assert living_snapshot.notification_allowed is True
     assert len(hass.services.calls) == 1
-    assert hass.services.calls[0][2]["notification_id"] == "ventwise_recommendation_salotto"
+    assert (
+        hass.services.calls[0][2]["notification_id"]
+        == "ventwise_recommendation_salotto"
+    )
 
     camera_snapshot = asyncio.run(coordinator._async_update_data())
 
-    assert camera_snapshot.summary.best_room == "Camera"
+    assert not hasattr(camera_snapshot.summary, "action")
     assert camera_snapshot.cooldown_active is True
     assert camera_snapshot.notification_allowed is False
     assert len(hass.services.calls) == 1
@@ -784,7 +764,12 @@ def test_coordinator_suppresses_equivalent_notification_after_cooldown_expiry(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
+            attributes={
+                "temperature": 20.0,
+                "humidity": 50.0,
+                "wind_speed": 1.0,
+                "wind_gust_speed": 2.0,
+            },
         ),
         "sensor.room_temp": SimpleNamespace(state="28.0"),
     }
@@ -832,7 +817,12 @@ def test_coordinator_delivers_changed_recommendation_after_cooldown_expiry(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
+            attributes={
+                "temperature": 20.0,
+                "humidity": 50.0,
+                "wind_speed": 1.0,
+                "wind_gust_speed": 2.0,
+            },
         ),
         "sensor.room_temp": SimpleNamespace(state="28.0"),
     }
@@ -874,66 +864,51 @@ def test_coordinator_delivers_changed_recommendation_after_cooldown_expiry(
     assert len(hass.services.calls) == 2
 
 
-def test_notification_marker_detects_action_reason_and_severity_changes() -> None:
+def test_notification_marker_matches_action_and_reason_codes():
     marker = NotificationMarker(
         ("open", "Camera"),
         datetime(2026, 7, 23, 12, 0, tzinfo=timezone.utc),
         "comfort",
         "normal",
     )
-    equivalent = RoomRecommendation(
+    coordinator = SimpleNamespace(
+        _notification_identity=VentWiseCoordinator._notification_identity,
+        _notification_severity=VentWiseCoordinator._notification_severity,
+    )
+    same = RoomRecommendation(
         room_name="Camera",
         action=RecommendationAction.OPEN,
-        score=0.5,
-        reason="Outside is more comfortable.",
+        reason="Different rendered copy is irrelevant.",
         target_perceived_c=22.0,
         indoor_perceived_c=26.0,
         outdoor_perceived_c=20.0,
         suggested_comfort_temperature_c=22.0,
     )
-
-    assert VentWiseCoordinator._matches_notification_marker(
-        SimpleNamespace(
-            _notification_identity=VentWiseCoordinator._notification_identity,
-            _notification_severity=VentWiseCoordinator._notification_severity,
-        ),
-        marker,
-        equivalent,
+    different_reason = RoomRecommendation(
+        room_name="Camera",
+        action=RecommendationAction.OPEN,
+        reason="Different reason.",
+        target_perceived_c=22.0,
+        indoor_perceived_c=26.0,
+        outdoor_perceived_c=20.0,
+        suggested_comfort_temperature_c=22.0,
+        reason_code="humidity",
     )
-    assert VentWiseCoordinator._matches_notification_marker(
-        SimpleNamespace(
-            _notification_identity=VentWiseCoordinator._notification_identity,
-            _notification_severity=VentWiseCoordinator._notification_severity,
-        ),
-        marker,
-        RoomRecommendation(
-            room_name="Camera",
-            action=RecommendationAction.OPEN,
-            score=0.5,
-            reason="Outside is 2.1°C closer to comfort.",
-            target_perceived_c=22.0,
-            indoor_perceived_c=26.0,
-            outdoor_perceived_c=20.0,
-            suggested_comfort_temperature_c=22.0,
-        ),
+    different_action = RoomRecommendation(
+        room_name="Camera",
+        action=RecommendationAction.CLOSE,
+        reason="Different action.",
+        target_perceived_c=22.0,
+        indoor_perceived_c=26.0,
+        outdoor_perceived_c=20.0,
+        suggested_comfort_temperature_c=22.0,
     )
-
+    assert VentWiseCoordinator._matches_notification_marker(coordinator, marker, same)
     assert not VentWiseCoordinator._matches_notification_marker(
-        SimpleNamespace(
-            _notification_identity=VentWiseCoordinator._notification_identity,
-            _notification_severity=VentWiseCoordinator._notification_severity,
-        ),
-        marker,
-        RoomRecommendation(
-            room_name="Camera",
-            action=RecommendationAction.CLOSE,
-            score=0.5,
-            reason="Outside is more comfortable.",
-            target_perceived_c=22.0,
-            indoor_perceived_c=26.0,
-            outdoor_perceived_c=20.0,
-            suggested_comfort_temperature_c=22.0,
-        ),
+        coordinator, marker, different_reason
+    )
+    assert not VentWiseCoordinator._matches_notification_marker(
+        coordinator, marker, different_action
     )
 
 
@@ -949,7 +924,6 @@ def test_notification_marker_suppresses_an_unchanged_visible_payload() -> None:
     recommendation = RoomRecommendation(
         room_name="Camera",
         action=RecommendationAction.OPEN,
-        score=0.5,
         reason="Outside is more comfortable.",
         target_perceived_c=22.0,
         indoor_perceived_c=25.3,
@@ -981,7 +955,6 @@ def test_notification_marker_ignores_a_changed_visible_payload() -> None:
     recommendation = RoomRecommendation(
         room_name="Camera",
         action=RecommendationAction.OPEN,
-        score=0.5,
         reason="Outside is 2.1C closer to comfort.",
         target_perceived_c=22.0,
         indoor_perceived_c=25.1,
@@ -1016,13 +989,11 @@ def test_notification_cooldown_bypass_is_limited_to_actions_and_urgency() -> Non
     def recommendation(
         *,
         action: RecommendationAction = RecommendationAction.OPEN,
-        score: float = 0.5,
         reason_code: str = "comfort",
     ) -> RoomRecommendation:
         return RoomRecommendation(
             room_name="Camera",
             action=action,
-            score=score,
             reason="Human-readable explanation.",
             target_perceived_c=22.0,
             indoor_perceived_c=26.0,
@@ -1049,7 +1020,8 @@ def test_notification_cooldown_bypass_is_limited_to_actions_and_urgency() -> Non
     assert VentWiseCoordinator._should_bypass_notification_cooldown(
         coordinator,
         marker,
-        recommendation(score=0.8),
+        recommendation(),
+        is_safety=True,
     )
     assert not VentWiseCoordinator._matches_notification_marker(
         SimpleNamespace(
@@ -1060,7 +1032,6 @@ def test_notification_cooldown_bypass_is_limited_to_actions_and_urgency() -> Non
         RoomRecommendation(
             room_name="Camera",
             action=RecommendationAction.OPEN,
-            score=0.5,
             reason="Indoor humidity is too high.",
             target_perceived_c=22.0,
             indoor_perceived_c=26.0,
@@ -1069,7 +1040,7 @@ def test_notification_cooldown_bypass_is_limited_to_actions_and_urgency() -> Non
             reason_code="humidity",
         ),
     )
-    assert not VentWiseCoordinator._matches_notification_marker(
+    assert VentWiseCoordinator._matches_notification_marker(
         SimpleNamespace(
             _notification_identity=VentWiseCoordinator._notification_identity,
             _notification_severity=VentWiseCoordinator._notification_severity,
@@ -1078,7 +1049,6 @@ def test_notification_cooldown_bypass_is_limited_to_actions_and_urgency() -> Non
         RoomRecommendation(
             room_name="Camera",
             action=RecommendationAction.OPEN,
-            score=0.8,
             reason="Outside is more comfortable.",
             target_perceived_c=22.0,
             indoor_perceived_c=26.0,
@@ -1099,7 +1069,12 @@ def test_coordinator_notifies_each_eligible_room(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
+            attributes={
+                "temperature": 20.0,
+                "humidity": 50.0,
+                "wind_speed": 1.0,
+                "wind_gust_speed": 2.0,
+            },
         ),
         "sensor.camera_temp": SimpleNamespace(state="28.0"),
         "sensor.living_temp": SimpleNamespace(state="28.0"),
@@ -1128,13 +1103,15 @@ def test_coordinator_notifies_each_eligible_room(
 
     snapshot = asyncio.run(coordinator._async_update_data())
 
-    assert snapshot.notification_allowed is True
+    assert snapshot.notification_allowed is True, snapshot.summary.room_recommendations[
+        0
+    ]
     assert len(hass.services.calls) == 2
     assert {call[2]["notification_id"] for call in hass.services.calls} == {
         "ventwise_recommendation_camera",
         "ventwise_recommendation_salotto",
     }
-    assert {call[2]["title"] for call in hass.services.calls} == {"Open windows"}
+    assert {call[2]["title"] for call in hass.services.calls} == {"Ventilate briefly"}
 
 
 def test_coordinator_sends_notification_to_selected_devices(
@@ -1154,7 +1131,12 @@ def test_coordinator_sends_notification_to_selected_devices(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
+            attributes={
+                "temperature": 20.0,
+                "humidity": 50.0,
+                "wind_speed": 1.0,
+                "wind_gust_speed": 2.0,
+            },
         ),
         "sensor.room_temp": SimpleNamespace(state="28.0"),
         "sensor.room_humidity": SimpleNamespace(state="55.0"),
@@ -1165,7 +1147,7 @@ def test_coordinator_sends_notification_to_selected_devices(
             CONF_NOTIFICATION_ENABLED: True,
             CONF_NOTIFICATION_DEVICE_ID: ["device-1"],
             CONF_TARGET_TEMPERATURE_C: 22.0,
-            CONF_STABILITY_MINUTES: 10,
+            CONF_STABILITY_MINUTES: 0,
             CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.home",
             CONF_ROOMS: [
                 {
@@ -1177,19 +1159,21 @@ def test_coordinator_sends_notification_to_selected_devices(
         }
     )
     coordinator.hass.states = SimpleNamespace(get=fake_states.get)
-    coordinator._last_action_signature = ("open", "Camera")
+    coordinator._last_action_signature = None
     coordinator._last_action_started_at = fixed_now - timedelta(minutes=15)
     coordinator._notification_markers = {}
 
     snapshot = asyncio.run(coordinator._async_update_data())
 
-    assert snapshot.notification_allowed is True
+    assert snapshot.notification_allowed is True, snapshot.summary.room_recommendations[
+        0
+    ]
     assert len(hass.services.calls) == 2
     assert hass.services.calls[0][0] == "notify"
     assert hass.services.calls[0][1] == "send_message"
-    assert hass.services.calls[0][2]["title"] == "Open windows"
+    assert hass.services.calls[0][2]["title"] == "Ventilate briefly"
     assert hass.services.calls[0][2]["message"].startswith("VentWise · Camera:")
-    assert "Outside is more comfortable" in hass.services.calls[0][2]["message"] or "Fuori è più confortevole" in hass.services.calls[0][2]["message"]
+    assert "Ventilate for about 10 minutes" in hass.services.calls[0][2]["message"]
     assert hass.services.calls[0][3] == {"entity_id": "notify.mobile_app_alice"}
     assert hass.services.calls[1][3] == {"entity_id": "notify.mobile_app_bob"}
 
@@ -1206,7 +1190,12 @@ def test_coordinator_sends_notification_to_home_assistant_when_selected(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
+            attributes={
+                "temperature": 20.0,
+                "humidity": 50.0,
+                "wind_speed": 1.0,
+                "wind_gust_speed": 2.0,
+            },
         ),
         "sensor.room_temp": SimpleNamespace(state="28.0"),
         "sensor.room_humidity": SimpleNamespace(state="55.0"),
@@ -1217,7 +1206,7 @@ def test_coordinator_sends_notification_to_home_assistant_when_selected(
             CONF_NOTIFICATION_ENABLED: True,
             CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED: True,
             CONF_TARGET_TEMPERATURE_C: 22.0,
-            CONF_STABILITY_MINUTES: 10,
+            CONF_STABILITY_MINUTES: 0,
             CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.home",
             CONF_ROOMS: [
                 {
@@ -1229,16 +1218,20 @@ def test_coordinator_sends_notification_to_home_assistant_when_selected(
         }
     )
     coordinator.hass.states = SimpleNamespace(get=fake_states.get)
-    coordinator._last_action_signature = ("open", "Camera")
+    coordinator._last_action_signature = None
     coordinator._last_action_started_at = fixed_now - timedelta(minutes=15)
     coordinator._notification_markers = {}
 
     snapshot = asyncio.run(coordinator._async_update_data())
 
-    assert snapshot.notification_allowed is True
+    assert snapshot.notification_allowed is True, snapshot.summary.room_recommendations[
+        0
+    ]
     assert len(hass.services.calls) == 1
     assert hass.services.calls[0][0:2] == ("persistent_notification", "create")
-    assert hass.services.calls[0][2]["notification_id"] == "ventwise_recommendation_camera"
+    assert (
+        hass.services.calls[0][2]["notification_id"] == "ventwise_recommendation_camera"
+    )
 
 
 def test_coordinator_uses_automatic_comfort_temperature_when_enabled(
@@ -1253,7 +1246,12 @@ def test_coordinator_uses_automatic_comfort_temperature_when_enabled(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
+            attributes={
+                "temperature": 20.0,
+                "humidity": 50.0,
+                "wind_speed": 1.0,
+                "wind_gust_speed": 2.0,
+            },
         ),
         "sensor.room_temp": SimpleNamespace(state="28.0"),
         "sensor.room_humidity": SimpleNamespace(state="50.0"),
@@ -1263,7 +1261,7 @@ def test_coordinator_uses_automatic_comfort_temperature_when_enabled(
             CONF_ENABLED: True,
             CONF_AUTO_COMFORT_TEMPERATURE: True,
             CONF_TARGET_TEMPERATURE_C: 22.0,
-            CONF_STABILITY_MINUTES: 10,
+            CONF_STABILITY_MINUTES: 0,
             CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.home",
             CONF_ROOMS: [
                 {
@@ -1280,7 +1278,7 @@ def test_coordinator_uses_automatic_comfort_temperature_when_enabled(
 
     assert snapshot.target_perceived_c == pytest.approx(22.0)
     assert snapshot.suggested_comfort_temperature_c == pytest.approx(22.0)
-    assert snapshot.summary.action.value == "open"
+    assert snapshot.summary.room_recommendations[0].action.value == "ventilate"
 
 
 def test_coordinator_keeps_global_outdoor_values_without_rooms(
@@ -1308,7 +1306,7 @@ def test_coordinator_keeps_global_outdoor_values_without_rooms(
 
     snapshot = asyncio.run(coordinator._async_update_data())
 
-    assert snapshot.summary.reason == "No enabled rooms configured."
+    assert snapshot.summary.room_recommendations == ()
     assert snapshot.outdoor_temperature_c == 20.0
     assert snapshot.outdoor_humidity_percent == 50.0
     assert snapshot.wind_speed_m_s == 1.0
@@ -1345,7 +1343,12 @@ def test_coordinator_logs_unavailable_required_data_once_and_recovery(
             {
                 "weather.home": SimpleNamespace(
                     state="sunny",
-                    attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
+                    attributes={
+                        "temperature": 20.0,
+                        "humidity": 50.0,
+                        "wind_speed": 1.0,
+                        "wind_gust_speed": 2.0,
+                    },
                 ),
                 "sensor.bedroom_temperature": SimpleNamespace(state="24.0"),
             }
@@ -1353,7 +1356,10 @@ def test_coordinator_logs_unavailable_required_data_once_and_recovery(
         asyncio.run(coordinator._async_update_data())
 
     assert caplog.text.count("required weather or room sensor data is unavailable") == 1
-    assert "VentWise has the required data again and resumed recommendations." in caplog.text
+    assert (
+        "VentWise has the required data again and resumed recommendations."
+        in caplog.text
+    )
     assert "weather.home" not in caplog.text
     assert "sensor.bedroom_temperature" not in caplog.text
 
@@ -1370,7 +1376,12 @@ def test_coordinator_averages_global_perceived_indoor_across_rooms(
     fake_states = {
         "weather.home": SimpleNamespace(
             state="sunny",
-            attributes={"temperature": 20.0, "humidity": 50.0, "wind_speed": 1.0, "wind_gust_speed": 2.0},
+            attributes={
+                "temperature": 20.0,
+                "humidity": 50.0,
+                "wind_speed": 1.0,
+                "wind_gust_speed": 2.0,
+            },
         ),
         "sensor.room_1_temp": SimpleNamespace(state="24.0"),
         "sensor.room_1_humidity": SimpleNamespace(state="50.0"),

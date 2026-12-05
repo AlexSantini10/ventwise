@@ -32,7 +32,6 @@ from custom_components.ventwise.const import (
     CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS,
     CONF_STABILITY_MINUTES,
     CONF_TARGET_TEMPERATURE_C,
-    CONF_SOFT_OUTDOOR_THRESHOLD_C,
     CONF_SAFETY_SEVERE_WEATHER_MODE,
     CONF_SAFETY_RAIN_SNOW_MODE,
     CONF_SAFETY_WIND_MODE,
@@ -53,7 +52,6 @@ from custom_components.ventwise.application.runtime.integration_runtime import (
     room_target_temperature_c,
     room_co2_status,
     room_window_states,
-    gate_room_recommendations,
     state_to_bool,
     state_to_float,
 )
@@ -64,9 +62,10 @@ from custom_components.ventwise.const import (
     CONF_RUNTIME_LAST_NOTIFICATION_SIGNATURE,
     CONF_RUNTIME_LAST_NOTIFICATION_AT,
     CONF_RUNTIME_NOTIFICATION_MARKERS,
-    CONF_RUNTIME_ROOM_ACTION_GUARDS,
 )
-from custom_components.ventwise.application.runtime.integration_runtime import RuntimeSnapshot
+from custom_components.ventwise.application.runtime.integration_runtime import (
+    RuntimeSnapshot,
+)
 from ventwise_core import (
     ComfortObservation,
     ForecastObservation,
@@ -76,11 +75,6 @@ from ventwise_core import (
 )
 from ventwise_core import snapshot_from_dict, snapshot_to_dict
 from ventwise_core import DecisionEngine
-from ventwise_core.domain.decision_contracts import (
-    RecommendationAction,
-    RecommendationSummary,
-    RoomRecommendation,
-)
 
 
 def test_state_helpers_parse_values() -> None:
@@ -134,7 +128,12 @@ def test_current_weather_condition_keeps_source_timestamp_and_provenance() -> No
     states = {
         "weather.home": SimpleNamespace(
             state="rainy",
-            attributes={"temperature": 18.0, "humidity": 60.0, "wind_speed": 2.0, "wind_gust_speed": 3.0},
+            attributes={
+                "temperature": 18.0,
+                "humidity": 60.0,
+                "wind_speed": 2.0,
+                "wind_gust_speed": 3.0,
+            },
             last_updated=observed_at,
         ),
         "sensor.living_room_temperature": SimpleNamespace(
@@ -293,8 +292,12 @@ def test_build_room_profiles_uses_global_co2_for_rooms_without_local_sensor() ->
         }
     )
     states = {
-        "sensor.home_co2": SimpleNamespace(state="900", attributes={"unit_of_measurement": "ppm"}),
-        "sensor.studio_co2": SimpleNamespace(state="1400", attributes={"unit_of_measurement": "ppm"}),
+        "sensor.home_co2": SimpleNamespace(
+            state="900", attributes={"unit_of_measurement": "ppm"}
+        ),
+        "sensor.studio_co2": SimpleNamespace(
+            state="1400", attributes={"unit_of_measurement": "ppm"}
+        ),
         "sensor.room_temp": SimpleNamespace(state="22"),
         "sensor.studio_temp": SimpleNamespace(state="22"),
     }
@@ -348,14 +351,15 @@ def test_build_room_profiles_only_reads_co2_for_enabled_rooms() -> None:
 
 
 def test_find_room_recommendation_matches_legacy_room_without_room_id() -> None:
-    from custom_components.ventwise.application.runtime.integration_runtime import find_room_recommendation
+    from custom_components.ventwise.application.runtime.integration_runtime import (
+        find_room_recommendation,
+    )
     from ventwise_core import RecommendationAction, RoomRecommendation
 
     recommendation = RoomRecommendation(
         room_name="Bedroom",
         room_id="Bedroom",
         action=RecommendationAction.VENTILATE,
-        score=0.5,
         reason="High CO₂",
         target_perceived_c=22.0,
         indoor_perceived_c=22.0,
@@ -414,7 +418,9 @@ def test_build_room_profiles_skips_missing_sensor_values() -> None:
     assert rooms == []
 
 
-def test_room_window_states_aggregate_contacts_and_keep_unconfigured_rooms_compatible() -> None:
+def test_room_window_states_aggregate_contacts_and_keep_unconfigured_rooms_compatible() -> (
+    None
+):
     config = build_integration_config(
         {
             CONF_ROOMS: [
@@ -469,7 +475,9 @@ def test_room_window_states_report_unavailable_when_no_contact_is_open() -> None
     assert room_window_states(config, states.get) == {"Living room": "unknown"}
 
 
-def test_room_window_states_report_unknown_for_mixed_known_and_unknown_contacts() -> None:
+def test_room_window_states_report_unknown_for_mixed_known_and_unknown_contacts() -> (
+    None
+):
     config = build_integration_config(
         {
             CONF_ROOMS: [
@@ -501,7 +509,9 @@ def test_room_window_states_apply_per_contact_inversion() -> None:
                     CONF_ROOM_NAME: "Living room",
                     CONF_ROOM_TEMPERATURE_ENTITY_ID: "sensor.living_temperature",
                     CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS: ["binary_sensor.living_window"],
-                    "window_sensor_inverted_entity_ids": ["binary_sensor.living_window"],
+                    "window_sensor_inverted_entity_ids": [
+                        "binary_sensor.living_window"
+                    ],
                 }
             ]
         }
@@ -511,50 +521,6 @@ def test_room_window_states_apply_per_contact_inversion() -> None:
         config,
         {"binary_sensor.living_window": SimpleNamespace(state="on")}.get,
     ) == {"Living room": "closed"}
-
-
-def test_window_states_gate_only_advice_already_satisfied_by_a_contact() -> None:
-    recommendations = (
-        RoomRecommendation(
-            room_name="Living room",
-            action=RecommendationAction.OPEN,
-            score=0.8,
-            reason="Open the windows.",
-            target_perceived_c=22.0,
-            indoor_perceived_c=26.0,
-            outdoor_perceived_c=20.0,
-            suggested_comfort_temperature_c=22.0,
-        ),
-        RoomRecommendation(
-            room_name="Bedroom",
-            action=RecommendationAction.CLOSE,
-            score=0.9,
-            reason="Close the windows.",
-            target_perceived_c=22.0,
-            indoor_perceived_c=20.0,
-            outdoor_perceived_c=10.0,
-            suggested_comfort_temperature_c=22.0,
-        ),
-    )
-    summary = RecommendationSummary(
-        action=RecommendationAction.CLOSE,
-        score=0.9,
-        reason="Close the windows.",
-        best_room="Bedroom",
-        room_recommendations=recommendations,
-    )
-
-    gated = gate_room_recommendations(
-        summary,
-        {"Living room": "open", "Bedroom": "closed"},
-    )
-
-    assert gated.action == RecommendationAction.NONE
-    assert gated.blocked_by == "window_state"
-    assert [item.reason_code for item in gated.room_recommendations] == [
-        "window_already_open",
-        "window_already_closed",
-    ]
 
 
 def test_build_room_profiles_preserves_missing_outdoor_humidity() -> None:
@@ -726,7 +692,6 @@ def test_build_debug_attributes_includes_summary_and_room_details() -> None:
     config = build_integration_config(
         {
             CONF_TARGET_TEMPERATURE_C: 22.0,
-            CONF_SOFT_OUTDOOR_THRESHOLD_C: 22.0,
             CONF_COOLDOWN_MINUTES: 60,
             CONF_STABILITY_MINUTES: 10,
             CONF_ROOMS: [
@@ -781,12 +746,15 @@ def test_build_debug_attributes_includes_summary_and_room_details() -> None:
 
     attributes = build_debug_attributes(config, snapshot)
 
-    assert attributes["summary_action"] == summary.action.value
-    assert attributes["summary_best_room"] == "Camera"
+    assert "summary_action" not in attributes
+    assert "summary_best_room" not in attributes
     assert attributes["weather_condition"] == "sunny"
     assert attributes["target_perceived_c"] == 22.0
     assert attributes["forecast_temperature_c"] == 24.0
-    assert attributes["suggested_comfort_temperature_c"] == summary.suggested_comfort_temperature_c
+    assert (
+        attributes["suggested_comfort_temperature_c"]
+        == summary.suggested_comfort_temperature_c
+    )
     assert attributes["auto_comfort_temperature_enabled"] is False
     assert attributes["outdoor_perceived_c"] == 20.0
     assert attributes["active_indoor_perceived_c"] == 23.2
@@ -797,7 +765,7 @@ def test_build_debug_attributes_includes_summary_and_room_details() -> None:
         attributes["room_recommendations"][0]["suggested_comfort_temperature_c"]
         == summary.room_recommendations[0].suggested_comfort_temperature_c
     )
-    assert attributes["best_room_recommendation"]["room_name"] == "Camera"
+    assert "best_room_recommendation" not in attributes
     encoded = json.dumps(attributes, separators=(",", ":"))
     assert len(encoded.encode("utf-8")) < 16_384
     assert "core_result" not in attributes
@@ -864,25 +832,6 @@ def test_runtime_state_round_trips_through_storage() -> None:
             "signature": ["open", "Camera"],
             "notified_at": notification_at.isoformat(),
         }
-    }
-
-
-def test_runtime_state_preserves_brief_ventilation_action_guard() -> None:
-    loaded = load_runtime_state(
-        {
-            CONF_RUNTIME_STATE: {
-                CONF_RUNTIME_ROOM_ACTION_GUARDS: {
-                    "Camera": {"accepted_action": "ventilate", "pending_action": "open"}
-                }
-            }
-        }
-    )
-
-    stored = dump_runtime_state(loaded)
-
-    assert stored[CONF_RUNTIME_STATE][CONF_RUNTIME_ROOM_ACTION_GUARDS]["Camera"] == {
-        "accepted_action": "ventilate",
-        "pending_action": "open",
     }
 
 

@@ -30,13 +30,22 @@ class _FakeEntry:
 
 
 class _FakeServices:
-    def __init__(self, *, failing_target: str | None = None, failing_targets: set[str] | None = None) -> None:
-        self.calls: list[tuple[str, str, dict[str, object], dict[str, object] | None]] = []
+    def __init__(
+        self,
+        *,
+        failing_target: str | None = None,
+        failing_targets: set[str] | None = None,
+    ) -> None:
+        self.calls: list[
+            tuple[str, str, dict[str, object], dict[str, object] | None]
+        ] = []
         self._failing_targets = set(failing_targets or ())
         if failing_target is not None:
             self._failing_targets.add(failing_target)
 
-    async def async_call(self, domain, service, service_data, *, target=None, blocking=False):
+    async def async_call(
+        self, domain, service, service_data, *, target=None, blocking=False
+    ):
         self.calls.append((domain, service, service_data, target))
         if (
             domain == "notify"
@@ -46,7 +55,9 @@ class _FakeServices:
             raise RuntimeError("delivery failed")
 
 
-def test_notification_entity_resolution_filters_to_notify_entities(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_notification_entity_resolution_filters_to_notify_entities(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     class _FakeRegistry:
         pass
 
@@ -67,10 +78,14 @@ def test_notification_entity_resolution_filters_to_notify_entities(monkeypatch: 
             ]
         return []
 
-    from custom_components.ventwise.application.notifications import service as notification_module
+    from custom_components.ventwise.application.notifications import (
+        service as notification_module,
+    )
 
     monkeypatch.setattr(notification_module.er, "async_get", _fake_async_get)
-    monkeypatch.setattr(notification_module.er, "async_entries_for_device", _fake_entries_for_device)
+    monkeypatch.setattr(
+        notification_module.er, "async_entries_for_device", _fake_entries_for_device
+    )
     monkeypatch.setattr(
         notification_module.dr,
         "async_get",
@@ -85,29 +100,39 @@ def test_notification_entity_resolution_filters_to_notify_entities(monkeypatch: 
 def test_notification_entity_resolution_accepts_a_saved_notify_entity_id(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from custom_components.ventwise.application.notifications import service as notification_module
+    from custom_components.ventwise.application.notifications import (
+        service as notification_module,
+    )
 
     entity = _FakeEntry("notify.iphone_di_alex", platform="mobile_app")
-    entity_registry = SimpleNamespace(async_get=lambda entity_id: entity if entity_id == entity.entity_id else None)
-    monkeypatch.setattr(notification_module.er, "async_get", lambda _hass: entity_registry)
+    entity_registry = SimpleNamespace(
+        async_get=lambda entity_id: entity if entity_id == entity.entity_id else None
+    )
+    monkeypatch.setattr(
+        notification_module.er, "async_get", lambda _hass: entity_registry
+    )
     monkeypatch.setattr(
         notification_module.dr,
         "async_get",
         lambda _hass: SimpleNamespace(async_get=lambda _device_id: None),
     )
     monkeypatch.setattr(
-        notification_module.er, "async_entries_for_device", lambda _registry, _device_id: []
+        notification_module.er,
+        "async_entries_for_device",
+        lambda _registry, _device_id: [],
     )
 
-    assert notification_entity_ids_for_device_ids(object(), ["notify.iphone_di_alex"]) == (
-        "notify.iphone_di_alex",
-    )
+    assert notification_entity_ids_for_device_ids(
+        object(), ["notify.iphone_di_alex"]
+    ) == ("notify.iphone_di_alex",)
 
 
 def test_notification_entity_resolution_matches_companion_identifier_after_device_migration(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from custom_components.ventwise.application.notifications import service as notification_module
+    from custom_components.ventwise.application.notifications import (
+        service as notification_module,
+    )
 
     entity_registry = SimpleNamespace(
         entities={
@@ -126,71 +151,43 @@ def test_notification_entity_resolution_matches_companion_identifier_after_devic
             else None
         )
     )
-    monkeypatch.setattr(notification_module.er, "async_get", lambda _hass: entity_registry)
-    monkeypatch.setattr(notification_module.dr, "async_get", lambda _hass: device_registry)
     monkeypatch.setattr(
-        notification_module.er, "async_entries_for_device", lambda _registry, _device_id: []
+        notification_module.er, "async_get", lambda _hass: entity_registry
+    )
+    monkeypatch.setattr(
+        notification_module.dr, "async_get", lambda _hass: device_registry
+    )
+    monkeypatch.setattr(
+        notification_module.er,
+        "async_entries_for_device",
+        lambda _registry, _device_id: [],
     )
 
-    assert notification_entity_ids_for_device_ids(object(), ["current-phone-device"]) == (
-        "notify.iphone_di_alex",
-    )
+    assert notification_entity_ids_for_device_ids(
+        object(), ["current-phone-device"]
+    ) == ("notify.iphone_di_alex",)
 
 
-def test_build_notification_payload_uses_requested_language() -> None:
-    summary = SimpleNamespace(
-        best_room="Salotto",
-        action=SimpleNamespace(value="open"),
-        room_recommendations=(
-                SimpleNamespace(
-                    room_name="Salotto",
-                    action=SimpleNamespace(value="open"),
-                    indoor_perceived_c=27.2,
-                target_perceived_c=22.0,
-                outdoor_perceived_c=23.8,
-            ),
-        ),
-    )
-
+def test_build_notification_payload_has_no_aggregate_action():
+    summary = SimpleNamespace(room_recommendations=())
     title, message = build_notification_payload(summary, language="it-IT")
+    assert title == "Nessuna azione necessaria"
+    assert "nessuna azione" in message.lower()
 
-    assert title == "Apri le finestre"
-    assert message == "VentWise · Salotto: Fuori è più confortevole adesso: 3.4°C più vicino al comfort."
 
-
-def test_on_demand_notification_is_localized_and_informational() -> None:
-    summary = SimpleNamespace(
-        best_room="Salotto",
-        action=SimpleNamespace(value="open"),
-        room_recommendations=(
-            SimpleNamespace(
-                room_name="Salotto",
-                action=SimpleNamespace(value="open"),
-                indoor_perceived_c=27.2,
-                target_perceived_c=22.0,
-                outdoor_perceived_c=23.8,
-            ),
-        ),
-    )
-
+def test_on_demand_notification_is_localized_and_informational():
+    summary = SimpleNamespace(room_recommendations=())
     title, message = build_on_demand_notification_payload(summary, language="it-IT")
+    assert title.endswith("Consiglio richiesto ora")
+    assert "nessuna azione" in message.lower()
 
-    assert title == "VentWise · Consiglio richiesto ora"
-    assert "VentWise · Salotto" in message
 
-
-def test_recommendation_explanation_is_concise_and_localized() -> None:
-    recommendation = SimpleNamespace(
-        room_name="Camera",
-        action=SimpleNamespace(value="close"),
-        indoor_perceived_c=21.0,
-        outdoor_perceived_c=25.0,
-        target_perceived_c=22.0,
+def test_recommendation_explanation_is_concise_and_localized():
+    recommendation = SimpleNamespace(action=SimpleNamespace(value="close"))
+    assert (
+        build_recommendation_explanation(recommendation, language="it-IT")
+        == "Chiudi le finestre"
     )
-
-    explanation = build_recommendation_explanation(recommendation, language="it-IT")
-
-    assert explanation == "Dentro è più confortevole adesso: 2.0°C più vicino al comfort."
 
 
 def test_brief_ventilation_notification_is_localized_and_includes_duration() -> None:
@@ -203,31 +200,35 @@ def test_brief_ventilation_notification_is_localized_and_includes_duration() -> 
     title, message = build_room_notification_payload(recommendation, language="it")
 
     assert title == "Arieggia brevemente"
-    assert message == "VentWise · Camera: Arieggia per circa 10 minuti, poi richiudi e ricontrolla."
-
-
-def test_recommendation_explanation_prefers_current_comfort_over_a_duplicate_forecast() -> None:
-    recommendation = SimpleNamespace(
-        room_name="Camera",
-        action=SimpleNamespace(value="close"),
-        reason_code="comfort",
-        indoor_perceived_c=22.0,
-        outdoor_perceived_c=26.0,
-        target_perceived_c=22.0,
+    assert (
+        message
+        == "VentWise · Camera: Arieggia per circa 10 minuti, poi richiudi e ricontrolla."
     )
 
-    explanation = build_recommendation_explanation(recommendation, language="en")
 
-    assert "Inside is more comfortable right now" in explanation
-    assert "forecast" not in explanation
+def test_recommendation_explanation_uses_action_text():
+    recommendation = SimpleNamespace(action=SimpleNamespace(value="close"))
+    assert (
+        build_recommendation_explanation(recommendation, language="en")
+        == "Close windows"
+    )
 
 
 def test_home_assistant_notification_id_is_stable_per_room() -> None:
     camera = SimpleNamespace(room_name="Camera", room_id="camera-1")
     living_room = SimpleNamespace(room_name="Salotto", room_id="living-1")
-    assert home_assistant_notification_id_for_room(camera) == "ventwise_recommendation_camera-1"
-    assert home_assistant_notification_id_for_room(living_room) == "ventwise_recommendation_living-1"
-    assert home_assistant_notification_id_for_room(camera) == "ventwise_recommendation_camera-1"
+    assert (
+        home_assistant_notification_id_for_room(camera)
+        == "ventwise_recommendation_camera-1"
+    )
+    assert (
+        home_assistant_notification_id_for_room(living_room)
+        == "ventwise_recommendation_living-1"
+    )
+    assert (
+        home_assistant_notification_id_for_room(camera)
+        == "ventwise_recommendation_camera-1"
+    )
 
 
 def test_delivery_failure_notification_id_is_stable_per_target() -> None:
@@ -256,7 +257,14 @@ def test_recommendation_status_is_localized() -> None:
 
 
 def test_async_send_notification_does_not_create_delivery_debug_on_success() -> None:
-    hass = type("Hass", (), {"services": _FakeServices(), "config": type("Config", (), {"language": "it"})()})()
+    hass = type(
+        "Hass",
+        (),
+        {
+            "services": _FakeServices(),
+            "config": type("Config", (), {"language": "it"})(),
+        },
+    )()
 
     result = asyncio.run(
         async_send_notification(
@@ -275,7 +283,14 @@ def test_async_send_notification_does_not_create_delivery_debug_on_success() -> 
 
 
 def test_async_send_notification_delivers_to_home_assistant_when_selected() -> None:
-    hass = type("Hass", (), {"services": _FakeServices(), "config": type("Config", (), {"language": "it"})()})()
+    hass = type(
+        "Hass",
+        (),
+        {
+            "services": _FakeServices(),
+            "config": type("Config", (), {"language": "it"})(),
+        },
+    )()
 
     result = asyncio.run(
         async_send_notification(
@@ -303,7 +318,11 @@ def test_async_send_notification_delivers_to_home_assistant_when_selected() -> N
 
 
 def test_async_send_notification_never_adds_automation_actions() -> None:
-    hass = type("Hass", (), {"services": _FakeServices(), "config": SimpleNamespace(language="en")})()
+    hass = type(
+        "Hass",
+        (),
+        {"services": _FakeServices(), "config": SimpleNamespace(language="en")},
+    )()
 
     result = asyncio.run(
         async_send_notification(
@@ -322,8 +341,17 @@ def test_async_send_notification_never_adds_automation_actions() -> None:
     assert all("data" not in call[2] for call in hass.services.calls)
 
 
-def test_async_send_notification_reports_failure_to_home_assistant(caplog: pytest.LogCaptureFixture) -> None:
-    hass = type("Hass", (), {"services": _FakeServices(failing_target="notify.mobile_app_alice"), "config": type("Config", (), {"language": "it"})()})()
+def test_async_send_notification_reports_failure_to_home_assistant(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    hass = type(
+        "Hass",
+        (),
+        {
+            "services": _FakeServices(failing_target="notify.mobile_app_alice"),
+            "config": type("Config", (), {"language": "it"})(),
+        },
+    )()
 
     with caplog.at_level("ERROR"):
         result = asyncio.run(
@@ -379,8 +407,17 @@ def test_async_send_notification_keeps_failures_separate_per_target() -> None:
     ]
 
 
-def test_async_send_notification_reports_missing_targets(caplog: pytest.LogCaptureFixture) -> None:
-    hass = type("Hass", (), {"services": _FakeServices(), "config": type("Config", (), {"language": "it"})()})()
+def test_async_send_notification_reports_missing_targets(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    hass = type(
+        "Hass",
+        (),
+        {
+            "services": _FakeServices(),
+            "config": type("Config", (), {"language": "it"})(),
+        },
+    )()
 
     with caplog.at_level("ERROR"):
         result = asyncio.run(

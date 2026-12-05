@@ -131,14 +131,18 @@ class HumidityComfortConfiguration:
         ):
             raise ValueError("humidity comfort settings must be finite numbers")
         if not 0.0 <= self.target_relative_humidity_percent <= 100.0:
-            raise ValueError("target_relative_humidity_percent must be between 0 and 100")
+            raise ValueError(
+                "target_relative_humidity_percent must be between 0 and 100"
+            )
         if self.comfort_band_percent < 0:
             raise ValueError("comfort_band_percent must not be negative")
         if (
             self.target_relative_humidity_percent - self.comfort_band_percent < 0
             or self.target_relative_humidity_percent + self.comfort_band_percent > 100
         ):
-            raise ValueError("humidity comfort band must remain within 0 and 100 percent")
+            raise ValueError(
+                "humidity comfort band must remain within 0 and 100 percent"
+            )
         if self.minimum_humidity_ratio_difference_g_kg <= 0:
             raise ValueError("minimum_humidity_ratio_difference_g_kg must be positive")
         if not isinstance(self.allow_pressure_fallback, bool):
@@ -161,7 +165,9 @@ class Co2VentilationConfiguration:
             or not isfinite(float(self.threshold_ppm))
             or not 0.0 <= self.threshold_ppm <= MAX_CO2_PPM
         ):
-            raise ValueError("threshold_ppm must be finite and within the supported CO2 range")
+            raise ValueError(
+                "threshold_ppm must be finite and within the supported CO2 range"
+            )
 
 
 class DecisionInputField(str, Enum):
@@ -308,17 +314,25 @@ class SafetyAssessment:
 
     def __post_init__(self) -> None:
         if self.status is SafetyStatus.UNSAFE and not self.blocking_conditions:
-            raise ValueError("unsafe safety assessment requires a known blocking condition")
+            raise ValueError(
+                "unsafe safety assessment requires a known blocking condition"
+            )
         if self.status is SafetyStatus.UNKNOWN and not self.unresolved_inputs:
             raise ValueError("unknown safety assessment requires unresolved evidence")
-        if self.status is SafetyStatus.SAFE and (self.blocking_conditions or self.unresolved_inputs):
-            raise ValueError("safe safety assessment cannot have blocks or unresolved evidence")
+        if self.status is SafetyStatus.SAFE and (
+            self.blocking_conditions or self.unresolved_inputs
+        ):
+            raise ValueError(
+                "safe safety assessment cannot have blocks or unresolved evidence"
+            )
         if len(set(self.reason_codes)) != len(self.reason_codes):
             raise ValueError("safety reason codes must be unique")
         if not set(self.advisory_reason_codes) <= set(self.reason_codes):
             raise ValueError("advisory reason codes must be included in reason_codes")
         if not set(self.non_restricting_reason_codes) <= set(self.reason_codes):
-            raise ValueError("non-restricting reason codes must be included in reason_codes")
+            raise ValueError(
+                "non-restricting reason codes must be included in reason_codes"
+            )
         if self.close_requested and self.status is not SafetyStatus.UNSAFE:
             raise ValueError("a close request requires known unsafe conditions")
         if self.close_is_conditional and not self.close_requested:
@@ -333,7 +347,9 @@ class ForecastSafetyConfiguration:
 
     ventilation_duration_minutes: int = DEFAULT_VENTILATION_DURATION_MINUTES
     safety_buffer_minutes: int | None = None
-    forecast_freshness: timedelta = timedelta(seconds=DEFAULT_FORECAST_FRESHNESS_SECONDS)
+    forecast_freshness: timedelta = timedelta(
+        seconds=DEFAULT_FORECAST_FRESHNESS_SECONDS
+    )
     precipitation_block_percent: float = DEFAULT_FORECAST_PRECIPITATION_BLOCK_PERCENT
     maximum_sample_gap: timedelta = timedelta(hours=1)
     forecast_lookahead: timedelta = timedelta(hours=DEFAULT_FORECAST_LOOKAHEAD_HOURS)
@@ -345,14 +361,16 @@ class ForecastSafetyConfiguration:
         )
         for name, value, minimum in duration_values:
             if value is not None and (
-                isinstance(value, bool)
-                or not isinstance(value, int)
-                or value < minimum
+                isinstance(value, bool) or not isinstance(value, int) or value < minimum
             ):
                 raise ValueError(f"{name} is outside the supported range")
         if any(
             not isinstance(value, timedelta) or value <= timedelta(0)
-            for value in (self.forecast_freshness, self.maximum_sample_gap, self.forecast_lookahead)
+            for value in (
+                self.forecast_freshness,
+                self.maximum_sample_gap,
+                self.forecast_lookahead,
+            )
         ):
             raise ValueError(
                 "forecast freshness, maximum sample gap and lookahead must be positive"
@@ -389,7 +407,10 @@ class ForecastSafetyAssessment:
     def __post_init__(self) -> None:
         if len(set(self.reason_codes)) != len(self.reason_codes):
             raise ValueError("forecast safety reason codes must be unique")
-        if tuple(sorted(set(self.admissible_durations_minutes))) != self.admissible_durations_minutes:
+        if (
+            tuple(sorted(set(self.admissible_durations_minutes)))
+            != self.admissible_durations_minutes
+        ):
             raise ValueError("admissible durations must be sorted and unique")
         if any(value <= 0 for value in self.admissible_durations_minutes):
             raise ValueError("admissible durations must be positive")
@@ -458,7 +479,9 @@ class ThermalComfortAssessment:
     def __post_init__(self) -> None:
         if len(set(self.reason_codes)) != len(self.reason_codes):
             raise ValueError("thermal reason codes must be unique")
-        if len({item.rule_code for item in self.rule_results}) != len(self.rule_results):
+        if len({item.rule_code for item in self.rule_results}) != len(
+            self.rule_results
+        ):
             raise ValueError("thermal rule results must have unique rule codes")
 
 
@@ -481,7 +504,9 @@ class HumidityComfortAssessment:
     def __post_init__(self) -> None:
         if len(set(self.reason_codes)) != len(self.reason_codes):
             raise ValueError("humidity reason codes must be unique")
-        if len({item.rule_code for item in self.rule_results}) != len(self.rule_results):
+        if len({item.rule_code for item in self.rule_results}) != len(
+            self.rule_results
+        ):
             raise ValueError("humidity rule results must have unique rule codes")
 
 
@@ -502,7 +527,9 @@ class Co2VentilationAssessment:
     def __post_init__(self) -> None:
         if len(set(self.reason_codes)) != len(self.reason_codes):
             raise ValueError("CO2 reason codes must be unique")
-        if len({item.rule_code for item in self.rule_results}) != len(self.rule_results):
+        if len({item.rule_code for item in self.rule_results}) != len(
+            self.rule_results
+        ):
             raise ValueError("CO2 rule results must have unique rule codes")
 
 
@@ -528,6 +555,11 @@ class RuleDecisionResult:
     input_quality: tuple[InputQuality, ...]
     evaluated_at: datetime
     window_state: WindowState
+    room_id: str = ""
+    tradeoffs: tuple[DecisionTradeoff, ...] = ()
+    evaluated_rule_results: tuple[EnvironmentalRuleResult, ...] = ()
+    safety_assessment: SafetyAssessment | None = None
+    forecast_assessment: ForecastSafetyAssessment | None = None
 
     def __post_init__(self) -> None:
         if not self.primary_reason_code.strip():
@@ -537,7 +569,9 @@ class RuleDecisionResult:
             or self.reason_codes[0] != self.primary_reason_code
             or len(set(self.reason_codes)) != len(self.reason_codes)
         ):
-            raise ValueError("reason_codes must be unique and start with primary_reason_code")
+            raise ValueError(
+                "reason_codes must be unique and start with primary_reason_code"
+            )
         if self.ventilation_duration_minutes is not None and (
             isinstance(self.ventilation_duration_minutes, bool)
             or not isinstance(self.ventilation_duration_minutes, int)
@@ -552,15 +586,39 @@ class RuleDecisionResult:
             if self.action is RecommendationAction.NONE:
                 raise ValueError("a recommended result must have an actionable action")
         elif self.action is not RecommendationAction.NONE:
-            raise ValueError("blocked, insufficient, and no-change results must use NONE")
-        if self.disposition is DecisionDisposition.BLOCKED and not self.blocking_conditions:
+            raise ValueError(
+                "blocked, insufficient, and no-change results must use NONE"
+            )
+        if (
+            self.disposition is DecisionDisposition.BLOCKED
+            and not self.blocking_conditions
+        ):
             raise ValueError("blocked result requires a blocking condition")
-        if self.disposition is DecisionDisposition.INSUFFICIENT_DATA and not self.unresolved_triggers:
+        if (
+            self.disposition is DecisionDisposition.INSUFFICIENT_DATA
+            and not self.unresolved_triggers
+        ):
             raise ValueError("insufficient-data result requires an unresolved trigger")
-        if not isinstance(self.evaluated_at, datetime) or self.evaluated_at.tzinfo is None or self.evaluated_at.utcoffset() is None:
+        if (
+            not isinstance(self.evaluated_at, datetime)
+            or self.evaluated_at.tzinfo is None
+            or self.evaluated_at.utcoffset() is None
+        ):
             raise ValueError("evaluated_at must be timezone-aware")
         if not isinstance(self.window_state, WindowState):
             raise ValueError("window_state must be a WindowState")
+        if self.safety_assessment is not None and not isinstance(
+            self.safety_assessment, SafetyAssessment
+        ):
+            raise ValueError("safety_assessment must be a SafetyAssessment")
+        if self.forecast_assessment is not None and not isinstance(
+            self.forecast_assessment, ForecastSafetyAssessment
+        ):
+            raise ValueError("forecast_assessment must be a ForecastSafetyAssessment")
+        if len({item.rule_code for item in self.evaluated_rule_results}) != len(
+            self.evaluated_rule_results
+        ):
+            raise ValueError("evaluated rule results must have unique rule codes")
 
 
 @dataclass(frozen=True, slots=True)

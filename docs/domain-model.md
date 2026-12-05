@@ -30,17 +30,16 @@ It must be configurable from the Home Assistant UI.
 
 ### Recommendation
 
-The engine should output one of:
+The engine evaluates each room independently and returns one of:
 
 - `open`
+- `ventilate`
 - `close`
 - `none`
 
-It should also provide:
-
-- score
-- reason
-- confidence or strength indicator
+Each result includes ordered reason codes, rule assessments, input-quality
+details, safety and forecast findings, and applicable trade-offs. There is no
+household-level environmental action.
 
 ## First Target Sensors
 

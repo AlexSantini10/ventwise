@@ -24,8 +24,8 @@ comfort, while keeping the configuration simple from the Home Assistant UI.
 - Independent from Home Assistant APIs.
 - Handles:
   - immutable canonical observations and quality states
-  - baseline-relative temperature and humidity decisions
-  - safety constraints before candidate scoring
+  - independent temperature, humidity, CO2, forecast, and safety rules
+  - deterministic ordered action resolution
   - deterministic actions, reason codes, and traces
 
 ### 2. Home Assistant Integration
@@ -38,14 +38,12 @@ comfort, while keeping the configuration simple from the Home Assistant UI.
 - Creates a single visible device for the recommender.
 - Creates entities for:
   - current recommendation
-  - score
   - reason
   - master enable/disable
   - quiet hours / do-not-disturb controls
   - notification target or delivery state
 - Stores room configuration and thresholds in the integration config entry.
-- Stores runtime markers in the integration config entry so cooldown and
-  last-action state survive restarts.
+- Stores notification cooldown markers in the integration config entry.
 - Keeps all user-editable entity references and comfort settings in the
   config entry, surfaced through the UI.
 - Collects the weather source during setup and lets each outdoor metric
@@ -81,7 +79,7 @@ The user should be able to:
 
 ## Recommended Entity Model
 
-- `sensor.*` for score and explanation
+- `sensor.*` for per-room action and explanation
 - `binary_sensor.*` for action state or active recommendation
 - `switch.*` or `input_boolean.*` for master enable
 - `device` to group all recommender entities neatly in the UI
@@ -117,7 +115,7 @@ projects the returned core result directly onto entities and diagnostics.
 
 Notification delivery is an adapter concern. Quiet hours, stability,
 cooldown, duplicate suppression, and notifier availability can suppress a
-notification, but they must never change the core action, score, reason code,
+notification, but they must never change the core action, reason code,
 trace, or data-quality result. Safety notifications bypass stability and
 cooldown; quiet-hours bypass is an explicit user option and is disabled by
 default. The pure delivery policy lives in

@@ -2,20 +2,17 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from collections.abc import Callable, Mapping
 from datetime import datetime, time
 from typing import Any
 
 try:
     from ...ventwise_core import (
-        AggregateDecisionResult,
         Availability,
         ComfortObservation,
         DecisionConfig,
-        DecisionRuntimeContext,
         DecisionEngine,
-        DecisionResult,
         ExternalConditions,
         DecisionRoom,
         DecisionSnapshot,
@@ -24,30 +21,22 @@ try:
         Observation,
         RecommendationAction,
         RecommendationSummary,
+        RuleDecisionResult,
+        perceived_temperature_c,
         RoomObservation,
-        RoomGuardrailState,
         RoomProfile,
         SourceReading,
         RoomRecommendation,
         SafetyPolicyConfiguration,
         SafetyPolicyMode,
-        TraceEntry,
         Validity,
-    )
-    from ...ventwise_core.serialization.json_codec import (
-        aggregate_result_to_dict,
-        result_to_dict,
-        snapshot_to_dict,
     )
 except ImportError:  # Local source-tree development uses the standalone package.
     from ventwise_core import (
-        AggregateDecisionResult,
         Availability,
         ComfortObservation,
         DecisionConfig,
-        DecisionRuntimeContext,
         DecisionEngine,
-        DecisionResult,
         ExternalConditions,
         DecisionRoom,
         DecisionSnapshot,
@@ -56,20 +45,15 @@ except ImportError:  # Local source-tree development uses the standalone package
         Observation,
         RecommendationAction,
         RecommendationSummary,
+        RuleDecisionResult,
+        perceived_temperature_c,
         RoomObservation,
-        RoomGuardrailState,
         RoomProfile,
         SourceReading,
         RoomRecommendation,
         SafetyPolicyConfiguration,
         SafetyPolicyMode,
-        TraceEntry,
         Validity,
-    )
-    from ventwise_core.serialization.json_codec import (
-        aggregate_result_to_dict,
-        result_to_dict,
-        snapshot_to_dict,
     )
 
 from ...const import (
@@ -79,7 +63,6 @@ from ...const import (
     CONF_CO2_THRESHOLD_PPM,
     CONF_COOLDOWN_MINUTES,
     CONF_ENABLED,
-    CONF_MINIMUM_SCORE,
     CONF_NOTIFICATION_DEVICE_ID,
     CONF_NOTIFICATION_ENABLED,
     CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED,
@@ -119,8 +102,6 @@ from ...const import (
     CONF_ROOM_HUMIDITY_UNIT,
     CONF_ROOM_CO2_UNIT,
     CONF_OUTDOOR_WIND_SPEED_UNIT,
-    CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-    CONF_ROOM_ACTION_LOCKOUT_MINUTES,
     CONF_ROOMS,
     CONF_RUNTIME_STATE,
     CONF_RUNTIME_LAST_ACTION_SIGNATURE,
@@ -128,9 +109,7 @@ from ...const import (
     CONF_RUNTIME_LAST_NOTIFICATION_SIGNATURE,
     CONF_RUNTIME_LAST_NOTIFICATION_AT,
     CONF_RUNTIME_NOTIFICATION_MARKERS,
-    CONF_RUNTIME_ROOM_ACTION_GUARDS,
     CONF_RUNTIME_DIAGNOSTIC_ISSUE,
-    CONF_SOFT_OUTDOOR_THRESHOLD_C,
     CONF_STABILITY_MINUTES,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_TARGET_TEMPERATURE_C,
@@ -144,7 +123,6 @@ from ...const import (
     DEFAULT_DEBUG_MODE_ENABLED,
     DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC,
     DEFAULT_AUTO_COMFORT_TEMPERATURE,
-    DEFAULT_MINIMUM_SCORE,
     DEFAULT_QUIET_HOURS_END,
     DEFAULT_QUIET_HOURS_START,
     DEFAULT_SAFETY_BYPASS_QUIET_HOURS,
@@ -152,10 +130,7 @@ from ...const import (
     DEFAULT_SAFETY_RAIN_SNOW_MODE,
     DEFAULT_SAFETY_WIND_MODE,
     DEFAULT_SAFETY_GUST_MODE,
-    DEFAULT_SOFT_OUTDOOR_THRESHOLD_C,
     DEFAULT_STABILITY_MINUTES,
-    DEFAULT_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-    DEFAULT_ROOM_ACTION_LOCKOUT_MINUTES,
     DEFAULT_TARGET_TEMPERATURE_C,
     DEFAULT_TEMPERATURE_UNIT,
     DEFAULT_WIND_SPEED_UNIT,
@@ -163,14 +138,13 @@ from ...const import (
     OUTDOOR_SOURCE_OVERRIDE,
 )
 from ...units import (
-    normalize_measurement, state_unit, temperature_to_celsius, temperature_unit,
-    wind_speed_to_m_s, wind_speed_unit,
+    normalize_measurement,
+    state_unit,
+    temperature_unit,
+    wind_speed_unit,
 )
 from ..constants import (
-    DEFAULT_STABLE_FOR_SECONDS_WHEN_DISABLED,
     DEFAULT_TARGET_HUMIDITY_PERCENT,
-    DEFAULT_VENTILATION_DURATION_MINUTES,
-    SECONDS_PER_MINUTE,
     MAX_STATE_CO2_PPM,
     MAX_STATE_HUMIDITY_PERCENT,
     MAX_STATE_TEMPERATURE_C,
@@ -205,8 +179,6 @@ class RoomConfig:
     co2_unit: str | None = None
     window_sensor_entity_ids: tuple[str, ...] = ()
     window_sensor_inverted_entity_ids: tuple[str, ...] = ()
-    action_change_hold_minutes: int = DEFAULT_ROOM_ACTION_CHANGE_HOLD_MINUTES
-    action_lockout_minutes: int = DEFAULT_ROOM_ACTION_LOCKOUT_MINUTES
 
 
 @dataclass(frozen=True, slots=True)
@@ -219,8 +191,6 @@ class IntegrationConfig:
     wind_speed_unit: str = DEFAULT_WIND_SPEED_UNIT
     auto_comfort_temperature_enabled: bool = DEFAULT_AUTO_COMFORT_TEMPERATURE
     target_humidity_percent: float = DEFAULT_TARGET_HUMIDITY_PERCENT
-    soft_outdoor_threshold_c: float = DEFAULT_SOFT_OUTDOOR_THRESHOLD_C
-    minimum_score: float = DEFAULT_MINIMUM_SCORE
     cooldown_minutes: int = DEFAULT_COOLDOWN_MINUTES
     stability_minutes: int = DEFAULT_STABILITY_MINUTES
     quiet_hours_enabled: bool = True
@@ -274,9 +244,8 @@ class RuntimeSnapshot:
     outdoor_pressure_hpa: float | None = None
     window_states: Mapping[str, str] = field(default_factory=dict)
     core_snapshot: DecisionSnapshot | None = None
-    core_result: AggregateDecisionResult | None = None
-    calculated_result: AggregateDecisionResult | None = None
-    delivered_result: AggregateDecisionResult | None = None
+    core_result: tuple[Any, ...] | None = None
+    delivered_result: Mapping[str, str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -285,8 +254,9 @@ class RuntimeState:
 
     last_action_signature: tuple[str, str] | None = None
     last_action_started_at: datetime | None = None
-    notification_markers: Mapping[str, "NotificationMarker"] = field(default_factory=dict)
-    room_action_guards: Mapping[str, "RoomActionGuard"] = field(default_factory=dict)
+    notification_markers: Mapping[str, "NotificationMarker"] = field(
+        default_factory=dict
+    )
     diagnostic_issue: str | None = None
 
 
@@ -300,16 +270,6 @@ class NotificationMarker:
     severity: str | None = None
     title: str | None = None
     message: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class RoomActionGuard:
-    """Persisted per-room action transition state."""
-
-    accepted_action: str
-    lockout_until: datetime | None = None
-    pending_action: str | None = None
-    pending_since: datetime | None = None
 
 
 def build_integration_config(data: Mapping[str, Any]) -> IntegrationConfig:
@@ -329,7 +289,8 @@ def build_integration_config(data: Mapping[str, Any]) -> IntegrationConfig:
                 room.get(
                     CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED,
                     room.get(CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C) is not None
-                    and str(room.get(CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C)).strip() != "",
+                    and str(room.get(CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C)).strip()
+                    != "",
                 )
             ),
             target_temperature_c_override=_float_or_none(
@@ -339,7 +300,10 @@ def build_integration_config(data: Mapping[str, Any]) -> IntegrationConfig:
                 room.get(
                     CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED,
                     room.get(CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE) is not None
-                    and str(room.get(CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE)).strip() != "",
+                    and str(
+                        room.get(CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE)
+                    ).strip()
+                    != "",
                 )
             ),
             target_humidity_percent_override=_float_or_none(
@@ -368,41 +332,35 @@ def build_integration_config(data: Mapping[str, Any]) -> IntegrationConfig:
             window_sensor_inverted_entity_ids=_string_list(
                 room.get(CONF_ROOM_WINDOW_SENSOR_INVERTED_ENTITY_IDS)
             ),
-            action_change_hold_minutes=int(
-                room.get(
-                    CONF_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-                    DEFAULT_ROOM_ACTION_CHANGE_HOLD_MINUTES,
-                )
-            ),
-            action_lockout_minutes=int(
-                room.get(
-                    CONF_ROOM_ACTION_LOCKOUT_MINUTES,
-                    DEFAULT_ROOM_ACTION_LOCKOUT_MINUTES,
-                )
-            ),
         )
         for room in data.get(CONF_ROOMS, [])
     )
     return IntegrationConfig(
-        outdoor_weather_entity_id=_string_or_none(data.get(CONF_OUTDOOR_WEATHER_ENTITY_ID)),
-        target_temperature_c=float(data.get(CONF_TARGET_TEMPERATURE_C, DEFAULT_TARGET_TEMPERATURE_C)),
+        outdoor_weather_entity_id=_string_or_none(
+            data.get(CONF_OUTDOOR_WEATHER_ENTITY_ID)
+        ),
+        target_temperature_c=float(
+            data.get(CONF_TARGET_TEMPERATURE_C, DEFAULT_TARGET_TEMPERATURE_C)
+        ),
         temperature_unit=temperature_unit(data.get(CONF_TEMPERATURE_UNIT)),
         wind_speed_unit=wind_speed_unit(data.get(CONF_WIND_SPEED_UNIT)),
         auto_comfort_temperature_enabled=bool(
             data.get(CONF_AUTO_COMFORT_TEMPERATURE, DEFAULT_AUTO_COMFORT_TEMPERATURE)
         ),
-        target_humidity_percent=float(data.get(CONF_TARGET_HUMIDITY_PERCENT, DEFAULT_TARGET_HUMIDITY_PERCENT)),
-        soft_outdoor_threshold_c=float(
-            data.get(CONF_SOFT_OUTDOOR_THRESHOLD_C, DEFAULT_SOFT_OUTDOOR_THRESHOLD_C)
+        target_humidity_percent=float(
+            data.get(CONF_TARGET_HUMIDITY_PERCENT, DEFAULT_TARGET_HUMIDITY_PERCENT)
         ),
-        minimum_score=float(data.get(CONF_MINIMUM_SCORE, DEFAULT_MINIMUM_SCORE)),
         cooldown_minutes=int(data.get(CONF_COOLDOWN_MINUTES, DEFAULT_COOLDOWN_MINUTES)),
-        stability_minutes=int(data.get(CONF_STABILITY_MINUTES, DEFAULT_STABILITY_MINUTES)),
+        stability_minutes=int(
+            data.get(CONF_STABILITY_MINUTES, DEFAULT_STABILITY_MINUTES)
+        ),
         quiet_hours_enabled=bool(data.get(CONF_QUIET_HOURS_ENABLED, True)),
         quiet_hours_start=_time_or_default(
             data.get(CONF_QUIET_HOURS_START), DEFAULT_QUIET_HOURS_START
         ),
-        quiet_hours_end=_time_or_default(data.get(CONF_QUIET_HOURS_END), DEFAULT_QUIET_HOURS_END),
+        quiet_hours_end=_time_or_default(
+            data.get(CONF_QUIET_HOURS_END), DEFAULT_QUIET_HOURS_END
+        ),
         safety_bypass_quiet_hours=bool(
             data.get(CONF_SAFETY_BYPASS_QUIET_HOURS, DEFAULT_SAFETY_BYPASS_QUIET_HOURS)
         ),
@@ -433,16 +391,24 @@ def build_integration_config(data: Mapping[str, Any]) -> IntegrationConfig:
             CONF_OUTDOOR_TEMPERATURE_SOURCE,
             CONF_OUTDOOR_TEMPERATURE_ENTITY_ID,
         ),
-        outdoor_temperature_entity_id=_string_or_none(data.get(CONF_OUTDOOR_TEMPERATURE_ENTITY_ID)),
-        outdoor_temperature_unit=_string_or_none(data.get(CONF_OUTDOOR_TEMPERATURE_UNIT)),
+        outdoor_temperature_entity_id=_string_or_none(
+            data.get(CONF_OUTDOOR_TEMPERATURE_ENTITY_ID)
+        ),
+        outdoor_temperature_unit=_string_or_none(
+            data.get(CONF_OUTDOOR_TEMPERATURE_UNIT)
+        ),
         outdoor_humidity_source=_outdoor_source(
             data,
             CONF_OUTDOOR_HUMIDITY_SOURCE,
             CONF_OUTDOOR_HUMIDITY_ENTITY_ID,
         ),
         outdoor_humidity_unit=_string_or_none(data.get(CONF_OUTDOOR_HUMIDITY_UNIT)),
-        outdoor_humidity_entity_id=_string_or_none(data.get(CONF_OUTDOOR_HUMIDITY_ENTITY_ID)),
-        wind_speed_source=_outdoor_source(data, CONF_WIND_SPEED_SOURCE, CONF_WIND_SPEED_ENTITY_ID),
+        outdoor_humidity_entity_id=_string_or_none(
+            data.get(CONF_OUTDOOR_HUMIDITY_ENTITY_ID)
+        ),
+        wind_speed_source=_outdoor_source(
+            data, CONF_WIND_SPEED_SOURCE, CONF_WIND_SPEED_ENTITY_ID
+        ),
         wind_speed_entity_id=_string_or_none(data.get(CONF_WIND_SPEED_ENTITY_ID)),
         outdoor_wind_speed_unit=_string_or_none(data.get(CONF_OUTDOOR_WIND_SPEED_UNIT)),
         notification_enabled=bool(data.get(CONF_NOTIFICATION_ENABLED, True)),
@@ -452,16 +418,22 @@ def build_integration_config(data: Mapping[str, Any]) -> IntegrationConfig:
         diagnostic_notification_level=_diagnostic_notification_level(
             data.get(CONF_DIAGNOSTIC_NOTIFICATION_LEVEL)
         ),
-        debug_mode_enabled=bool(data.get(CONF_DEBUG_MODE_ENABLED, DEFAULT_DEBUG_MODE_ENABLED)),
+        debug_mode_enabled=bool(
+            data.get(CONF_DEBUG_MODE_ENABLED, DEFAULT_DEBUG_MODE_ENABLED)
+        ),
         co2_enabled=any(room.co2_enabled for room in rooms),
         co2_entity_id=legacy_co2_entity_id,
-        co2_threshold_ppm=float(data.get(CONF_CO2_THRESHOLD_PPM, DEFAULT_CO2_THRESHOLD_PPM)),
+        co2_threshold_ppm=float(
+            data.get(CONF_CO2_THRESHOLD_PPM, DEFAULT_CO2_THRESHOLD_PPM)
+        ),
         notification_device_ids=_string_list(data.get(CONF_NOTIFICATION_DEVICE_ID)),
         rooms=rooms,
     )
 
 
-def build_forecast_safety_config(config: IntegrationConfig) -> ForecastSafetyConfiguration:
+def build_forecast_safety_config(
+    config: IntegrationConfig,
+) -> ForecastSafetyConfiguration:
     """Map the configured global forecast buffer into the independent evaluator."""
 
     return ForecastSafetyConfiguration(
@@ -470,14 +442,15 @@ def build_forecast_safety_config(config: IntegrationConfig) -> ForecastSafetyCon
 
 
 def build_decision_config(config: IntegrationConfig) -> DecisionConfig:
-    """Translate integration settings into the active DDP configuration."""
+    """Translate integration settings into deterministic rule configuration."""
 
     return DecisionConfig(
         target_temperature_c=config.target_temperature_c,
-        meaningful_benefit=max(0.0, config.minimum_score),
+        target_humidity_percent=config.target_humidity_percent,
         co2_enabled=config.co2_enabled,
         co2_threshold_ppm=config.co2_threshold_ppm,
         safety_policies=config.safety_policies,
+        forecast_safety_buffer_minutes=config.forecast_safety_buffer_minutes,
     )
 
 
@@ -487,7 +460,6 @@ def build_decision_snapshot(
     evaluated_at: datetime,
     *,
     window_states: Mapping[str, str] | None = None,
-    room_action_guards: Mapping[str, "RoomActionGuard"] | None = None,
 ) -> DecisionSnapshot:
     """Build the immutable core input from already normalized HA values."""
 
@@ -507,13 +479,28 @@ def build_decision_snapshot(
     ]
     snapshot_evaluated_at = max((evaluated_at, *source_times))
 
-    def observation(value: Any, unit: str, source_id: str, measurement: str, source: SourceReading | None = None) -> Observation:
-        reading = source or SourceReading(value, unit, snapshot_evaluated_at, f"manual:{source_id}")
-        normalized, canonical, reason = normalize_measurement(reading.value, reading.unit or unit, measurement)
+    def observation(
+        value: Any,
+        unit: str,
+        source_id: str,
+        measurement: str,
+        source: SourceReading | None = None,
+    ) -> Observation:
+        reading = source or SourceReading(
+            value, unit, snapshot_evaluated_at, f"manual:{source_id}"
+        )
+        normalized, canonical, reason = normalize_measurement(
+            reading.value, reading.unit or unit, measurement
+        )
         expected_classes = {
-            "temperature": {"temperature"}, "humidity": {"humidity"}, "wind_speed": {"wind_speed"}, "co2": {"carbon_dioxide", "co2"},
+            "temperature": {"temperature"},
+            "humidity": {"humidity"},
+            "wind_speed": {"wind_speed"},
+            "co2": {"carbon_dioxide", "co2"},
         }
-        if reading.device_class and reading.device_class not in expected_classes.get(measurement, {reading.device_class}):
+        if reading.device_class and reading.device_class not in expected_classes.get(
+            measurement, {reading.device_class}
+        ):
             reason = "contradictory_device_class"
             normalized = None
         if reason is None and normalized is not None:
@@ -532,13 +519,20 @@ def build_decision_snapshot(
         # available observation boundary, while canonical Observation callers
         # still retain strict missing-timestamp handling in the core.
         observed_at = reading.observed_at or snapshot_evaluated_at
-        availability = Availability.AVAILABLE if reason is None and normalized is not None else (
-            Availability.MISSING if reason == "missing" else Availability.INVALID
+        availability = (
+            Availability.AVAILABLE
+            if reason is None and normalized is not None
+            else (Availability.MISSING if reason == "missing" else Availability.INVALID)
         )
         return Observation(
-            normalized, canonical, observed_at, reading.source_id,
-            availability=availability, quality_reason=reason,
-            original_value=reading.value, original_unit=reading.unit,
+            normalized,
+            canonical,
+            observed_at,
+            reading.source_id,
+            availability=availability,
+            quality_reason=reason,
+            original_value=reading.value,
+            original_unit=reading.unit,
         )
 
     def condition_observation(
@@ -568,18 +562,34 @@ def build_decision_snapshot(
         DecisionRoom(
             room_id=room.room_id or room.name,
             name=room.name,
-            temperature_c=observation(room.indoor.temperature_c, "°C", room.room_id or room.name, "temperature", room.indoor.temperature_source),
-            humidity_percent=observation(room.indoor.humidity_percent, "%", room.room_id or room.name, "humidity", room.indoor.humidity_source),
+            temperature_c=observation(
+                room.indoor.temperature_c,
+                "°C",
+                room.room_id or room.name,
+                "temperature",
+                room.indoor.temperature_source,
+            ),
+            humidity_percent=observation(
+                room.indoor.humidity_percent,
+                "%",
+                room.room_id or room.name,
+                "humidity",
+                room.indoor.humidity_source,
+            ),
             window_open=(
-                Observation(window_states[room.room_id or room.name] == WINDOW_STATE_OPEN, "", snapshot_evaluated_at, f"manual:{room.room_id or room.name}")
+                Observation(
+                    window_states[room.room_id or room.name] == WINDOW_STATE_OPEN,
+                    "",
+                    snapshot_evaluated_at,
+                    f"manual:{room.room_id or room.name}",
+                )
                 if (room.room_id or room.name) in window_states
-                and window_states[room.room_id or room.name] in {WINDOW_STATE_OPEN, WINDOW_STATE_CLOSED}
+                and window_states[room.room_id or room.name]
+                in {WINDOW_STATE_OPEN, WINDOW_STATE_CLOSED}
                 else None
             ),
             window_contact_configured=(room.room_id or room.name) in window_states
             and window_states[room.room_id or room.name] != WINDOW_STATE_NOT_CONFIGURED,
-            action_change_hold_seconds=getattr(room, "action_change_hold_minutes", 0) * SECONDS_PER_MINUTE,
-            action_lockout_seconds=getattr(room, "action_lockout_minutes", 0) * SECONDS_PER_MINUTE,
             target_temperature_c=(
                 room.target_temperature_c_override
                 if room.target_temperature_c_override_enabled
@@ -590,8 +600,11 @@ def build_decision_snapshot(
                 if room.target_humidity_percent_override_enabled
                 else None
             ),
-            co2_ppm=observation(room.co2_ppm, "ppm", room.room_id or room.name, "co2", room.co2_source)
-            if room.co2_ppm is not None or room.co2_source is not None else None,
+            co2_ppm=observation(
+                room.co2_ppm, "ppm", room.room_id or room.name, "co2", room.co2_source
+            )
+            if room.co2_ppm is not None or room.co2_source is not None
+            else None,
         )
         for room in rooms
         if room.enabled
@@ -599,11 +612,53 @@ def build_decision_snapshot(
     return DecisionSnapshot(
         rooms=decision_rooms,
         outdoor=ExternalConditions(
-            temperature_c=observation(outdoor.temperature_c, "°C", "outdoor", "temperature", outdoor.temperature_source),
-            humidity_percent=observation(outdoor.humidity_percent, "%", "outdoor", "humidity", outdoor.humidity_source),
-            wind_speed_m_s=(observation(outdoor.wind_speed_m_s, "m/s", "outdoor", "wind_speed", outdoor.wind_speed_source) if outdoor.wind_speed_m_s is not None else None),
-            wind_gust_m_s=(observation(outdoor.wind_gust_m_s, "m/s", "outdoor", "wind_speed", outdoor.wind_gust_source) if outdoor.wind_gust_m_s is not None else None),
-            pressure_hpa=(observation(outdoor.pressure_hpa, "hPa", "outdoor", "pressure", outdoor.pressure_source) if outdoor.pressure_hpa is not None else None),
+            temperature_c=observation(
+                outdoor.temperature_c,
+                "°C",
+                "outdoor",
+                "temperature",
+                outdoor.temperature_source,
+            ),
+            humidity_percent=observation(
+                outdoor.humidity_percent,
+                "%",
+                "outdoor",
+                "humidity",
+                outdoor.humidity_source,
+            ),
+            wind_speed_m_s=(
+                observation(
+                    outdoor.wind_speed_m_s,
+                    "m/s",
+                    "outdoor",
+                    "wind_speed",
+                    outdoor.wind_speed_source,
+                )
+                if outdoor.wind_speed_m_s is not None
+                else None
+            ),
+            wind_gust_m_s=(
+                observation(
+                    outdoor.wind_gust_m_s,
+                    "m/s",
+                    "outdoor",
+                    "wind_speed",
+                    outdoor.wind_gust_source,
+                )
+                if outdoor.wind_gust_m_s is not None
+                else None
+            ),
+            pressure_hpa=(
+                observation(
+                    outdoor.pressure_hpa,
+                    "hPa",
+                    "outdoor",
+                    "pressure",
+                    outdoor.pressure_source,
+                )
+                if outdoor.pressure_hpa is not None
+                else None
+            ),
             weather_condition=condition_observation(
                 outdoor.weather_condition,
                 outdoor.weather_condition_source,
@@ -613,83 +668,69 @@ def build_decision_snapshot(
             forecast_series=outdoor.forecast_series,
         ),
         evaluated_at=snapshot_evaluated_at,
-        context=DecisionRuntimeContext(
-            stable_for_seconds=DEFAULT_STABLE_FOR_SECONDS_WHEN_DISABLED,
-            room_guardrails=tuple(
-                RoomGuardrailState(
-                    room_id=room_id,
-                    accepted_action=guard.accepted_action,
-                    lockout_until=guard.lockout_until,
-                    pending_action=guard.pending_action,
-                    pending_since=guard.pending_since,
-                )
-                for room_id, guard in sorted((room_action_guards or {}).items())
-            ),
-        ),
     )
 
 
 def decision_to_summary(
     engine: DecisionEngine,
     snapshot: DecisionSnapshot,
-    result: AggregateDecisionResult | None = None,
+    result: tuple[RuleDecisionResult, ...] | None = None,
 ) -> RecommendationSummary:
-    """Render a pure DDP result for existing HA presentation entities."""
+    """Render independent room decisions without selecting an aggregate action."""
 
-    result = result or engine.evaluate(snapshot)
-    recommendations = tuple(
-        RoomRecommendation(
-            room_id=room.room_id,
-            room_name=room.name,
-            action=room_result.core_action,
-            score=room_result.score,
-            reason=room_result.reason,
-            target_perceived_c=room_result.target_perceived_c,
-            indoor_perceived_c=room_result.indoor_perceived_c,
-            outdoor_perceived_c=room_result.outdoor_perceived_c,
-            suggested_comfort_temperature_c=room_result.suggested_comfort_temperature_c,
-            open_score=room_result.candidate_scores.open,
-            close_score=room_result.candidate_scores.close,
-            reason_code=room_result.reason_code,
-            ventilation_duration_minutes=(DEFAULT_VENTILATION_DURATION_MINUTES if room_result.core_action is RecommendationAction.VENTILATE else None),
-            indoor_comfort_severity=abs(room_result.indoor_perceived_c - room_result.target_perceived_c),
-            outdoor_comfort_severity=abs(room_result.outdoor_perceived_c - room_result.target_perceived_c),
-            co2_ppm=room_result.co2_ppm,
-            co2_influence=room_result.co2_influence,
+    room_results = {
+        item.room_id: item for item in (result or engine.evaluate(snapshot))
+    }
+    recommendations: list[RoomRecommendation] = []
+    for room in snapshot.rooms:
+        decision = room_results.get(room.room_id)
+        if decision is None:
+            continue
+        target = (
+            room.target_temperature_c
+            if room.target_temperature_c is not None
+            else engine.config.target_temperature_c
         )
-        for room_result in result.room_results
-        for room in snapshot.rooms
-        if room.room_id == room_result.room_id
-    )
-    selected_room_id = result.trace[0].detail if result.trace else None
-    selected = next(
-        (
-            item
-            for item in recommendations
-            if item.room_id == selected_room_id
-            and item.action is not RecommendationAction.NONE
-        ),
-        None,
-    )
-    blocked_by = None
-    if (
-        selected is None
-        and recommendations
-        and all(item.action is RecommendationAction.NONE for item in recommendations)
-        and any(
-            item.reason_code in {"window_already_open", "window_already_closed"}
-            for item in recommendations
+        target_humidity = (
+            room.target_humidity_percent
+            if room.target_humidity_percent is not None
+            else engine.config.target_humidity_percent
         )
-    ):
-        blocked_by = "window_state"
+        indoor = perceived_temperature_c(
+            room.temperature_c.value,
+            room.humidity_percent.value if room.humidity_percent else None,
+            target,
+            target_humidity,
+        )
+        outdoor = perceived_temperature_c(
+            snapshot.outdoor.temperature_c.value,
+            snapshot.outdoor.humidity_percent.value
+            if snapshot.outdoor.humidity_percent
+            else None,
+            target,
+            target_humidity,
+        )
+        target_perceived = perceived_temperature_c(
+            target, target_humidity, target, target_humidity
+        )
+        recommendations.append(
+            RoomRecommendation(
+                room_id=room.room_id,
+                room_name=room.name,
+                action=decision.action,
+                reason=decision.primary_reason_code,
+                target_perceived_c=target_perceived,
+                indoor_perceived_c=indoor,
+                outdoor_perceived_c=outdoor,
+                suggested_comfort_temperature_c=target,
+                reason_code=decision.primary_reason_code,
+                ventilation_duration_minutes=decision.ventilation_duration_minutes,
+                co2_ppm=room.co2_ppm.value if room.co2_ppm else None,
+            )
+        )
     return RecommendationSummary(
-        action=result.core_action,
-        score=selected.score if selected else 0.0,
-        reason=selected.reason if selected else "No actionable recommendation.",
-        suggested_comfort_temperature_c=(selected.suggested_comfort_temperature_c if selected else None),
-        room_recommendations=recommendations,
-        blocked_by=blocked_by,
-        best_room=selected.room_name if selected else None,
+        suggested_comfort_temperature_c=engine.config.target_temperature_c,
+        room_recommendations=tuple(recommendations),
     )
 
 
@@ -702,20 +743,32 @@ def load_runtime_state(data: Mapping[str, Any]) -> RuntimeState:
     notification_markers = _load_notification_markers(
         raw_state.get(CONF_RUNTIME_NOTIFICATION_MARKERS)
     )
-    room_action_guards = _load_room_action_guards(raw_state.get(CONF_RUNTIME_ROOM_ACTION_GUARDS))
     if not notification_markers:
-        legacy_signature = _load_signature(raw_state.get(CONF_RUNTIME_LAST_NOTIFICATION_SIGNATURE))
-        legacy_notified_at = _load_datetime(raw_state.get(CONF_RUNTIME_LAST_NOTIFICATION_AT))
-        if legacy_signature is not None and legacy_notified_at is not None and legacy_signature[1]:
+        legacy_signature = _load_signature(
+            raw_state.get(CONF_RUNTIME_LAST_NOTIFICATION_SIGNATURE)
+        )
+        legacy_notified_at = _load_datetime(
+            raw_state.get(CONF_RUNTIME_LAST_NOTIFICATION_AT)
+        )
+        if (
+            legacy_signature is not None
+            and legacy_notified_at is not None
+            and legacy_signature[1]
+        ):
             notification_markers = {
-                legacy_signature[1]: NotificationMarker(legacy_signature, legacy_notified_at)
+                legacy_signature[1]: NotificationMarker(
+                    legacy_signature, legacy_notified_at
+                )
             }
 
     return RuntimeState(
-        last_action_signature=_load_signature(raw_state.get(CONF_RUNTIME_LAST_ACTION_SIGNATURE)),
-        last_action_started_at=_load_datetime(raw_state.get(CONF_RUNTIME_LAST_ACTION_STARTED_AT)),
+        last_action_signature=_load_signature(
+            raw_state.get(CONF_RUNTIME_LAST_ACTION_SIGNATURE)
+        ),
+        last_action_started_at=_load_datetime(
+            raw_state.get(CONF_RUNTIME_LAST_ACTION_STARTED_AT)
+        ),
         notification_markers=notification_markers,
-        room_action_guards=room_action_guards,
         diagnostic_issue=_string_or_none(raw_state.get(CONF_RUNTIME_DIAGNOSTIC_ISSUE)),
     )
 
@@ -728,26 +781,27 @@ def dump_runtime_state(state: RuntimeState) -> dict[str, Any]:
             CONF_RUNTIME_LAST_ACTION_SIGNATURE: list(state.last_action_signature)
             if state.last_action_signature is not None
             else None,
-            CONF_RUNTIME_LAST_ACTION_STARTED_AT: _dump_datetime(state.last_action_started_at),
+            CONF_RUNTIME_LAST_ACTION_STARTED_AT: _dump_datetime(
+                state.last_action_started_at
+            ),
             CONF_RUNTIME_NOTIFICATION_MARKERS: {
                 room_name: {
                     "signature": list(marker.signature),
                     "notified_at": _dump_datetime(marker.notified_at),
                     **({"reason": marker.reason} if marker.reason is not None else {}),
-                    **({"severity": marker.severity} if marker.severity is not None else {}),
+                    **(
+                        {"severity": marker.severity}
+                        if marker.severity is not None
+                        else {}
+                    ),
                     **({"title": marker.title} if marker.title is not None else {}),
-                    **({"message": marker.message} if marker.message is not None else {}),
+                    **(
+                        {"message": marker.message}
+                        if marker.message is not None
+                        else {}
+                    ),
                 }
                 for room_name, marker in state.notification_markers.items()
-            },
-            CONF_RUNTIME_ROOM_ACTION_GUARDS: {
-                room_key: {
-                    "accepted_action": guard.accepted_action,
-                    **({"lockout_until": _dump_datetime(guard.lockout_until)} if guard.lockout_until else {}),
-                    **({"pending_action": guard.pending_action} if guard.pending_action else {}),
-                    **({"pending_since": _dump_datetime(guard.pending_since)} if guard.pending_since else {}),
-                }
-                for room_key, guard in state.room_action_guards.items()
             },
             CONF_RUNTIME_DIAGNOSTIC_ISSUE: state.diagnostic_issue,
         }
@@ -808,7 +862,10 @@ def build_room_profiles(
         "temperature",
     )
     outdoor_temp = _canonical_measurement_value(
-        state_to_float(outdoor_temp_state), outdoor_temp_state, "temperature", config.outdoor_temperature_unit
+        state_to_float(outdoor_temp_state),
+        outdoor_temp_state,
+        "temperature",
+        config.outdoor_temperature_unit,
     )
     outdoor_humidity_state = _outdoor_state(
         config.outdoor_humidity_source,
@@ -818,7 +875,10 @@ def build_room_profiles(
         "humidity",
     )
     outdoor_humidity = _canonical_measurement_value(
-        state_to_float(outdoor_humidity_state), outdoor_humidity_state, "humidity", config.outdoor_humidity_unit
+        state_to_float(outdoor_humidity_state),
+        outdoor_humidity_state,
+        "humidity",
+        config.outdoor_humidity_unit,
     )
     if outdoor_temp is None:
         outdoor = None
@@ -837,7 +897,10 @@ def build_room_profiles(
             "wind_speed",
         )
         wind_speed = _canonical_measurement_value(
-            state_to_float(wind_speed_state), wind_speed_state, "wind_speed", config.outdoor_wind_speed_unit
+            state_to_float(wind_speed_state),
+            wind_speed_state,
+            "wind_speed",
+            config.outdoor_wind_speed_unit,
         )
         wind_gust = _weather_gust_value(
             config.outdoor_weather_entity_id,
@@ -865,9 +928,26 @@ def build_room_profiles(
             forecast_temperature_c=forecast_temperature_c,
             forecast=forecast,
             forecast_series=forecast_series,
-            temperature_source=_source_reading(outdoor_temp_state, "temperature", "outdoor.temperature", config.outdoor_temperature_unit),
-            humidity_source=_source_reading(outdoor_humidity_state, "humidity", "outdoor.humidity", config.outdoor_humidity_unit),
-            wind_speed_source=_source_reading(wind_speed_state, "wind_speed", "outdoor.wind", config.outdoor_wind_speed_unit) if wind_speed_state is not None else None,
+            temperature_source=_source_reading(
+                outdoor_temp_state,
+                "temperature",
+                "outdoor.temperature",
+                config.outdoor_temperature_unit,
+            ),
+            humidity_source=_source_reading(
+                outdoor_humidity_state,
+                "humidity",
+                "outdoor.humidity",
+                config.outdoor_humidity_unit,
+            ),
+            wind_speed_source=_source_reading(
+                wind_speed_state,
+                "wind_speed",
+                "outdoor.wind",
+                config.outdoor_wind_speed_unit,
+            )
+            if wind_speed_state is not None
+            else None,
             wind_gust_source=_source_reading(
                 _outdoor_state(
                     config.wind_speed_source,
@@ -884,23 +964,36 @@ def build_room_profiles(
                 pressure_state,
                 "pressure",
                 "outdoor.pressure",
-            ) if pressure_state is not None else None,
+            )
+            if pressure_state is not None
+            else None,
             safety_evidence_configured=bool(
-                config.outdoor_weather_entity_id
-                or config.wind_speed_entity_id
+                config.outdoor_weather_entity_id or config.wind_speed_entity_id
             ),
         )
 
     rooms: list[RoomProfile] = []
     for room in config.rooms:
         temperature_state = state_getter(room.temperature_entity_id)
-        humidity_state = state_getter(room.humidity_entity_id) if room.humidity_entity_id else None
-        temperature = _canonical_measurement_value(
-            state_to_float(temperature_state), temperature_state, "temperature", room.temperature_unit
+        humidity_state = (
+            state_getter(room.humidity_entity_id) if room.humidity_entity_id else None
         )
-        humidity = _canonical_measurement_value(
-            state_to_float(humidity_state), humidity_state, "humidity", room.humidity_unit
-        ) if humidity_state is not None else None
+        temperature = _canonical_measurement_value(
+            state_to_float(temperature_state),
+            temperature_state,
+            "temperature",
+            room.temperature_unit,
+        )
+        humidity = (
+            _canonical_measurement_value(
+                state_to_float(humidity_state),
+                humidity_state,
+                "humidity",
+                room.humidity_unit,
+            )
+            if humidity_state is not None
+            else None
+        )
         co2, co2_source = room_co2_reading(room, state_getter)
         if temperature is None:
             continue
@@ -911,8 +1004,20 @@ def build_room_profiles(
                 indoor=RoomObservation(
                     temperature_c=temperature,
                     humidity_percent=humidity,
-                    temperature_source=_source_reading(temperature_state, "temperature", room.temperature_entity_id, room.temperature_unit),
-                    humidity_source=_source_reading(humidity_state, "humidity", room.humidity_entity_id, room.humidity_unit) if humidity_state is not None else None,
+                    temperature_source=_source_reading(
+                        temperature_state,
+                        "temperature",
+                        room.temperature_entity_id,
+                        room.temperature_unit,
+                    ),
+                    humidity_source=_source_reading(
+                        humidity_state,
+                        "humidity",
+                        room.humidity_entity_id,
+                        room.humidity_unit,
+                    )
+                    if humidity_state is not None
+                    else None,
                 ),
                 kind=room.kind,
                 enabled=room.enabled,
@@ -987,7 +1092,9 @@ def room_window_state(room: RoomConfig, state_getter: Callable[[str], Any]) -> s
     states = []
     for entity_id in room.window_sensor_entity_ids:
         state = state_to_bool(state_getter(entity_id))
-        states.append(not state if state is not None and entity_id in inverted else state)
+        states.append(
+            not state if state is not None and entity_id in inverted else state
+        )
     if any(state is True for state in states):
         return WINDOW_STATE_OPEN
     if all(state is False for state in states):
@@ -995,76 +1102,6 @@ def room_window_state(room: RoomConfig, state_getter: Callable[[str], Any]) -> s
     if all(state is None for state in states):
         return WINDOW_STATE_UNAVAILABLE
     return WINDOW_STATE_UNKNOWN
-
-
-def gate_room_recommendations(
-    summary: RecommendationSummary,
-    window_states: Mapping[str, str],
-) -> RecommendationSummary:
-    """Suppress advice already satisfied by a configured room window state."""
-
-    gated_recommendations = []
-    gated_any = False
-    for recommendation in summary.room_recommendations:
-        window_state = window_states.get(
-            recommendation.room_id or recommendation.room_name,
-            WINDOW_STATE_NOT_CONFIGURED,
-        )
-        action = recommendation.action
-        if window_state == WINDOW_STATE_OPEN and action in {
-            RecommendationAction.OPEN,
-            RecommendationAction.VENTILATE,
-        }:
-            gated_recommendations.append(
-                replace(
-                    recommendation,
-                    action=RecommendationAction.NONE,
-                    score=0.0,
-                    reason="The room windows are already open.",
-                    reason_code="window_already_open",
-                )
-            )
-            gated_any = True
-        elif window_state == WINDOW_STATE_CLOSED and action == RecommendationAction.CLOSE:
-            gated_recommendations.append(
-                replace(
-                    recommendation,
-                    action=RecommendationAction.NONE,
-                    score=0.0,
-                    reason="The room windows are already closed.",
-                    reason_code="window_already_closed",
-                )
-            )
-            gated_any = True
-        else:
-            gated_recommendations.append(recommendation)
-
-    if not gated_any:
-        return summary
-    actionable = [
-        recommendation
-        for recommendation in gated_recommendations
-        if recommendation.action != RecommendationAction.NONE
-    ]
-    if not actionable:
-        return replace(
-            summary,
-            action=RecommendationAction.NONE,
-            score=0.0,
-            reason="The configured room window states already match the advice.",
-            blocked_by="window_state",
-            best_room=None,
-            room_recommendations=tuple(gated_recommendations),
-        )
-    best = max(actionable, key=lambda recommendation: recommendation.score)
-    return replace(
-        summary,
-        action=best.action,
-        score=best.score,
-        reason=best.reason,
-        best_room=best.room_name,
-        room_recommendations=tuple(gated_recommendations),
-    )
 
 
 def build_debug_attributes(
@@ -1078,16 +1115,7 @@ def build_debug_attributes(
         _room_debug_attributes(room, recommendation, snapshot.window_states)
         for room, recommendation in zip(config.rooms, summary.room_recommendations)
     ]
-    best_room_details = next(
-        (details for details in room_details if details["room_name"] == summary.best_room),
-        None,
-    )
     return {
-        "summary_action": summary.action.value,
-        "summary_score": summary.score,
-        "summary_reason": summary.reason,
-        "summary_best_room": summary.best_room,
-        "summary_blocked_by": summary.blocked_by,
         "summary_suggested_comfort_temperature_c": summary.suggested_comfort_temperature_c,
         "weather_condition": snapshot.weather_condition,
         "target_perceived_c": snapshot.target_perceived_c,
@@ -1112,14 +1140,11 @@ def build_debug_attributes(
         "wind_speed_unit": config.wind_speed_unit,
         "auto_comfort_temperature_enabled": config.auto_comfort_temperature_enabled,
         "target_humidity_percent": config.target_humidity_percent,
-        "soft_outdoor_threshold_c": config.soft_outdoor_threshold_c,
-        "minimum_score": config.minimum_score,
         "stability_minutes": config.stability_minutes,
         "cooldown_minutes": config.cooldown_minutes,
         "quiet_hours_enabled": config.quiet_hours_enabled,
         "safety_bypass_quiet_hours": config.safety_bypass_quiet_hours,
         "room_recommendations": room_details,
-        "best_room_recommendation": best_room_details,
         "rooms_evaluated": len(config.rooms),
         "decision_trace_codes": _trace_codes(snapshot.core_result),
         "delivery_trace_codes": _trace_codes(snapshot.delivered_result),
@@ -1127,45 +1152,21 @@ def build_debug_attributes(
 
 
 def build_delivered_result(
-    core_result: AggregateDecisionResult,
+    core_result: tuple[RuleDecisionResult, ...],
     _summary: RecommendationSummary,
     suppressed_by: Mapping[str, str] | None = None,
-) -> AggregateDecisionResult:
-    """Project HA delivery filters onto the pure core result."""
+) -> Mapping[str, str]:
+    """Project delivery eligibility per room without selecting a household action."""
 
     suppressed_by = suppressed_by or {}
-    room_results = tuple(
-        replace(
-            result,
-            delivered_action=(
-                RecommendationAction.NONE
-                if result.room_id in suppressed_by
-                else result.core_action
-            ),
-            delivery_suppressed_by=(
-                suppressed_by.get(result.room_id)
-                if result.room_id in suppressed_by
-                else None
-            ),
+    return {
+        result.room_id: (
+            RecommendationAction.NONE.value
+            if result.room_id in suppressed_by
+            else result.action.value
         )
-        for result in core_result.room_results
-    )
-    delivered_candidates = [
-        item for item in room_results if item.delivered_action is not RecommendationAction.NONE
-    ]
-    selected = max(
-        delivered_candidates,
-        key=lambda item: (item.score, item.room_id),
-        default=None,
-    )
-    return replace(
-        core_result,
-        # The core action is immutable truth; only delivery eligibility changes.
-        core_action=core_result.core_action,
-        delivered_action=selected.delivered_action if selected else RecommendationAction.NONE,
-        room_results=room_results,
-        trace=core_result.trace + (TraceEntry("delivery.projected"),),
-    )
+        for result in core_result
+    }
 
 
 def build_room_diagnostic_attributes(
@@ -1175,20 +1176,9 @@ def build_room_diagnostic_attributes(
     """Return a compact structured core/delivery view for one room."""
 
     core = next(
-        (item for item in (snapshot.core_result.room_results if snapshot.core_result else ())
-         if item.room_id == room_id),
-        None,
+        (item for item in (snapshot.core_result or ()) if item.room_id == room_id), None
     )
-    calculated = next(
-        (item for item in (snapshot.calculated_result.room_results if snapshot.calculated_result else ())
-         if item.room_id == room_id),
-        None,
-    )
-    delivered = next(
-        (item for item in (snapshot.delivered_result.room_results if snapshot.delivered_result else ())
-         if item.room_id == room_id),
-        None,
-    )
+    delivered = (snapshot.delivered_result or {}).get(room_id)
     room_input = _compact_room_input(snapshot.core_snapshot, room_id)
     return {
         "normalized_input": {
@@ -1199,50 +1189,61 @@ def build_room_diagnostic_attributes(
                 else None
             ),
         },
-        "core_result": _compact_decision_result(core),
-        "calculated_result": _compact_decision_result(calculated),
-        "delivered_result": _compact_decision_result(delivered),
-        "core_action": core.core_action.value if core else RecommendationAction.NONE.value,
-        "calculated_action": calculated.core_action.value if calculated else RecommendationAction.NONE.value,
-        "delivered_action": delivered.delivered_action.value if delivered else RecommendationAction.NONE.value,
-        "delivery_suppressed_by": delivered.delivery_suppressed_by if delivered else None,
+        "decision": _compact_decision_result(core),
+        "action": core.action.value if core else RecommendationAction.NONE.value,
+        "delivered_action": delivered or RecommendationAction.NONE.value,
+        "delivery_suppressed_by": bool(
+            core is not None
+            and delivered == RecommendationAction.NONE.value
+            and core.action is not RecommendationAction.NONE
+        ),
     }
 
 
-def _trace_codes(result: AggregateDecisionResult | None) -> list[str]:
-    """Return bounded trace identifiers suitable for entity attributes."""
+def _trace_codes(
+    results: tuple[RuleDecisionResult, ...] | Mapping[str, str] | None,
+) -> list[str]:
+    """Return bounded reason identifiers suitable for entity attributes."""
 
-    if result is None:
+    if not results:
         return []
-    return list(dict.fromkeys(entry.code for entry in result.trace))[:32]
+    codes = (
+        code
+        for result in results
+        if isinstance(result, RuleDecisionResult)
+        for code in result.reason_codes
+    )
+    return list(dict.fromkeys(codes))[:32]
 
 
-def _compact_decision_result(result: DecisionResult | None) -> dict[str, Any] | None:
+def _compact_decision_result(
+    result: RuleDecisionResult | None,
+) -> dict[str, Any] | None:
     """Project a result to the stable fields useful in a Home Assistant state."""
 
     if result is None:
         return None
     return {
         "room_id": result.room_id,
-        "core_action": result.core_action.value,
-        "delivered_action": result.delivered_action.value,
-        "score": round(result.score, 4),
-        "confidence": round(result.confidence, 4),
-        "reason_code": result.reason_code,
-        "reason": result.reason,
-        "candidate_scores": {
-            "open": round(result.candidate_scores.open, 4),
-            "ventilate": round(result.candidate_scores.ventilate, 4),
-            "close": round(result.candidate_scores.close, 4),
-            "none": round(result.candidate_scores.none, 4),
-        },
-        "quality": result.quality.value,
-        "delivery_suppressed_by": result.delivery_suppressed_by,
-        "trace_codes": list(dict.fromkeys(entry.code for entry in result.trace))[:32],
+        "action": result.action.value,
+        "disposition": result.disposition.value,
+        "primary_reason_code": result.primary_reason_code,
+        "reason_codes": list(result.reason_codes),
+        "blocking_conditions": [item.code for item in result.blocking_conditions],
+        "unresolved_triggers": [item.code for item in result.unresolved_triggers],
+        "ventilation_duration_minutes": result.ventilation_duration_minutes,
+        "urgent": result.urgent,
+        "tradeoffs": [item.code for item in result.tradeoffs],
+        "input_quality": [
+            {"field": item.field.value, "availability": item.availability.value}
+            for item in result.input_quality
+        ],
     }
 
 
-def _compact_room_input(snapshot: DecisionSnapshot | None, room_id: str) -> dict[str, Any] | None:
+def _compact_room_input(
+    snapshot: DecisionSnapshot | None, room_id: str
+) -> dict[str, Any] | None:
     """Project normalized room input without serializing source metadata."""
 
     if snapshot is None:
@@ -1254,7 +1255,9 @@ def _compact_room_input(snapshot: DecisionSnapshot | None, room_id: str) -> dict
         "room_id": room.room_id,
         "name": room.name,
         "temperature_c": room.temperature_c.value,
-        "humidity_percent": room.humidity_percent.value if room.humidity_percent else None,
+        "humidity_percent": room.humidity_percent.value
+        if room.humidity_percent
+        else None,
         "co2_ppm": room.co2_ppm.value if room.co2_ppm else None,
         "window_open": room.window_open.value if room.window_open else None,
         "target_temperature_c": room.target_temperature_c,
@@ -1263,20 +1266,19 @@ def _compact_room_input(snapshot: DecisionSnapshot | None, room_id: str) -> dict
 
 
 def _delivery_transformations(
-    core_result: AggregateDecisionResult | None,
-    delivered_result: AggregateDecisionResult | None,
+    core_result: tuple[RuleDecisionResult, ...] | None,
+    delivered_result: Mapping[str, str] | None,
 ) -> list[dict[str, Any]]:
     if core_result is None or delivered_result is None:
         return []
-    delivered_by_room = {item.room_id: item for item in delivered_result.room_results}
+    delivered_by_room = delivered_result
     return [
         {
             "room_id": item.room_id,
-            "core_action": item.core_action.value,
-            "delivered_action": delivered_by_room.get(item.room_id, item).delivered_action.value,
-            "suppressed_by": delivered_by_room.get(item.room_id, item).delivery_suppressed_by,
+            "action": item.action.value,
+            "delivered_action": delivered_by_room.get(item.room_id, item.action.value),
         }
-        for item in core_result.room_results
+        for item in core_result
     ]
 
 
@@ -1401,7 +1403,9 @@ def _canonical_measurement_value(
         "pressure": "hPa",
         "co2": "ppm",
     }
-    unit = unit_override or state_unit(state, fallback_units.get(measurement or "", ""), measurement)
+    unit = unit_override or state_unit(
+        state, fallback_units.get(measurement or "", ""), measurement
+    )
     normalized, _, reason = normalize_measurement(value, unit, measurement or "")
     return normalized if reason is None else None
 
@@ -1437,7 +1441,11 @@ def _load_notification_markers(value: Any) -> dict[str, NotificationMarker]:
         return {}
     markers: dict[str, NotificationMarker] = {}
     for room_name, raw_marker in value.items():
-        if not isinstance(room_name, str) or not room_name.strip() or not isinstance(raw_marker, Mapping):
+        if (
+            not isinstance(room_name, str)
+            or not room_name.strip()
+            or not isinstance(raw_marker, Mapping)
+        ):
             continue
         signature = _load_signature(raw_marker.get("signature"))
         notified_at = _load_datetime(raw_marker.get("notified_at"))
@@ -1451,30 +1459,6 @@ def _load_notification_markers(value: Any) -> dict[str, NotificationMarker]:
                 _string_or_none(raw_marker.get("message")),
             )
     return markers
-
-
-def _load_room_action_guards(value: Any) -> dict[str, RoomActionGuard]:
-    """Load valid per-room action guardrails from persisted data."""
-
-    if not isinstance(value, Mapping):
-        return {}
-    guards: dict[str, RoomActionGuard] = {}
-    for room_key, raw_guard in value.items():
-        if not isinstance(room_key, str) or not room_key.strip() or not isinstance(raw_guard, Mapping):
-            continue
-        accepted_action = raw_guard.get("accepted_action")
-        if accepted_action not in {"open", "ventilate", "close"}:
-            continue
-        pending_action = raw_guard.get("pending_action")
-        if pending_action not in {"open", "ventilate", "close"}:
-            pending_action = None
-        guards[room_key] = RoomActionGuard(
-            accepted_action,
-            _load_datetime(raw_guard.get("lockout_until")),
-            pending_action,
-            _load_datetime(raw_guard.get("pending_since")),
-        )
-    return guards
 
 
 def _load_datetime(value: Any) -> datetime | None:
@@ -1501,18 +1485,12 @@ def _room_debug_attributes(
         "room_name": room.name,
         "kind": room.kind,
         "action": recommendation.action.value,
-        "score": recommendation.score,
         "reason": recommendation.reason,
         "indoor_perceived_c": recommendation.indoor_perceived_c,
         "outdoor_perceived_c": recommendation.outdoor_perceived_c,
         "suggested_comfort_temperature_c": recommendation.suggested_comfort_temperature_c,
-        "open_score": recommendation.open_score,
-        "close_score": recommendation.close_score,
         "ventilation_duration_minutes": recommendation.ventilation_duration_minutes,
-        "indoor_comfort_severity": recommendation.indoor_comfort_severity,
-        "outdoor_comfort_severity": recommendation.outdoor_comfort_severity,
         "co2_ppm": recommendation.co2_ppm,
-        "co2_influence": recommendation.co2_influence,
         "window_state": (window_states or {}).get(
             room.room_id or room.name, WINDOW_STATE_NOT_CONFIGURED
         ),
@@ -1548,9 +1526,7 @@ def _weather_gust_value(
         if value is None:
             continue
         try:
-            return _canonical_measurement_value(
-                float(value), state, "wind_speed"
-            )
+            return _canonical_measurement_value(float(value), state, "wind_speed")
         except (TypeError, ValueError):
             continue
     return None
@@ -1600,11 +1576,15 @@ def _outdoor_state(
         return None
     attributes = getattr(state, "attributes", {}) or {}
     if attribute_name in attributes:
-        return type("AttributeState", (), {
-            "state": attributes[attribute_name],
-            "attributes": attributes,
-            "last_updated": getattr(state, "last_updated", None),
-        })()
+        return type(
+            "AttributeState",
+            (),
+            {
+                "state": attributes[attribute_name],
+                "attributes": attributes,
+                "last_updated": getattr(state, "last_updated", None),
+            },
+        )()
     return state if attribute_name == "temperature" else None
 
 
@@ -1617,11 +1597,24 @@ def _source_reading(
     if state is None:
         return None
     attributes = getattr(state, "attributes", {}) or {}
-    fallback_units = {"temperature": "°C", "humidity": "%", "wind_speed": "m/s", "pressure": "hPa", "co2": "ppm"}
-    unit = unit_override or state_unit(state, fallback_units.get(measurement, ""), measurement)
-    observed_at = getattr(state, "last_updated", None) or getattr(state, "last_changed", None)
+    fallback_units = {
+        "temperature": "°C",
+        "humidity": "%",
+        "wind_speed": "m/s",
+        "pressure": "hPa",
+        "co2": "ppm",
+    }
+    unit = unit_override or state_unit(
+        state, fallback_units.get(measurement, ""), measurement
+    )
+    observed_at = getattr(state, "last_updated", None) or getattr(
+        state, "last_changed", None
+    )
     return SourceReading(
-        getattr(state, "state", None), unit, observed_at, source_id,
+        getattr(state, "state", None),
+        unit,
+        observed_at,
+        source_id,
         attributes.get("device_class"),
     )
 
@@ -1647,6 +1640,9 @@ def room_target_temperature_c(
 ) -> float:
     """Return the effective comfort temperature for a room."""
 
-    if room.target_temperature_c_override_enabled and room.target_temperature_c_override is not None:
+    if (
+        room.target_temperature_c_override_enabled
+        and room.target_temperature_c_override is not None
+    ):
         return room.target_temperature_c_override
     return config.target_temperature_c

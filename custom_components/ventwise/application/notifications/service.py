@@ -111,14 +111,8 @@ def build_notification_payload(
 ) -> tuple[str, str]:
     """Build a readable notification title and body."""
 
-    recommendation = _best_room_recommendation(summary)
-    if recommendation is not None:
-        return build_room_notification_payload(recommendation, language=language)
-    else:
-        room_name = summary.best_room or "VentWise"
-        title = _notification_action_title(summary.action.value, language)
-        body = f"VentWise · {room_name}"
-    return title, body
+    title = _notification_action_title("none", language)
+    return title, build_recommendation_status(blocked_by=None, language=language)
 
 
 def build_on_demand_notification_payload(
@@ -129,11 +123,6 @@ def build_on_demand_notification_payload(
     """Build a clearly informational recommendation requested by a user."""
 
     title = _notification_texts(language)["on_demand_title"]
-    if summary.action.value == "none":
-        return title, build_recommendation_status(
-            blocked_by=getattr(summary, "blocked_by", None),
-            language=language,
-        )
     _, message = build_notification_payload(summary, language=language)
     return title, message
 
@@ -192,27 +181,73 @@ def build_diagnostic_notification_payload(
     """Build localised persistent-notification content for a diagnostic issue."""
 
     texts = _notification_texts(language)
-    key = issue if issue in {"unavailable_data", "no_enabled_rooms"} else "unavailable_data"
+    key = (
+        issue
+        if issue in {"unavailable_data", "no_enabled_rooms"}
+        else "unavailable_data"
+    )
     return texts[f"diagnostic_{key}_title"], texts[f"diagnostic_{key}_message"]
 
     diagnostics = {
         "unavailable_data": {
-            "en": ("VentWise data unavailable", "Required weather or room sensor data is unavailable."),
-            "fr": ("Données VentWise indisponibles", "Les données météo ou des capteurs de la pièce sont indisponibles."),
-            "de": ("VentWise-Daten nicht verfügbar", "Erforderliche Wetter- oder Raumsensordaten sind nicht verfügbar."),
-            "it": ("Dati VentWise non disponibili", "I dati meteo o dei sensori della stanza richiesti non sono disponibili."),
-            "es": ("Datos de VentWise no disponibles", "Los datos meteorol\u00f3gicos o de sensores de habitaci\u00f3n necesarios no est\u00e1n disponibles."),
-            "ru": ("\u0414\u0430\u043d\u043d\u044b\u0435 VentWise \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b", "\u041d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b \u043d\u0435\u043e\u0431\u0445\u043e\u0434\u0438\u043c\u044b\u0435 \u0434\u0430\u043d\u043d\u044b\u0435 \u043f\u043e\u0433\u043e\u0434\u044b \u0438\u043b\u0438 \u0434\u0430\u0442\u0447\u0438\u043a\u043e\u0432 \u043a\u043e\u043c\u043d\u0430\u0442\u044b."),
-            "zh-hans": ("VentWise \u6570\u636e\u4e0d\u53ef\u7528", "\u65e0\u6cd5\u83b7\u53d6\u5fc5\u9700\u7684\u5929\u6c14\u6216\u623f\u95f4\u4f20\u611f\u5668\u6570\u636e\u3002"),
+            "en": (
+                "VentWise data unavailable",
+                "Required weather or room sensor data is unavailable.",
+            ),
+            "fr": (
+                "Données VentWise indisponibles",
+                "Les données météo ou des capteurs de la pièce sont indisponibles.",
+            ),
+            "de": (
+                "VentWise-Daten nicht verfügbar",
+                "Erforderliche Wetter- oder Raumsensordaten sind nicht verfügbar.",
+            ),
+            "it": (
+                "Dati VentWise non disponibili",
+                "I dati meteo o dei sensori della stanza richiesti non sono disponibili.",
+            ),
+            "es": (
+                "Datos de VentWise no disponibles",
+                "Los datos meteorol\u00f3gicos o de sensores de habitaci\u00f3n necesarios no est\u00e1n disponibles.",
+            ),
+            "ru": (
+                "\u0414\u0430\u043d\u043d\u044b\u0435 VentWise \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b",
+                "\u041d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b \u043d\u0435\u043e\u0431\u0445\u043e\u0434\u0438\u043c\u044b\u0435 \u0434\u0430\u043d\u043d\u044b\u0435 \u043f\u043e\u0433\u043e\u0434\u044b \u0438\u043b\u0438 \u0434\u0430\u0442\u0447\u0438\u043a\u043e\u0432 \u043a\u043e\u043c\u043d\u0430\u0442\u044b.",
+            ),
+            "zh-hans": (
+                "VentWise \u6570\u636e\u4e0d\u53ef\u7528",
+                "\u65e0\u6cd5\u83b7\u53d6\u5fc5\u9700\u7684\u5929\u6c14\u6216\u623f\u95f4\u4f20\u611f\u5668\u6570\u636e\u3002",
+            ),
         },
         "no_enabled_rooms": {
-            "en": ("VentWise needs an enabled room", "No enabled rooms are configured."),
-            "fr": ("VentWise nécessite une pièce activée", "Aucune pièce activée n'est configurée."),
-            "de": ("VentWise benötigt einen aktivierten Raum", "Es sind keine aktivierten Räume konfiguriert."),
-            "it": ("VentWise richiede una stanza attiva", "Non sono configurate stanze attive."),
-            "es": ("VentWise necesita una habitaci\u00f3n activa", "No hay habitaciones activas configuradas."),
-            "ru": ("VentWise \u043d\u0443\u0436\u043d\u0430 \u0430\u043a\u0442\u0438\u0432\u043d\u0430\u044f \u043a\u043e\u043c\u043d\u0430\u0442\u0430", "\u041d\u0435\u0442 \u043d\u0430\u0441\u0442\u0440\u043e\u0435\u043d\u043d\u044b\u0445 \u0430\u043a\u0442\u0438\u0432\u043d\u044b\u0445 \u043a\u043e\u043c\u043d\u0430\u0442."),
-            "zh-hans": ("VentWise \u9700\u8981\u542f\u7528\u7684\u623f\u95f4", "\u672a\u914d\u7f6e\u542f\u7528\u7684\u623f\u95f4\u3002"),
+            "en": (
+                "VentWise needs an enabled room",
+                "No enabled rooms are configured.",
+            ),
+            "fr": (
+                "VentWise nécessite une pièce activée",
+                "Aucune pièce activée n'est configurée.",
+            ),
+            "de": (
+                "VentWise benötigt einen aktivierten Raum",
+                "Es sind keine aktivierten Räume konfiguriert.",
+            ),
+            "it": (
+                "VentWise richiede una stanza attiva",
+                "Non sono configurate stanze attive.",
+            ),
+            "es": (
+                "VentWise necesita una habitaci\u00f3n activa",
+                "No hay habitaciones activas configuradas.",
+            ),
+            "ru": (
+                "VentWise \u043d\u0443\u0436\u043d\u0430 \u0430\u043a\u0442\u0438\u0432\u043d\u0430\u044f \u043a\u043e\u043c\u043d\u0430\u0442\u0430",
+                "\u041d\u0435\u0442 \u043d\u0430\u0441\u0442\u0440\u043e\u0435\u043d\u043d\u044b\u0445 \u0430\u043a\u0442\u0438\u0432\u043d\u044b\u0445 \u043a\u043e\u043c\u043d\u0430\u0442.",
+            ),
+            "zh-hans": (
+                "VentWise \u9700\u8981\u542f\u7528\u7684\u623f\u95f4",
+                "\u672a\u914d\u7f6e\u542f\u7528\u7684\u623f\u95f4\u3002",
+            ),
         },
     }
     return diagnostics.get(issue, diagnostics["unavailable_data"]).get(
@@ -235,15 +270,9 @@ def build_recommendation_explanation(
         minutes = getattr(recommendation, "ventilation_duration_minutes", None) or 10
         return f"{prefix}{_ventilation_reason(language, minutes)}"
     if action == "open":
-        if getattr(recommendation, "reason_code", None) == "forecast":
-            return f"{prefix}{texts['forecast_reason']}"
-        reason = _localized_temperature_reason(recommendation, texts, use_outside=True)
-        return f"{prefix}{reason}" if reason else f"{prefix}{texts['none']}"
+        return f"{prefix}{_notification_action_title(action, language)}"
     if action == "close":
-        if getattr(recommendation, "reason_code", None) == "forecast":
-            return f"{prefix}{texts['forecast_reason']}"
-        reason = _localized_temperature_reason(recommendation, texts, use_outside=False)
-        return f"{prefix}{reason}" if reason else f"{prefix}{texts['none']}"
+        return f"{prefix}{_notification_action_title(action, language)}"
     return f"{prefix}{texts['none']}"
 
 
@@ -255,7 +284,13 @@ def build_recommendation_status(
     """Explain why no actionable recommendation is currently available."""
 
     texts = _notification_texts(language)
-    if blocked_by in {"quiet_hours", "cooldown", "stability", "unavailable", "disabled"}:
+    if blocked_by in {
+        "quiet_hours",
+        "cooldown",
+        "stability",
+        "unavailable",
+        "disabled",
+    }:
         return texts[f"status_{blocked_by}"]
     return texts["none"]
 
@@ -308,7 +343,9 @@ def build_recommendation_status(
     }
     language_key = _normalize_language_key(language)
     if blocked_by in status_texts:
-        return status_texts[blocked_by].get(language_key, status_texts[blocked_by]["en"])
+        return status_texts[blocked_by].get(
+            language_key, status_texts[blocked_by]["en"]
+        )
     return texts["none"]
 
 
@@ -325,10 +362,14 @@ async def async_send_notification(
     """Deliver a recommendation to selected devices and/or Home Assistant."""
 
     targets = list(dict.fromkeys(entity_ids))
-    texts = _notification_texts(getattr(getattr(hass, "config", None), "language", None))
+    texts = _notification_texts(
+        getattr(getattr(hass, "config", None), "language", None)
+    )
     try:
         if not targets and not send_to_home_assistant:
-            raise RuntimeError("No notification entities resolved for configured devices")
+            raise RuntimeError(
+                "No notification entities resolved for configured devices"
+            )
 
         delivered_targets: list[str] = []
         failed_targets: list[str] = []
@@ -494,35 +535,3 @@ def _ventilation_reason(language: str | None, minutes: int) -> str:
     """Return the localized bounded-duration ventilation guidance."""
 
     return _notification_texts(language)["ventilation_reason"].format(minutes=minutes)
-
-
-def _localized_temperature_reason(
-    recommendation: RoomRecommendation,
-    texts: dict[str, str],
-    *,
-    use_outside: bool,
-) -> str | None:
-    """Return a brief localized explanation based on the best room metrics."""
-
-    indoor_delta = abs(recommendation.indoor_perceived_c - recommendation.target_perceived_c)
-    outdoor_delta = abs(recommendation.outdoor_perceived_c - recommendation.target_perceived_c)
-    if abs(indoor_delta - outdoor_delta) < 0.05:
-        return None
-
-    if use_outside and outdoor_delta < indoor_delta:
-        return texts["open_reason"].format(delta=indoor_delta - outdoor_delta)
-    if not use_outside and indoor_delta < outdoor_delta:
-        return texts["close_reason"].format(delta=outdoor_delta - indoor_delta)
-    return None
-
-
-def _best_room_recommendation(summary: RecommendationSummary):
-    """Return the recommendation matching the summary's best room, if any."""
-
-    if not summary.best_room:
-        return None
-
-    for recommendation in summary.room_recommendations:
-        if recommendation.room_name == summary.best_room:
-            return recommendation
-    return summary.room_recommendations[0] if summary.room_recommendations else None

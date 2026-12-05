@@ -126,9 +126,6 @@ can recommend **brief ventilation** instead of leaving a window open. In that
 case, air the room for about 10 minutes, close the window, and check the sensor
 again. The duration is a conservative reminder rather than a calculation of
 your home's heat-transfer rate; VentWise does not control or verify the window.
-Its comfort score also treats temperatures below 18 °C and above 26 °C as
-health-relevant conditions, even if a personal comfort target is outside that
-range.
 
 Use **Configure** on the integration to change settings through separate
 **Comfort settings**, **Notifications**, **Outdoor overrides**, and **Rooms**
@@ -165,7 +162,7 @@ room.
 
 Use the room recommendation sensor as the trigger for any action you want to
 automate. Its state is one of `open`, `close`, `ventilate`, or `none`; the
-sensor attributes contain the structured score, reason code, room, and input
+sensor attributes contain reason codes, rule assessments, room, and input
 quality used by the decision. For example, an automation can trigger when
 `sensor.<room>_recommendation` changes to `open`, then apply its own safety
 conditions and actions:

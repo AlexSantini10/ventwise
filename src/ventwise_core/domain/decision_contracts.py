@@ -5,13 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
-from typing import TYPE_CHECKING, Generic, Tuple, TypeVar
-
-if TYPE_CHECKING:
-    from .baseline import BaselineAssessment
-    from .impacts import ImpactEstimate
-    from .objectives import ObjectiveAssessment
-    from .results import CandidateAssessment
+from typing import Generic, Tuple, TypeVar
 
 
 T = TypeVar("T")
@@ -24,14 +18,6 @@ class RecommendationAction(str, Enum):
     VENTILATE = "ventilate"
     CLOSE = "close"
     NONE = "none"
-
-
-class SeasonMode(str, Enum):
-    """High-level season hint for optional scoring bias."""
-
-    AUTO = "auto"
-    SUMMER = "summer"
-    WINTER = "winter"
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,34 +102,23 @@ class RoomRecommendation:
 
     room_name: str
     action: RecommendationAction
-    score: float
     reason: str
     target_perceived_c: float
     indoor_perceived_c: float
     outdoor_perceived_c: float
     suggested_comfort_temperature_c: float
     room_id: str | None = None
-    open_score: float = 0.0
-    close_score: float = 0.0
     reason_code: str = "comfort"
     co2_ppm: float | None = None
-    co2_influence: float = 0.0
     ventilation_duration_minutes: int | None = None
-    indoor_comfort_severity: float = 0.0
-    outdoor_comfort_severity: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
 class RecommendationSummary:
-    """Result returned by the core engine."""
+    """Per-room recommendation view; it has no household-level action."""
 
-    action: RecommendationAction
-    score: float
-    reason: str
     suggested_comfort_temperature_c: float | None = None
     room_recommendations: Tuple[RoomRecommendation, ...] = field(default_factory=tuple)
-    blocked_by: str | None = None
-    best_room: str | None = None
 
 
 class Availability(str, Enum):
@@ -197,8 +172,6 @@ class DecisionRoom:
     target_humidity_percent: float | None = None
     co2_ppm: Observation[float] | None = None
     window_contact_configured: bool = False
-    action_change_hold_seconds: int = 0
-    action_lockout_seconds: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -217,35 +190,12 @@ class ExternalConditions:
 
 
 @dataclass(frozen=True, slots=True)
-class DecisionRuntimeContext:
-    """Runtime flags supplied with a snapshot; delivery flags do not alter core scoring."""
-
-    quiet_hours_active: bool = False
-    cooldown_active: bool = False
-    stable_for_seconds: int = 0
-    stability_seconds_required: int = 0
-    room_guardrails: Tuple["RoomGuardrailState", ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
-class RoomGuardrailState:
-    """Persisted action-transition state supplied to the core."""
-
-    room_id: str
-    accepted_action: str | None = None
-    lockout_until: datetime | None = None
-    pending_action: str | None = None
-    pending_since: datetime | None = None
-
-
-@dataclass(frozen=True, slots=True)
 class DecisionSnapshot:
     """Complete immutable input to a deterministic evaluation."""
 
     rooms: Tuple[DecisionRoom, ...]
     outdoor: DecisionOutdoor
     evaluated_at: datetime
-    context: DecisionRuntimeContext = field(default_factory=DecisionRuntimeContext)
 
     @property
     def external_conditions(self) -> ExternalConditions:
@@ -256,134 +206,3 @@ class DecisionSnapshot:
 
 # Backwards-compatible name for integrations and tests using the v0.18 API.
 DecisionOutdoor = ExternalConditions
-
-
-@dataclass(frozen=True, slots=True)
-class TraceEntry:
-    """Sanitized, stable explanation entry."""
-
-    code: str
-    detail: str = ""
-
-
-@dataclass(frozen=True, slots=True)
-class DecisionOption:
-    """One concrete action considered by the decision pipeline."""
-
-    action: RecommendationAction
-    duration_minutes: int | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class OptionEligibility:
-    """Safety and policy result for one decision option."""
-
-    allowed: bool = True
-    hard_blocks: Tuple[TraceEntry, ...] = ()
-    penalties: Tuple[TraceEntry, ...] = ()
-    reason_code: str = "allowed"
-
-
-@dataclass(frozen=True, slots=True)
-class ExpectedEffect:
-    """Structured effect information retained for one decision option."""
-
-    temperature: float = 0.0
-    humidity: float = 0.0
-    co2: float = 0.0
-    confidence: float = 0.0
-    evidence: Tuple[TraceEntry, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
-class OptionEvaluationContext:
-    """Immutable context shared by the option-evaluation pipeline."""
-
-    room: DecisionRoom
-    snapshot: DecisionSnapshot | None
-    config: object
-    baseline: str = "UNKNOWN"
-    trace: Tuple[TraceEntry, ...] = ()
-    candidate_scores: CandidateScores | None = None
-    selected_action: RecommendationAction = RecommendationAction.NONE
-
-
-@dataclass(frozen=True, slots=True)
-class OptionEvaluation:
-    """Complete, inspectable evaluation of one decision option."""
-
-    option: DecisionOption
-    eligibility: OptionEligibility = field(default_factory=OptionEligibility)
-    expected_effect: ExpectedEffect = field(default_factory=ExpectedEffect)
-    score: float = 0.0
-    confidence: float = 0.0
-    selected: bool = False
-    reason_code: str = "not_selected"
-    baseline_assessment: "BaselineAssessment | None" = None
-    impact_estimate: "ImpactEstimate | None" = None
-    objective_assessment: "ObjectiveAssessment | None" = None
-
-
-@dataclass(frozen=True, slots=True)
-class CandidateScores:
-    """Normalized scores for the supported actions."""
-
-    open: float = 0.0
-    ventilate: float = 0.0
-    close: float = 0.0
-    none: float = 0.0
-    penalties: Tuple[TraceEntry, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
-class DataQualitySummary:
-    """Inventory of accepted and rejected observations."""
-
-    used: Tuple[str, ...] = ()
-    discarded: Tuple[str, ...] = ()
-    awaiting_source: Tuple[str, ...] = ()
-    discarded_reasons: Tuple[str, ...] = ()
-
-
-@dataclass(frozen=True, slots=True)
-class DecisionResult:
-    """Immutable domain result; Home Assistant may project delivery separately."""
-
-    room_id: str
-    core_action: RecommendationAction
-    delivered_action: RecommendationAction
-    candidate_scores: CandidateScores = field(default_factory=CandidateScores)
-    confidence: float = 0.0
-    reason_code: str = "none"
-    score: float = 0.0
-    reason: str = ""
-    target_perceived_c: float = 0.0
-    indoor_perceived_c: float = 0.0
-    outdoor_perceived_c: float = 0.0
-    suggested_comfort_temperature_c: float = 0.0
-    trace: Tuple[TraceEntry, ...] = ()
-    data_quality: DataQualitySummary = field(default_factory=DataQualitySummary)
-    delivery_suppressed_by: str | None = None
-    evaluated_at: datetime | None = None
-    baseline: str = "UNKNOWN"
-    component_contributions: Tuple[TraceEntry, ...] = ()
-    option_evaluations: Tuple[OptionEvaluation, ...] = ()
-    urgent: bool = False
-    co2_ppm: float | None = None
-    co2_influence: float = 0.0
-    quality: Availability = Availability.AVAILABLE
-    guardrail_state: RoomGuardrailState | None = None
-    candidate_assessments: Tuple["CandidateAssessment", ...] = ()
-    selection_reason_code: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class AggregateDecisionResult:
-    """Deterministic aggregate result across rooms."""
-
-    core_action: RecommendationAction
-    delivered_action: RecommendationAction
-    room_results: Tuple[DecisionResult, ...] = ()
-    trace: Tuple[TraceEntry, ...] = ()
-    evaluated_at: datetime | None = None
-    guardrail_states: Tuple[RoomGuardrailState, ...] = ()

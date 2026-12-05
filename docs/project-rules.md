@@ -73,9 +73,8 @@ the implementation decisions agreed during development.
 - Open/close recommendations should be produced only when they create a
   meaningful advantage.
 - If the gain is too small, return `none`.
-- The recommendation score and the recommendation action are different things.
-- The score expresses strength or confidence.
-- The action expresses what the user should do.
+- Every environmental action must come from explicit ordered rules.
+- Evaluate each room independently; do not aggregate room actions.
 - Notification cooldown must affect notifications only.
 - Recommendation logic must keep working even when notifications are in
   cooldown.
@@ -190,6 +189,6 @@ Before opening or merging a PR:
 
 - `docs/ARCHITECTURE.md`
 - `docs/home-assistant-integration.md`
-- `docs/scoring-model.md`
+- `docs/decision-engine-redesign/`
 - `docs/development.md`
 - GitHub issues `#16`, `#22`, `#23`, `#49`, `#50`, `#51`, `#52`, `#53`, `#54`, `#61`, `#62`, `#63`

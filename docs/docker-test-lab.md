@@ -100,10 +100,12 @@ non venga modificata dalla delivery HA.
 
 ### Headless result interpretation
 
-The authenticated headless harness compares the authoritative
-`sensor.camera_test_core_recommendation` state. The delivery sensor may remain
-`none` because stability, cooldown, quiet-hours, or notification availability
-filters affect delivery only. The `Open recommendation` and `Humidity exchange`
+The authenticated headless harness compares the authoritative per-room
+`sensor.camera_test_core_recommendation` state. The recommendation sensor may
+remain `none` when the safety rules prevent an opening. Notification filters
+affect delivery only.
+
+The `Open recommendation` and `Humidity exchange`
 presets may therefore produce either `open` or `ventilate` in the core result;
 the CO2 threshold preset is inclusive, so `1000 ppm` produces `ventilate`.
 

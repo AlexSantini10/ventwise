@@ -57,7 +57,7 @@ changes in the config entry.
 
 Expose one logical device that groups runtime state and controls:
 
-- aggregate recommendation, score, and localized reason
+- per-room recommendation and localized reason
 - current weather, forecast temperature, outdoor pressure, wind speed, and wind gust
 - measured and calculated outdoor moisture sensors, including absolute humidity,
   humidity ratio, vapor pressure, and indoor/outdoor moisture difference
@@ -70,9 +70,9 @@ Expose one logical device that groups runtime state and controls:
 
 The optional global CO₂ sensor is used as the fallback for rooms without a
 room-specific CO₂ sensor. A room-specific sensor always takes precedence.
-Decision diagnostics remain available as structured attributes on aggregate
-and room recommendation entities, including normalized inputs, quality,
-traces, candidate scores, core results, and delivery projections.
+Decision diagnostics remain available as structured attributes on room
+recommendation entities, including normalized inputs, quality, rule results,
+and per-room delivery projections.
 
 Measured and calculated sensors are regular Home Assistant sensors. The same
 outdoor measurements and calculated values are mirrored on every room device,
