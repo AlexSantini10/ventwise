@@ -28,7 +28,10 @@ try:
         RoomProfile,
         SourceReading,
         RoomRecommendation,
+        SafetyPolicyConfiguration,
+        SafetyPolicyMode,
         TraceEntry,
+        Validity,
     )
     from ...ventwise_core.serialization.json_codec import (
         aggregate_result_to_dict,
@@ -56,7 +59,10 @@ except ImportError:  # Local source-tree development uses the standalone package
         RoomProfile,
         SourceReading,
         RoomRecommendation,
+        SafetyPolicyConfiguration,
+        SafetyPolicyMode,
         TraceEntry,
+        Validity,
     )
     from ventwise_core.serialization.json_codec import (
         aggregate_result_to_dict,
@@ -88,6 +94,10 @@ from ...const import (
     CONF_QUIET_HOURS_END,
     CONF_QUIET_HOURS_START,
     CONF_SAFETY_BYPASS_QUIET_HOURS,
+    CONF_SAFETY_SEVERE_WEATHER_MODE,
+    CONF_SAFETY_RAIN_SNOW_MODE,
+    CONF_SAFETY_WIND_MODE,
+    CONF_SAFETY_GUST_MODE,
     CONF_ROOM_KIND,
     CONF_ROOM_ENABLED,
     CONF_ROOM_ID,
@@ -135,6 +145,10 @@ from ...const import (
     DEFAULT_QUIET_HOURS_END,
     DEFAULT_QUIET_HOURS_START,
     DEFAULT_SAFETY_BYPASS_QUIET_HOURS,
+    DEFAULT_SAFETY_SEVERE_WEATHER_MODE,
+    DEFAULT_SAFETY_RAIN_SNOW_MODE,
+    DEFAULT_SAFETY_WIND_MODE,
+    DEFAULT_SAFETY_GUST_MODE,
     DEFAULT_SOFT_OUTDOOR_THRESHOLD_C,
     DEFAULT_STABILITY_MINUTES,
     DEFAULT_ROOM_ACTION_CHANGE_HOLD_MINUTES,
@@ -210,6 +224,7 @@ class IntegrationConfig:
     quiet_hours_start: str = DEFAULT_QUIET_HOURS_START
     quiet_hours_end: str = DEFAULT_QUIET_HOURS_END
     safety_bypass_quiet_hours: bool = DEFAULT_SAFETY_BYPASS_QUIET_HOURS
+    safety_policies: SafetyPolicyConfiguration = SafetyPolicyConfiguration()
     enabled: bool = True
     outdoor_temperature_source: str = OUTDOOR_SOURCE_FORECAST
     outdoor_temperature_entity_id: str | None = None
@@ -387,6 +402,22 @@ def build_integration_config(data: Mapping[str, Any]) -> IntegrationConfig:
         safety_bypass_quiet_hours=bool(
             data.get(CONF_SAFETY_BYPASS_QUIET_HOURS, DEFAULT_SAFETY_BYPASS_QUIET_HOURS)
         ),
+        safety_policies=SafetyPolicyConfiguration(
+            severe_weather=_safety_policy_mode(
+                data.get(CONF_SAFETY_SEVERE_WEATHER_MODE),
+                DEFAULT_SAFETY_SEVERE_WEATHER_MODE,
+            ),
+            rain_snow=_safety_policy_mode(
+                data.get(CONF_SAFETY_RAIN_SNOW_MODE),
+                DEFAULT_SAFETY_RAIN_SNOW_MODE,
+            ),
+            wind=_safety_policy_mode(
+                data.get(CONF_SAFETY_WIND_MODE), DEFAULT_SAFETY_WIND_MODE
+            ),
+            gust=_safety_policy_mode(
+                data.get(CONF_SAFETY_GUST_MODE), DEFAULT_SAFETY_GUST_MODE
+            ),
+        ),
         enabled=bool(data.get(CONF_ENABLED, True)),
         outdoor_temperature_source=_outdoor_source(
             data,
@@ -429,6 +460,7 @@ def build_decision_config(config: IntegrationConfig) -> DecisionConfig:
         meaningful_benefit=max(0.0, config.minimum_score),
         co2_enabled=config.co2_enabled,
         co2_threshold_ppm=config.co2_threshold_ppm,
+        safety_policies=config.safety_policies,
     )
 
 
@@ -492,6 +524,28 @@ def build_decision_snapshot(
             original_value=reading.value, original_unit=reading.unit,
         )
 
+    def condition_observation(
+        value: str | None, source: SourceReading | None
+    ) -> Observation[str] | None:
+        if value is None:
+            return None
+        reading = source or SourceReading(
+            value, "", snapshot_evaluated_at, "outdoor.weather"
+        )
+        condition = str(reading.value).strip() if reading.value is not None else ""
+        valid = bool(condition)
+        return Observation(
+            value=condition if valid else None,
+            unit="",
+            observed_at=reading.observed_at or snapshot_evaluated_at,
+            source_id=reading.source_id or "outdoor.weather",
+            validity=Validity.VALID if valid else Validity.INVALID,
+            availability=Availability.AVAILABLE if valid else Availability.INVALID,
+            quality_reason=None if valid else "invalid_condition",
+            original_value=reading.value,
+            original_unit=reading.unit,
+        )
+
     window_states = window_states or {}
     decision_rooms = tuple(
         DecisionRoom(
@@ -533,7 +587,10 @@ def build_decision_snapshot(
             wind_speed_m_s=(observation(outdoor.wind_speed_m_s, "m/s", "outdoor", "wind_speed", outdoor.wind_speed_source) if outdoor.wind_speed_m_s is not None else None),
             wind_gust_m_s=(observation(outdoor.wind_gust_m_s, "m/s", "outdoor", "wind_speed", outdoor.wind_gust_source) if outdoor.wind_gust_m_s is not None else None),
             pressure_hpa=(observation(outdoor.pressure_hpa, "hPa", "outdoor", "pressure", outdoor.pressure_source) if outdoor.pressure_hpa is not None else None),
-            weather_condition=(Observation(outdoor.weather_condition, "", snapshot_evaluated_at, "manual:outdoor") if outdoor.weather_condition is not None else None),
+            weather_condition=condition_observation(
+                outdoor.weather_condition,
+                outdoor.weather_condition_source,
+            ),
             forecast=outdoor.forecast,
             safety_evidence_configured=outdoor.safety_evidence_configured,
         ),
@@ -747,10 +804,12 @@ def build_room_profiles(
     if outdoor_temp is None:
         outdoor = None
     else:
-        weather_condition = _weather_condition(
-            config.outdoor_weather_entity_id,
-            state_getter,
+        weather_state = (
+            state_getter(config.outdoor_weather_entity_id)
+            if config.outdoor_weather_entity_id
+            else None
         )
+        weather_condition = _weather_condition_from_state(weather_state)
         wind_speed_state = _outdoor_state(
             config.wind_speed_source,
             config.outdoor_weather_entity_id,
@@ -779,6 +838,11 @@ def build_room_profiles(
             wind_gust_m_s=wind_gust,
             pressure_hpa=pressure_hpa,
             weather_condition=weather_condition,
+            weather_condition_source=_source_reading(
+                weather_state,
+                "condition",
+                config.outdoor_weather_entity_id,
+            ),
             forecast_temperature_c=forecast_temperature_c,
             forecast=forecast,
             temperature_source=_source_reading(outdoor_temp_state, "temperature", "outdoor.temperature", config.outdoor_temperature_unit),
@@ -1259,6 +1323,14 @@ def _diagnostic_notification_level(value: Any) -> str:
     )
 
 
+def _safety_policy_mode(value: Any, default: str) -> SafetyPolicyMode:
+    raw_value = default if value is None else str(value)
+    try:
+        return SafetyPolicyMode(raw_value)
+    except ValueError as exc:
+        raise ValueError(f"unsupported safety policy mode: {raw_value}") from exc
+
+
 def _outdoor_value(
     source: str,
     weather_entity_id: str | None,
@@ -1427,20 +1499,16 @@ def _room_debug_attributes(
     }
 
 
-def _weather_condition(
-    weather_entity_id: str | None,
-    state_getter: Callable[[str], Any],
-) -> str | None:
-    if not weather_entity_id:
-        return None
-    state = state_getter(weather_entity_id)
+def _weather_condition_from_state(state: Any | None) -> str | None:
     if state is None:
         return None
     raw_state = getattr(state, "state", None)
     if raw_state is None:
         return None
     text = str(raw_state).strip()
-    return text or None
+    if not text or text.casefold() in {"unknown", "unavailable", "none"}:
+        return None
+    return text
 
 
 def _weather_gust_value(

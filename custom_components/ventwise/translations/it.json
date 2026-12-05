@@ -296,7 +296,8 @@
           "notifications": "Notifiche",
           "overrides": "Override dati esterni",
           "settings": "Impostazioni",
-          "rooms": "Stanze"
+          "rooms": "Stanze",
+          "safety": "Sicurezza esterna"
         },
         "menu_option_descriptions": {
           "settings": "Meteo, comfort, notifiche e dati esterni in una sola schermata.",
@@ -623,6 +624,22 @@
           "enabled": "Disattiva questa opzione se non vuoi che VentWise consideri questa area.",
           "co2_enabled": "Usa il sensore CO₂ selezionato per questa area."
         }
+      },
+      "safety": {
+        "title": "Sicurezza esterna",
+        "description": "Scegli come il meteo esterno influisce sui consigli di apertura. Disattivato ignora una condizione, Avviso mostra un avvertimento e Bloccante impedisce l?apertura e richiede la chiusura urgente quando necessario. Il vento blocca da 12 m/s e le raffiche da 15 m/s.",
+        "data": {
+          "safety_severe_weather_mode": "Meteo severo",
+          "safety_rain_snow_mode": "Pioggia e neve",
+          "safety_wind_mode": "Vento sostenuto",
+          "safety_gust_mode": "Raffiche di vento"
+        },
+        "data_description": {
+          "safety_severe_weather_mode": "Blocca temporali, fulmini, tempeste, grandine, tornado, uragani e bufere di neve.",
+          "safety_rain_snow_mode": "Pioggia, pioggia intensa, neve e precipitazioni miste. ? un avviso per impostazione predefinita.",
+          "safety_wind_mode": "Blocca l?apertura quando il vento sostenuto raggiunge 12 m/s.",
+          "safety_gust_mode": "Blocca l?apertura quando le raffiche raggiungono 15 m/s."
+        }
       }
     },
     "error": {
@@ -635,6 +652,34 @@
       "options": {
         "essential": "Essenziale",
         "diagnostic": "Diagnostico"
+      }
+    },
+    "safety_severe_weather_mode": {
+      "options": {
+        "disabled": "Disattivato",
+        "advisory": "Avviso",
+        "blocking": "Bloccante"
+      }
+    },
+    "safety_rain_snow_mode": {
+      "options": {
+        "disabled": "Disattivato",
+        "advisory": "Avviso",
+        "blocking": "Bloccante"
+      }
+    },
+    "safety_wind_mode": {
+      "options": {
+        "disabled": "Disattivato",
+        "advisory": "Avviso",
+        "blocking": "Bloccante"
+      }
+    },
+    "safety_gust_mode": {
+      "options": {
+        "disabled": "Disattivato",
+        "advisory": "Avviso",
+        "blocking": "Bloccante"
       }
     }
   },

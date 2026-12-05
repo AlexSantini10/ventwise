@@ -33,6 +33,10 @@ from custom_components.ventwise.const import (
     CONF_STABILITY_MINUTES,
     CONF_TARGET_TEMPERATURE_C,
     CONF_SOFT_OUTDOOR_THRESHOLD_C,
+    CONF_SAFETY_SEVERE_WEATHER_MODE,
+    CONF_SAFETY_RAIN_SNOW_MODE,
+    CONF_SAFETY_WIND_MODE,
+    CONF_SAFETY_GUST_MODE,
 )
 from custom_components.ventwise.application.runtime.integration_runtime import (
     build_decision_config,
@@ -66,6 +70,7 @@ from ventwise_core import (
     ForecastObservation,
     RoomObservation,
     RoomProfile,
+    SourceReading,
 )
 from ventwise_core import DecisionEngine
 from ventwise_core.domain.decision_contracts import (
@@ -80,6 +85,86 @@ def test_state_helpers_parse_values() -> None:
     assert state_to_float(SimpleNamespace(state="unknown")) is None
     assert state_to_float(SimpleNamespace(state="not-a-number")) is None
     assert state_to_bool(SimpleNamespace(state="on")) is True
+
+
+def test_safety_policy_modes_load_into_decision_configuration() -> None:
+    config = build_integration_config(
+        {
+            CONF_SAFETY_SEVERE_WEATHER_MODE: "advisory",
+            CONF_SAFETY_RAIN_SNOW_MODE: "blocking",
+            CONF_SAFETY_WIND_MODE: "disabled",
+            CONF_SAFETY_GUST_MODE: "advisory",
+        }
+    )
+
+    decision_config = build_decision_config(config)
+
+    assert decision_config.safety_policies.severe_weather.value == "advisory"
+    assert decision_config.safety_policies.rain_snow.value == "blocking"
+    assert decision_config.safety_policies.wind.value == "disabled"
+    assert decision_config.safety_policies.gust.value == "advisory"
+
+
+def test_current_weather_condition_keeps_source_timestamp_and_provenance() -> None:
+    observed_at = datetime(2026, 12, 5, 11, 55, tzinfo=timezone.utc)
+    evaluated_at = datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc)
+    config = build_integration_config(
+        {
+            CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.home",
+            CONF_ROOMS: [
+                {
+                    CONF_ROOM_NAME: "Living room",
+                    CONF_ROOM_TEMPERATURE_ENTITY_ID: "sensor.living_room_temperature",
+                }
+            ],
+        }
+    )
+    states = {
+        "weather.home": SimpleNamespace(
+            state="rainy",
+            attributes={"temperature": 18.0, "humidity": 60.0, "wind_speed": 2.0, "wind_gust_speed": 3.0},
+            last_updated=observed_at,
+        ),
+        "sensor.living_room_temperature": SimpleNamespace(
+            state="23.0", last_updated=observed_at
+        ),
+    }
+
+    rooms, outdoor = build_room_profiles(config, states.get)
+    snapshot = build_decision_snapshot(rooms, outdoor, evaluated_at)
+    condition = snapshot.outdoor.weather_condition
+
+    assert condition is not None
+    assert condition.value == "rainy"
+    assert condition.observed_at == observed_at
+    assert condition.source_id == "weather.home"
+
+
+def test_unknown_weather_entity_state_is_not_treated_as_clear_weather() -> None:
+    config = build_integration_config(
+        {
+            CONF_OUTDOOR_WEATHER_ENTITY_ID: "weather.home",
+            CONF_ROOMS: [
+                {
+                    CONF_ROOM_NAME: "Living room",
+                    CONF_ROOM_TEMPERATURE_ENTITY_ID: "sensor.living_room_temperature",
+                }
+            ],
+        }
+    )
+    states = {
+        "weather.home": SimpleNamespace(
+            state="unknown",
+            attributes={"temperature": 18.0, "humidity": 60.0},
+        ),
+        "sensor.living_room_temperature": SimpleNamespace(state="23.0"),
+    }
+
+    _, outdoor = build_room_profiles(config, states.get)
+
+    assert outdoor is not None
+    assert outdoor.weather_condition is None
+    assert outdoor.safety_evidence_configured is True
 
 
 def test_room_co2_status_distinguishes_disabled_and_unavailable() -> None:
@@ -638,8 +723,17 @@ def test_build_debug_attributes_includes_summary_and_room_details() -> None:
             indoor=RoomObservation(temperature_c=26.0, humidity_percent=60.0),
         )
     ]
-    outdoor = ComfortObservation(temperature_c=20.0, humidity_percent=45.0)
     evaluated_at = datetime(2026, 7, 21, 13, 0, tzinfo=timezone.utc)
+    outdoor = ComfortObservation(
+        temperature_c=20.0,
+        humidity_percent=45.0,
+        wind_speed_m_s=1.0,
+        wind_gust_m_s=1.0,
+        weather_condition="sunny",
+        weather_condition_source=SourceReading(
+            "sunny", "", evaluated_at, "weather.home"
+        ),
+    )
     summary = decision_to_summary(
         DecisionEngine(build_decision_config(config)),
         build_decision_snapshot(room_profiles, outdoor, evaluated_at),

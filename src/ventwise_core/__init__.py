@@ -31,6 +31,7 @@ from .domain.decision_contracts import (
     Validity,
 )
 from .engine.decision_engine import DecisionConfig, DecisionEngine
+from .engine.safety_evaluator import evaluate_safety
 from .domain.baseline import BaselineAssessment, BaselineState
 from .domain.impacts import ImpactEstimate
 from .domain.objectives import ObjectiveAssessment, ObjectiveContribution
@@ -53,6 +54,8 @@ from .domain.rule_contracts import (
     RuleInputMeasurement,
     RuleOutcome,
     SafetyAssessment,
+    SafetyPolicyConfiguration,
+    SafetyPolicyMode,
     SafetyStatus,
     ValidatedDecisionInputs,
     WindowState,
@@ -107,8 +110,9 @@ __all__ = [
     "DecisionInputs", "DecisionInputField", "DecisionMemory", "DecisionTradeoff",
     "DiagnosticTraceEntry", "EnvironmentalRuleResult", "EnvironmentalTrigger",
     "InputQuality", "RuleDecisionResult", "RuleInputMeasurement", "RuleOutcome",
-    "SafetyAssessment", "SafetyStatus", "ValidatedDecisionInputs", "WindowState",
+    "SafetyAssessment", "SafetyPolicyConfiguration", "SafetyPolicyMode", "SafetyStatus", "ValidatedDecisionInputs", "WindowState",
     "validate_decision_configuration", "validate_decision_inputs",
+    "evaluate_safety",
     "ThermalComfortObjective", "MoistureExchangeObjective", "CarbonDioxideObjective",
     "DefaultBaselineAssessor", "HeuristicImpactEstimator",
     "CandidateAssessment", "SelectionResult", "HighestNetBenefitSelector",

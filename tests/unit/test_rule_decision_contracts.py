@@ -487,7 +487,11 @@ def test_blocked_and_insufficient_results_are_not_actionable() -> None:
 def test_rule_safety_tradeoff_memory_and_trace_contracts_are_typed() -> None:
     trigger = EnvironmentalTrigger("high_co2", (DecisionInputField.INDOOR_CO2,))
     block = BlockingCondition("wind_block", DecisionInputField.OUTDOOR_WIND_SPEED)
-    safety = SafetyAssessment(SafetyStatus.BLOCKED, blocking_conditions=(block,))
+    safety = SafetyAssessment(
+        SafetyStatus.UNSAFE,
+        blocking_conditions=(block,),
+        reason_codes=("wind_block",),
+    )
     rule = EnvironmentalRuleResult(
         "ventilation", RuleOutcome.BLOCKED, (trigger,),
         (DecisionTradeoff("co2_vs_wind", ("high_co2", "wind_block")),),
@@ -497,7 +501,7 @@ def test_rule_safety_tradeoff_memory_and_trace_contracts_are_typed() -> None:
     assert DecisionMemory("living_room", RecommendationAction.OPEN, NOW).last_action is RecommendationAction.OPEN
     assert DiagnosticTraceEntry("input.stale", "indoor_humidity").code == "input.stale"
     with pytest.raises(ValueError, match="blocking condition"):
-        SafetyAssessment(SafetyStatus.BLOCKED)
+        SafetyAssessment(SafetyStatus.UNSAFE)
 
 
 def test_new_contracts_do_not_define_numeric_decision_fields() -> None:

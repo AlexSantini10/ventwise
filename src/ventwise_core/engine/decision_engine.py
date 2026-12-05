@@ -21,6 +21,18 @@ from ..domain.decision_contracts import (
     TraceEntry,
     Validity,
 )
+from ..domain.rule_contracts import (
+    DecisionConfiguration,
+    DecisionInputField,
+    DecisionInputs,
+    RuleInputMeasurement,
+    SafetyAssessment,
+    SafetyPolicyConfiguration,
+    SafetyPolicyMode,
+    SafetyStatus,
+    WindowState,
+)
+from ..domain.input_validation import validate_decision_inputs
 from ..domain.baseline import BaselineAssessment
 from ..domain.results import CandidateAssessment
 from ..domain.constants import (
@@ -84,6 +96,7 @@ from .objective_registry import (
     ThermalComfortObjective,
 )
 from ..calculations.psychrometrics import absolute_humidity_g_m3, perceived_temperature_c, pressure_hpa_or_default
+from .safety_evaluator import evaluate_safety
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +117,11 @@ class DecisionConfig:
     co2_enabled: bool = False
     co2_threshold_ppm: float = DEFAULT_CO2_THRESHOLD_PPM
     co2_weight: float = DEFAULT_CO2_WEIGHT
+    safety_policies: SafetyPolicyConfiguration = SafetyPolicyConfiguration()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.safety_policies, SafetyPolicyConfiguration):
+            raise ValueError("safety_policies must be a SafetyPolicyConfiguration")
 
 
 class DecisionEngine:
@@ -199,22 +217,60 @@ class DecisionEngine:
         if indoor_t is None or outdoor_t is None:
             trace.append(TraceEntry("selection.insufficient_evidence"))
             return self._build_decision_result(room, RecommendationAction.NONE, RecommendationAction.NONE, CandidateScores(), 0.0, "insufficient_evidence", trace, quality, evaluated_at=snapshot.evaluated_at, snapshot=snapshot)
-        safety_quality = any(
-            entry.startswith(("outdoor.wind:", "outdoor.gust:", "outdoor.weather:"))
-            for entry in discarded_reasons
-        )
-        if safety_quality or (
-            snapshot.outdoor.safety_evidence_configured
-            and not any(name in used for name in ("outdoor.wind", "outdoor.gust", "outdoor.weather"))
-        ):
+        safety = self._evaluate_current_safety(room, snapshot, contact)
+        for reason_code in safety.reason_codes:
+            trace.append(TraceEntry(f"safety.{reason_code}"))
+        if safety.status is SafetyStatus.UNKNOWN:
             trace.append(TraceEntry("selection.safety_uncertain"))
-            return self._build_decision_result(room, RecommendationAction.NONE, RecommendationAction.NONE, CandidateScores(), 0.0, "safety_uncertain", trace, quality, evaluated_at=snapshot.evaluated_at, snapshot=snapshot)
-        if room.window_contact_configured and contact is None:
-            # A contact failure must not hide an independent safety close.
-            # Ordinary opening/ventilation remains blocked below.
-            contact_uncertain = True
-        else:
-            contact_uncertain = False
+            return self._build_decision_result(
+                room,
+                RecommendationAction.NONE,
+                RecommendationAction.NONE,
+                CandidateScores(),
+                0.0,
+                "safety_uncertain",
+                trace,
+                quality,
+                evaluated_at=snapshot.evaluated_at,
+                snapshot=snapshot,
+            )
+        if safety.status is SafetyStatus.UNSAFE:
+            if not safety.close_requested:
+                trace.append(TraceEntry("selection.window_already_closed"))
+                return self._build_decision_result(
+                    room,
+                    RecommendationAction.NONE,
+                    RecommendationAction.NONE,
+                    CandidateScores(),
+                    0.0,
+                    "window_already_closed",
+                    trace,
+                    quality,
+                    evaluated_at=snapshot.evaluated_at,
+                    snapshot=snapshot,
+                )
+            if safety.close_is_conditional:
+                trace.append(TraceEntry("selection.close_conditional_window_state"))
+            close_reason = safety.blocking_conditions[0].code
+            action, guardrail_state, guardrail_reason = self._apply_guardrails(
+                room, RecommendationAction.CLOSE, snapshot, urgent=True
+            )
+            if guardrail_reason:
+                trace.append(TraceEntry(f"guardrail.{guardrail_reason}"))
+            return self._build_decision_result(
+                room,
+                action,
+                action,
+                CandidateScores(close=1.0) if action is RecommendationAction.CLOSE else CandidateScores(),
+                1.0 if action is RecommendationAction.CLOSE else 0.0,
+                close_reason if action is RecommendationAction.CLOSE else guardrail_reason,
+                trace,
+                quality,
+                evaluated_at=snapshot.evaluated_at,
+                snapshot=snapshot,
+                urgent=True,
+                guardrail_state=guardrail_state,
+            )
 
         baseline = _determine_baseline(room)
         trace.append(TraceEntry("baseline.selected", baseline))
@@ -241,11 +297,11 @@ class DecisionEngine:
         if forecast_reason:
             trace.append(TraceEntry(f"block.{forecast_reason}"))
         if forecast_block:
-            if room.window_contact_configured and contact is None:
-                trace.append(TraceEntry("selection.contact_uncertain"))
+            if forecast_reason == "forecast_uncertain":
+                trace.append(TraceEntry("selection.safety_uncertain"))
                 return self._build_decision_result(
                     room, RecommendationAction.NONE, RecommendationAction.NONE,
-                    CandidateScores(), 0.0, "contact_uncertain", trace, quality,
+                    CandidateScores(), 0.0, "forecast_uncertain", trace, quality,
                     target_perceived, indoor, outdoor, suggested,
                     evaluated_at=snapshot.evaluated_at, snapshot=snapshot,
                 )
@@ -257,8 +313,10 @@ class DecisionEngine:
                     target_perceived, indoor, outdoor, suggested,
                     evaluated_at=snapshot.evaluated_at, snapshot=snapshot,
                 )
+            if contact is None:
+                trace.append(TraceEntry("selection.close_conditional_window_state"))
             action, guardrail_state, guardrail_reason = self._apply_guardrails(
-                room, RecommendationAction.CLOSE, snapshot, urgent=contact is True
+                room, RecommendationAction.CLOSE, snapshot, urgent=True
             )
             if guardrail_reason:
                 trace.append(TraceEntry(f"guardrail.{guardrail_reason}"))
@@ -269,7 +327,7 @@ class DecisionEngine:
                 forecast_reason if action is RecommendationAction.CLOSE else guardrail_reason,
                 trace, quality, target_perceived, indoor, outdoor, suggested,
                 evaluated_at=snapshot.evaluated_at, snapshot=snapshot,
-                urgent=contact is True, guardrail_state=guardrail_state,
+                urgent=True, guardrail_state=guardrail_state,
             )
 
         inside_distance = max(0.0, abs(indoor - target_perceived) - self.config.comfort_band_c)
@@ -318,29 +376,6 @@ class DecisionEngine:
                 trace.append(TraceEntry("objective.co2", f"{co2_influence:.6f}"))
 
         effective_wind = max((float(value) for value in (wind, gust) if value is not None), default=None)
-        severe = any(token in str(weather or "").lower() for token in ("thunder", "lightning", "storm", "hail", "tornado", "hurricane", "blizzard"))
-        unsafe_wind = effective_wind is not None and effective_wind >= max(
-            self.config.wind_block_m_s,
-            self.config.gust_block_m_s if gust is not None and gust == effective_wind else 0.0,
-        )
-        contact_open = contact is True
-        if severe or unsafe_wind:
-            code = "severe_weather" if severe else "unsafe_wind"
-            trace.append(TraceEntry(f"block.{code}"))
-            if contact is False:
-                trace.append(TraceEntry("selection.window_already_closed"))
-                return self._build_decision_result(room, RecommendationAction.NONE, RecommendationAction.NONE, CandidateScores(), 0.0, "window_already_closed", trace, quality, target_perceived, indoor, outdoor, suggested, evaluated_at=snapshot.evaluated_at, snapshot=snapshot)
-            action, guardrail_state, guardrail_reason = self._apply_guardrails(
-                room, RecommendationAction.CLOSE, snapshot, urgent=contact_open
-            )
-            if guardrail_reason:
-                trace.append(TraceEntry(f"guardrail.{guardrail_reason}"))
-            return self._build_decision_result(room, action, action, CandidateScores(close=1.0) if action is RecommendationAction.CLOSE else CandidateScores(), 1.0 if action is RecommendationAction.CLOSE else 0.0, code if action is RecommendationAction.CLOSE else guardrail_reason, trace, quality, target_perceived, indoor, outdoor, suggested, evaluated_at=snapshot.evaluated_at, snapshot=snapshot, urgent=contact_open, guardrail_state=guardrail_state)
-
-        if contact_uncertain:
-            trace.append(TraceEntry("selection.contact_uncertain"))
-            return self._build_decision_result(room, RecommendationAction.NONE, RecommendationAction.NONE, CandidateScores(), 0.0, "contact_uncertain", trace, quality, target_perceived, indoor, outdoor, suggested, evaluated_at=snapshot.evaluated_at, snapshot=snapshot)
-
         if effective_wind is not None and effective_wind <= self.config.wind_preference_m_s:
             open_score = _clamp(open_score * (1.0 + effective_wind * WIND_OPEN_SCORE_FACTOR))
             trace.append(TraceEntry("modifier.wind_supports_opening"))
@@ -456,6 +491,72 @@ class DecisionEngine:
                 CandidateAssessment(option, eligibility, impact, objectives, baseline_assessment)
             )
         return tuple(assessments), self.candidate_selector.select(tuple(assessments))
+
+    def _evaluate_current_safety(
+        self,
+        room: DecisionRoom,
+        snapshot: DecisionSnapshot,
+        contact: bool | None,
+    ) -> SafetyAssessment:
+        outdoor = snapshot.outdoor
+        measurements_by_field = (
+            (DecisionInputField.INDOOR_TEMPERATURE, room.temperature_c),
+            (DecisionInputField.OUTDOOR_TEMPERATURE, outdoor.temperature_c),
+            (DecisionInputField.OUTDOOR_CONDITION, outdoor.weather_condition),
+            (DecisionInputField.OUTDOOR_WIND_SPEED, outdoor.wind_speed_m_s),
+            (DecisionInputField.OUTDOOR_WIND_GUST, outdoor.wind_gust_m_s),
+        )
+        measurements = tuple(
+            RuleInputMeasurement(field, observation)
+            for field, observation in measurements_by_field
+            if observation is not None
+        )
+        configured_inputs = {
+            DecisionInputField.INDOOR_TEMPERATURE,
+            DecisionInputField.OUTDOOR_TEMPERATURE,
+        }
+        configured_inputs.update(
+            field for field, observation in measurements_by_field if observation is not None
+        )
+        if outdoor.safety_evidence_configured:
+            if self.config.safety_policies.severe_weather is SafetyPolicyMode.BLOCKING:
+                configured_inputs.add(DecisionInputField.OUTDOOR_CONDITION)
+            if self.config.safety_policies.rain_snow is SafetyPolicyMode.BLOCKING:
+                configured_inputs.add(DecisionInputField.OUTDOOR_CONDITION)
+            if self.config.safety_policies.wind is SafetyPolicyMode.BLOCKING:
+                configured_inputs.add(DecisionInputField.OUTDOOR_WIND_SPEED)
+            if self.config.safety_policies.gust is SafetyPolicyMode.BLOCKING:
+                configured_inputs.add(DecisionInputField.OUTDOOR_WIND_GUST)
+
+        window_state = (
+            WindowState.OPEN
+            if contact is True
+            else WindowState.CLOSED
+            if contact is False
+            else WindowState.UNKNOWN
+            if room.window_contact_configured
+            else WindowState.NOT_CONFIGURED
+        )
+        validation_config = DecisionConfiguration(
+            configured_inputs=frozenset(configured_inputs),
+            max_observation_age=timedelta(seconds=self.config.freshness_seconds),
+            ventilation_duration_minutes=DEFAULT_VENTILATION_DURATION_MINUTES,
+            co2_enabled=False,
+        )
+        validated_inputs = validate_decision_inputs(
+            DecisionInputs(
+                room_id=room.room_id,
+                evaluated_at=snapshot.evaluated_at,
+                window_state=window_state,
+                measurements=measurements,
+            ),
+            validation_config,
+        )
+        return evaluate_safety(
+            validated_inputs,
+            self.config.safety_policies,
+            max_observation_age=timedelta(seconds=self.config.freshness_seconds),
+        )
 
     @staticmethod
     def _apply_window_state(room: DecisionRoom, action: RecommendationAction, contact) -> tuple[RecommendationAction, str | None]:

@@ -98,6 +98,7 @@ class ComfortObservation:
     wind_gust_m_s: float | None = None
     pressure_hpa: float | None = None
     weather_condition: str | None = None
+    weather_condition_source: SourceReading | None = None
     forecast_temperature_c: float | None = None
     forecast: ForecastObservation | None = None
     temperature_source: SourceReading | None = None

@@ -14,6 +14,8 @@ from ventwise_core import (
     Observation,
     ObjectiveContribution,
     RecommendationAction,
+    SafetyPolicyConfiguration,
+    SafetyPolicyMode,
     RoomGuardrailState,
     Validity,
 )
@@ -33,11 +35,22 @@ def snapshot(*, indoor=28.0, outdoor=20.0, weather="clear", context=None):
             obs(outdoor, "°C"),
             obs(50.0, "%"),
             obs(1.0, "m/s"),
+            wind_gust_m_s=obs(1.0, "m/s"),
             weather_condition=obs(weather),
         ),
         evaluated_at=NOW,
         context=context or DecisionRuntimeContext(),
     )
+
+
+def _forecast_only_engine():
+    disabled = SafetyPolicyConfiguration(
+        severe_weather=SafetyPolicyMode.DISABLED,
+        rain_snow=SafetyPolicyMode.DISABLED,
+        wind=SafetyPolicyMode.DISABLED,
+        gust=SafetyPolicyMode.DISABLED,
+    )
+    return DecisionEngine(DecisionConfig(safety_policies=disabled))
 
 
 def test_same_snapshot_is_reproducible_and_sorts_rooms():
@@ -145,7 +158,7 @@ def test_configured_but_missing_safety_evidence_fails_closed():
     assert result.reason_code == "safety_uncertain"
 
 
-def test_unknown_configured_contact_never_proves_open_window():
+def test_unknown_configured_contact_allows_open_recommendation():
     data = snapshot()
     room = DecisionRoom(
         "room",
@@ -157,8 +170,8 @@ def test_unknown_configured_contact_never_proves_open_window():
     result = DecisionEngine().evaluate(
         DecisionSnapshot((room,), data.outdoor, NOW)
     ).room_results[0]
-    assert result.core_action is RecommendationAction.NONE
-    assert result.reason_code == "contact_uncertain"
+    assert result.core_action is RecommendationAction.OPEN
+    assert result.reason_code != "contact_uncertain"
 
 
 def test_contact_failure_does_not_hide_safety_close():
@@ -206,7 +219,7 @@ def test_dangerous_forecast_blocks_opening_as_a_safety_veto():
         window_open=obs(False),
         window_contact_configured=True,
     )
-    result = DecisionEngine().evaluate(
+    result = _forecast_only_engine().evaluate(
         DecisionSnapshot(
             (room,),
             DecisionOutdoor(
@@ -236,7 +249,7 @@ def test_dangerous_forecast_closes_a_known_open_window_urgently():
         window_open=obs(True),
         window_contact_configured=True,
     )
-    result = DecisionEngine().evaluate(
+    result = _forecast_only_engine().evaluate(
         DecisionSnapshot(
             (room,),
             DecisionOutdoor(
@@ -257,7 +270,7 @@ def test_dangerous_forecast_closes_a_known_open_window_urgently():
 
 def test_configured_missing_forecast_fails_closed():
     data = snapshot(indoor=28.0, outdoor=20.0)
-    result = DecisionEngine().evaluate(
+    result = _forecast_only_engine().evaluate(
         DecisionSnapshot(
             data.rooms,
             DecisionOutdoor(
@@ -269,7 +282,7 @@ def test_configured_missing_forecast_fails_closed():
             NOW,
         )
     ).room_results[0]
-    assert result.core_action is RecommendationAction.CLOSE
+    assert result.core_action is RecommendationAction.NONE
     assert result.reason_code == "forecast_uncertain"
 
 

@@ -113,6 +113,7 @@ def test_standalone_core_keeps_core_action_independent_of_delivery_filters():
         Observation(20.0, "°C", NOW, "outdoor"),
         Observation(50.0, "%", NOW, "outdoor"),
         wind_speed_m_s=Observation(1.0, "m/s", NOW, "outdoor"),
+        wind_gust_m_s=Observation(1.0, "m/s", NOW, "outdoor"),
         weather_condition=Observation("clear", "", NOW, "outdoor"),
     )
     result = DecisionEngine().evaluate(

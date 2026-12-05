@@ -296,7 +296,8 @@
           "notifications": "Notificaciones",
           "overrides": "Anulaciones exteriores",
           "rooms": "Habitaciones",
-          "settings": "Ajustes"
+          "settings": "Ajustes",
+          "safety": "Seguridad exterior"
         },
         "menu_option_descriptions": {
           "rooms": "Añadir habitaciones y macrohabitaciones.",
@@ -623,6 +624,22 @@
           "outdoor_humidity_entity_id": "Se requiere solo cuando la humedad exterior manual está habilitada.",
           "wind_speed_entity_id": "Se requiere solo cuando la velocidad manual del viento exterior está habilitada."
         }
+      },
+      "safety": {
+        "title": "Seguridad exterior",
+        "description": "Elige c?mo afecta el tiempo exterior a las recomendaciones de apertura. Desactivado ignora la condici?n, Aviso muestra una advertencia y Bloqueo impide abrir y solicita un cierre urgente cuando es necesario. El viento bloquea desde 12 m/s y las r?fagas desde 15 m/s.",
+        "data": {
+          "safety_severe_weather_mode": "Tiempo severo",
+          "safety_rain_snow_mode": "Lluvia y nieve",
+          "safety_wind_mode": "Viento sostenido",
+          "safety_gust_mode": "R?fagas de viento"
+        },
+        "data_description": {
+          "safety_severe_weather_mode": "Bloquea tormentas el?ctricas, rayos, tormentas, granizo, tornados, huracanes y ventiscas.",
+          "safety_rain_snow_mode": "Lluvia, lluvia intensa, nieve y precipitaciones mixtas. Es un aviso de forma predeterminada.",
+          "safety_wind_mode": "Impide abrir cuando el viento sostenido alcanza 12 m/s.",
+          "safety_gust_mode": "Impide abrir cuando las r?fagas alcanzan 15 m/s."
+        }
       }
     },
     "error": {
@@ -638,6 +655,34 @@
       "options": {
         "essential": "Esencial",
         "diagnostic": "Diagnóstico"
+      }
+    },
+    "safety_severe_weather_mode": {
+      "options": {
+        "disabled": "Desactivado",
+        "advisory": "Aviso",
+        "blocking": "Bloqueo"
+      }
+    },
+    "safety_rain_snow_mode": {
+      "options": {
+        "disabled": "Desactivado",
+        "advisory": "Aviso",
+        "blocking": "Bloqueo"
+      }
+    },
+    "safety_wind_mode": {
+      "options": {
+        "disabled": "Desactivado",
+        "advisory": "Aviso",
+        "blocking": "Bloqueo"
+      }
+    },
+    "safety_gust_mode": {
+      "options": {
+        "disabled": "Desactivado",
+        "advisory": "Aviso",
+        "blocking": "Bloqueo"
       }
     }
   },

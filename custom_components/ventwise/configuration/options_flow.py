@@ -38,12 +38,14 @@ from .configuration_helpers import (
     build_comfort_schema,
     build_notification_schema,
     build_override_schema,
+    build_safety_schema,
     build_unit_schema,
     _localized_room_kind_label,
     normalize_room_config,
     normalize_comfort_config,
     normalize_notification_config,
     normalize_override_config,
+    normalize_safety_config,
     normalize_unit_config,
     outdoor_source_unit_summary,
     source_unit_summary,
@@ -74,7 +76,7 @@ class VentWiseOptionsFlowHandler(config_entries.OptionsFlowWithReload):
             return self.async_abort(reason="invalid_step")
         return self.async_show_menu(
             step_id="init",
-            menu_options=["units", "comfort", "notifications", "overrides", "rooms"],
+            menu_options=["units", "comfort", "safety", "notifications", "overrides", "rooms"],
             description_placeholders={"room_count": str(len(self._rooms))},
         )
 
@@ -123,6 +125,24 @@ class VentWiseOptionsFlowHandler(config_entries.OptionsFlowWithReload):
         return self.async_show_form(
             step_id="notifications",
             data_schema=build_notification_schema(self._current_config, self.hass),
+            errors=errors,
+        )
+
+    async def async_step_safety(self, user_input: dict[str, Any] | None = None):
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                self._current_config.update(
+                    normalize_safety_config(user_input, self._current_config)
+                )
+                return self.async_create_entry(title=NAME, data=self._result_data())
+            except ConfigValidationError as err:
+                errors[err.field] = err.message
+            except (ValueError, TypeError, KeyError):
+                errors["base"] = "invalid_input"
+        return self.async_show_form(
+            step_id="safety",
+            data_schema=build_safety_schema(self._current_config),
             errors=errors,
         )
 

@@ -25,6 +25,10 @@ from custom_components.ventwise.const import (
     CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS,
     CONF_ROOMS,
     CONF_SOFT_OUTDOOR_THRESHOLD_C,
+    CONF_SAFETY_SEVERE_WEATHER_MODE,
+    CONF_SAFETY_RAIN_SNOW_MODE,
+    CONF_SAFETY_WIND_MODE,
+    CONF_SAFETY_GUST_MODE,
     CONF_STABILITY_MINUTES,
     CONF_TARGET_HUMIDITY_PERCENT,
     CONF_TARGET_TEMPERATURE_C,
@@ -135,10 +139,50 @@ def test_options_menu_groups_settings_by_purpose() -> None:
     assert overview["menu_options"] == [
         "units",
         "comfort",
+        "safety",
         "notifications",
         "overrides",
         "rooms",
     ]
+
+
+def test_safety_screen_saves_global_policy_modes() -> None:
+    flow = _make_flow()
+
+    saved = asyncio.run(
+        flow.async_step_safety(
+            {
+                CONF_SAFETY_SEVERE_WEATHER_MODE: "blocking",
+                CONF_SAFETY_RAIN_SNOW_MODE: "advisory",
+                CONF_SAFETY_WIND_MODE: "disabled",
+                CONF_SAFETY_GUST_MODE: "blocking",
+            }
+        )
+    )
+
+    assert saved["type"] == "create_entry"
+    assert saved["data"][CONF_SAFETY_SEVERE_WEATHER_MODE] == "blocking"
+    assert saved["data"][CONF_SAFETY_RAIN_SNOW_MODE] == "advisory"
+    assert saved["data"][CONF_SAFETY_WIND_MODE] == "disabled"
+    assert saved["data"][CONF_SAFETY_GUST_MODE] == "blocking"
+
+
+def test_safety_screen_rejects_unknown_mode() -> None:
+    flow = _make_flow()
+
+    form = asyncio.run(
+        flow.async_step_safety(
+            {
+                CONF_SAFETY_SEVERE_WEATHER_MODE: "sometimes",
+                CONF_SAFETY_RAIN_SNOW_MODE: "advisory",
+                CONF_SAFETY_WIND_MODE: "blocking",
+                CONF_SAFETY_GUST_MODE: "blocking",
+            }
+        )
+    )
+
+    assert form["type"] == "form"
+    assert form["errors"][CONF_SAFETY_SEVERE_WEATHER_MODE] == "invalid_input"
 
 
 def test_edit_room_replaces_the_selected_room() -> None:

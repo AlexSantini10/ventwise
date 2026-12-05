@@ -296,7 +296,8 @@
           "notifications": "Notifications",
           "overrides": "Outdoor overrides",
           "settings": "Settings",
-          "rooms": "Rooms"
+          "rooms": "Rooms",
+          "safety": "Outdoor safety"
         },
         "menu_option_descriptions": {
           "settings": "Weather, comfort, notifications, and outdoor data in one screen.",
@@ -623,6 +624,22 @@
           "enabled": "Turn this off if you do not want VentWise to consider this area.",
           "co2_enabled": "Use the selected CO₂ sensor for this area."
         }
+      },
+      "safety": {
+        "title": "Outdoor safety",
+        "description": "Choose how outdoor weather affects opening recommendations. Disabled ignores a condition, Advisory shows a warning, and Blocking prevents opening and requests urgent closure when needed. Wind blocks at 12 m/s and gusts at 15 m/s.",
+        "data": {
+          "safety_severe_weather_mode": "Severe weather",
+          "safety_rain_snow_mode": "Rain and snow",
+          "safety_wind_mode": "Sustained wind",
+          "safety_gust_mode": "Wind gusts"
+        },
+        "data_description": {
+          "safety_severe_weather_mode": "Blocks thunder, lightning, storms, hail, tornadoes, hurricanes, and blizzards.",
+          "safety_rain_snow_mode": "Rain, heavy rain, snow, and mixed snow-rain conditions. Advisory by default.",
+          "safety_wind_mode": "Blocks opening when sustained wind reaches 12 m/s.",
+          "safety_gust_mode": "Blocks opening when wind gusts reach 15 m/s."
+        }
       }
     },
     "error": {
@@ -635,6 +652,34 @@
       "options": {
         "essential": "Essential",
         "diagnostic": "Diagnostic"
+      }
+    },
+    "safety_severe_weather_mode": {
+      "options": {
+        "disabled": "Disabled",
+        "advisory": "Advisory",
+        "blocking": "Blocking"
+      }
+    },
+    "safety_rain_snow_mode": {
+      "options": {
+        "disabled": "Disabled",
+        "advisory": "Advisory",
+        "blocking": "Blocking"
+      }
+    },
+    "safety_wind_mode": {
+      "options": {
+        "disabled": "Disabled",
+        "advisory": "Advisory",
+        "blocking": "Blocking"
+      }
+    },
+    "safety_gust_mode": {
+      "options": {
+        "disabled": "Disabled",
+        "advisory": "Advisory",
+        "blocking": "Blocking"
       }
     }
   },

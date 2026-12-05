@@ -161,6 +161,25 @@ def validate_decision_inputs(
     )
 
 
+def validate_decision_measurement(
+    measurement: RuleInputMeasurement,
+    evaluated_at: datetime,
+    max_age: timedelta,
+) -> tuple[RuleInputMeasurement, InputQuality]:
+    """Validate one canonical measurement using the shared domain rules."""
+
+    _require_aware(evaluated_at, "evaluated_at")
+    if not isinstance(measurement, RuleInputMeasurement):
+        raise ValueError("measurement must be a RuleInputMeasurement")
+    if not isinstance(measurement.field, DecisionInputField):
+        raise ValueError("measurement field must be a DecisionInputField")
+    if not isinstance(measurement.observation, Observation):
+        raise ValueError("measurement observation must be an Observation")
+    if not isinstance(max_age, timedelta) or max_age <= timedelta(0):
+        raise ValueError("max_age must be positive")
+    return _validate_measurement(measurement, evaluated_at, max_age)
+
+
 def _validate_measurement(
     measurement: RuleInputMeasurement,
     evaluated_at: datetime,
@@ -199,6 +218,8 @@ def _validate_measurement(
     elif measurement.field in _STRING_FIELDS:
         if not isinstance(observation.value, str) or not observation.value.strip():
             reason = "invalid_condition"
+        elif observation.value.strip().casefold() in {"unknown", "unavailable", "none"}:
+            reason = "missing_condition"
     elif measurement.field is DecisionInputField.FORECAST_VALID_AT:
         if not isinstance(observation.value, datetime):
             reason = "invalid_forecast_time"
@@ -246,7 +267,13 @@ def _validate_measurement(
         invalid = replace(
             observation,
             value=None,
-            availability=(Availability.STALE if reason == "stale_observation" else Availability.INVALID),
+            availability=(
+                Availability.STALE
+                if reason == "stale_observation"
+                else Availability.MISSING
+                if reason == "missing_condition"
+                else Availability.INVALID
+            ),
             validity=Validity.INVALID,
             quality_reason=reason,
         )

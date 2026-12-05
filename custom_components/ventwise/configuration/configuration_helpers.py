@@ -35,6 +35,10 @@ from ..const import (
     CONF_DEBUG_MODE_ENABLED,
     CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED,
     CONF_SAFETY_BYPASS_QUIET_HOURS,
+    CONF_SAFETY_SEVERE_WEATHER_MODE,
+    CONF_SAFETY_RAIN_SNOW_MODE,
+    CONF_SAFETY_WIND_MODE,
+    CONF_SAFETY_GUST_MODE,
     CONF_NOTIFICATION_DEVICE_ID,
     LAB_NOTIFICATION_ENTITY_ID,
     CONF_OUTDOOR_WEATHER_ENTITY_ID,
@@ -87,6 +91,11 @@ from ..const import (
     DEFAULT_SOFT_OUTDOOR_THRESHOLD_C,
     DEFAULT_STABILITY_MINUTES,
     DEFAULT_SAFETY_BYPASS_QUIET_HOURS,
+    DEFAULT_SAFETY_SEVERE_WEATHER_MODE,
+    DEFAULT_SAFETY_RAIN_SNOW_MODE,
+    DEFAULT_SAFETY_WIND_MODE,
+    DEFAULT_SAFETY_GUST_MODE,
+    SAFETY_POLICY_MODES,
     DEFAULT_TARGET_TEMPERATURE_C,
     DEFAULT_TEMPERATURE_UNIT,
     DEFAULT_WIND_SPEED_UNIT,
@@ -610,6 +619,25 @@ def build_notification_schema(defaults: Mapping[str, object], hass=None) -> vol.
     return vol.Schema(_select_schema_fields(vol.Schema(fields), NOTIFICATION_FIELDS))
 
 
+def build_safety_schema(defaults: Mapping[str, object]) -> vol.Schema:
+    """Create the global outdoor-safety policy options."""
+
+    fields = (
+        (CONF_SAFETY_SEVERE_WEATHER_MODE, DEFAULT_SAFETY_SEVERE_WEATHER_MODE),
+        (CONF_SAFETY_RAIN_SNOW_MODE, DEFAULT_SAFETY_RAIN_SNOW_MODE),
+        (CONF_SAFETY_WIND_MODE, DEFAULT_SAFETY_WIND_MODE),
+        (CONF_SAFETY_GUST_MODE, DEFAULT_SAFETY_GUST_MODE),
+    )
+    return vol.Schema(
+        {
+            vol.Required(field, default=defaults.get(field, default)): SelectSelector(
+                SelectSelectorConfig(options=list(SAFETY_POLICY_MODES))
+            )
+            for field, default in fields
+        }
+    )
+
+
 def build_override_schema(defaults: Mapping[str, object], hass=None) -> vol.Schema:
     fields = {
         **build_config_schema(defaults, hass, include_units=False).schema,
@@ -1014,6 +1042,28 @@ def normalize_notification_config(
             MAX_DURATION_MINUTES,
         ),
     }
+
+
+def normalize_safety_config(
+    user_input: Mapping[str, object], defaults: Mapping[str, object]
+) -> dict[str, object]:
+    """Validate the four current outdoor policy modes."""
+
+    fields = (
+        (CONF_SAFETY_SEVERE_WEATHER_MODE, DEFAULT_SAFETY_SEVERE_WEATHER_MODE),
+        (CONF_SAFETY_RAIN_SNOW_MODE, DEFAULT_SAFETY_RAIN_SNOW_MODE),
+        (CONF_SAFETY_WIND_MODE, DEFAULT_SAFETY_WIND_MODE),
+        (CONF_SAFETY_GUST_MODE, DEFAULT_SAFETY_GUST_MODE),
+    )
+    data = dict(defaults)
+    data.update(user_input)
+    normalized: dict[str, object] = {}
+    for field, default in fields:
+        value = data.get(field, default)
+        if value not in SAFETY_POLICY_MODES:
+            raise ConfigValidationError(field)
+        normalized[field] = value
+    return normalized
 
 
 def normalize_override_config(

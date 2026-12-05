@@ -116,22 +116,68 @@ class ValidatedDecisionInputs:
 
 
 class SafetyStatus(str, Enum):
-    CLEAR = "clear"
-    BLOCKED = "blocked"
+    SAFE = "safe"
+    UNSAFE = "unsafe"
     UNKNOWN = "unknown"
+
+
+class SafetyPolicyMode(str, Enum):
+    DISABLED = "disabled"
+    ADVISORY = "advisory"
+    BLOCKING = "blocking"
+
+
+@dataclass(frozen=True, slots=True)
+class SafetyPolicyConfiguration:
+    """Global policy modes for supported current outdoor evidence."""
+
+    severe_weather: SafetyPolicyMode = SafetyPolicyMode.BLOCKING
+    rain_snow: SafetyPolicyMode = SafetyPolicyMode.ADVISORY
+    wind: SafetyPolicyMode = SafetyPolicyMode.BLOCKING
+    gust: SafetyPolicyMode = SafetyPolicyMode.BLOCKING
+
+    def __post_init__(self) -> None:
+        if any(
+            not isinstance(mode, SafetyPolicyMode)
+            for mode in (self.severe_weather, self.rain_snow, self.wind, self.gust)
+        ):
+            raise ValueError("safety policy modes must use SafetyPolicyMode values")
 
 
 @dataclass(frozen=True, slots=True)
 class SafetyAssessment:
-    """Safety evidence summary; it does not select an environmental action."""
+    """Current safety findings and any conditional urgent closure request."""
 
     status: SafetyStatus
     input_quality: tuple[InputQuality, ...] = ()
     blocking_conditions: tuple[BlockingCondition, ...] = ()
+    unresolved_inputs: tuple[InputQuality, ...] = ()
+    reason_codes: tuple[str, ...] = ()
+    advisory_reason_codes: tuple[str, ...] = ()
+    non_restricting_reason_codes: tuple[str, ...] = ()
+    close_requested: bool = False
+    close_is_conditional: bool = False
+    urgent: bool = False
 
     def __post_init__(self) -> None:
-        if self.status is SafetyStatus.BLOCKED and not self.blocking_conditions:
-            raise ValueError("blocked safety assessment requires a blocking condition")
+        if self.status is SafetyStatus.UNSAFE and not self.blocking_conditions:
+            raise ValueError("unsafe safety assessment requires a known blocking condition")
+        if self.status is SafetyStatus.UNKNOWN and not self.unresolved_inputs:
+            raise ValueError("unknown safety assessment requires unresolved evidence")
+        if self.status is SafetyStatus.SAFE and (self.blocking_conditions or self.unresolved_inputs):
+            raise ValueError("safe safety assessment cannot have blocks or unresolved evidence")
+        if len(set(self.reason_codes)) != len(self.reason_codes):
+            raise ValueError("safety reason codes must be unique")
+        if not set(self.advisory_reason_codes) <= set(self.reason_codes):
+            raise ValueError("advisory reason codes must be included in reason_codes")
+        if not set(self.non_restricting_reason_codes) <= set(self.reason_codes):
+            raise ValueError("non-restricting reason codes must be included in reason_codes")
+        if self.close_requested and self.status is not SafetyStatus.UNSAFE:
+            raise ValueError("a close request requires known unsafe conditions")
+        if self.close_is_conditional and not self.close_requested:
+            raise ValueError("a conditional close requires a close request")
+        if self.urgent and not self.close_requested:
+            raise ValueError("urgent status requires a close request")
 
 
 @dataclass(frozen=True, slots=True)

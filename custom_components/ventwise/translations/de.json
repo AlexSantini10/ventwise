@@ -296,7 +296,8 @@
           "notifications": "Benachrichtigungen",
           "overrides": "Außenwertüberschreibungen",
           "settings": "Einstellungen",
-          "rooms": "Zimmer"
+          "rooms": "Zimmer",
+          "safety": "Sicherheit im Freien"
         },
         "menu_option_descriptions": {
           "settings": "Wetter, Komfort, Benachrichtigungen und Outdoor-Daten auf einem Bildschirm.",
@@ -623,6 +624,22 @@
           "enabled": "Schalten Sie diese Option aus, wenn VentWise diesen Bereich nicht berücksichtigen soll.",
           "co2_enabled": "Den ausgewählten CO₂-Sensor für diesen Bereich verwenden."
         }
+      },
+      "safety": {
+        "title": "Sicherheit im Freien",
+        "description": "Legen Sie fest, wie das Wetter Empfehlungen zum ?ffnen beeinflusst. Deaktiviert ignoriert eine Bedingung, Hinweis zeigt eine Warnung und Blockierend verhindert das ?ffnen und fordert bei Bedarf zum sofortigen Schlie?en auf. Wind blockiert ab 12 m/s, B?en ab 15 m/s.",
+        "data": {
+          "safety_severe_weather_mode": "Unwetter",
+          "safety_rain_snow_mode": "Regen und Schnee",
+          "safety_wind_mode": "Anhaltender Wind",
+          "safety_gust_mode": "Windb?en"
+        },
+        "data_description": {
+          "safety_severe_weather_mode": "Blockiert bei Gewitter, Blitz, Sturm, Hagel, Tornados, Hurrikans und Schneest?rmen.",
+          "safety_rain_snow_mode": "Regen, starker Regen, Schnee und Schneeregen. Standardm??ig ein Hinweis.",
+          "safety_wind_mode": "Verhindert das ?ffnen ab einer anhaltenden Windgeschwindigkeit von 12 m/s.",
+          "safety_gust_mode": "Verhindert das ?ffnen ab Windb?en von 15 m/s."
+        }
       }
     },
     "error": {
@@ -635,6 +652,34 @@
       "options": {
         "essential": "Essentiell",
         "diagnostic": "Diagnose"
+      }
+    },
+    "safety_severe_weather_mode": {
+      "options": {
+        "disabled": "Deaktiviert",
+        "advisory": "Hinweis",
+        "blocking": "Blockierend"
+      }
+    },
+    "safety_rain_snow_mode": {
+      "options": {
+        "disabled": "Deaktiviert",
+        "advisory": "Hinweis",
+        "blocking": "Blockierend"
+      }
+    },
+    "safety_wind_mode": {
+      "options": {
+        "disabled": "Deaktiviert",
+        "advisory": "Hinweis",
+        "blocking": "Blockierend"
+      }
+    },
+    "safety_gust_mode": {
+      "options": {
+        "disabled": "Deaktiviert",
+        "advisory": "Hinweis",
+        "blocking": "Blockierend"
       }
     }
   },

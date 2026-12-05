@@ -24,6 +24,7 @@ from custom_components.ventwise.configuration.configuration_helpers import (  # 
     build_outdoor_source_schema,
     build_override_schema,
     build_room_schema,
+    build_safety_schema,
     build_settings_schema,
     build_unit_schema,
 )
@@ -44,7 +45,7 @@ MENU_OPTIONS = {
         "rooms": {"add_room", "edit_room", "remove_room", "finish"},
     },
     "options": {
-        "init": {"units", "comfort", "notifications", "overrides", "rooms"},
+        "init": {"units", "comfort", "safety", "notifications", "overrides", "rooms"},
         "rooms": {"add_room", "edit_room", "remove_room", "finish"},
     },
 }
@@ -77,6 +78,7 @@ def _schemas() -> dict[tuple[str, str], Any]:
         ("options", "units"): build_unit_schema({}),
         ("options", "settings"): build_settings_schema({}),
         ("options", "comfort"): build_comfort_schema({}),
+        ("options", "safety"): build_safety_schema({}),
         ("options", "notifications"): build_notification_schema({}),
         ("options", "overrides"): build_override_schema({}),
         ("options", "basic"): build_basic_options_schema({}),
@@ -110,6 +112,26 @@ def test_selector_options_have_localized_labels(locale: str) -> None:
     labels = translations["selector"]["diagnostic_notification_level"]["options"]
     missing = sorted(option for option in options if not labels.get(option))
     assert not missing, f"{locale} is missing selector labels: {missing}"
+
+
+@pytest.mark.parametrize("locale", LOCALES)
+@pytest.mark.parametrize(
+    "field",
+    (
+        "safety_severe_weather_mode",
+        "safety_rain_snow_mode",
+        "safety_wind_mode",
+        "safety_gust_mode",
+    ),
+)
+def test_safety_modes_have_localized_options(locale: str, field: str) -> None:
+    translations = _load(locale)
+    schema = build_safety_schema({})
+    options = selector_option_ids(schema, field)
+    labels = translations["selector"][field]["options"]
+
+    assert options == {"disabled", "advisory", "blocking"}
+    assert all(labels.get(option) for option in options)
 
 
 def test_selector_options_are_declared_in_the_source_catalog() -> None:

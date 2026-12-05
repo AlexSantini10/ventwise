@@ -296,7 +296,8 @@
           "notifications": "Alertes",
           "overrides": "Remplacements extérieurs",
           "settings": "Paramètres",
-          "rooms": "Chambres"
+          "rooms": "Chambres",
+          "safety": "S?curit? ext?rieure"
         },
         "menu_option_descriptions": {
           "settings": "Météo, confort, notifications et données extérieures sur un seul écran.",
@@ -623,6 +624,22 @@
           "enabled": "Désactivez cette option si vous ne souhaitez pas que VentWise prenne en compte cette zone.",
           "co2_enabled": "Utiliser le capteur CO₂ sélectionné pour cette zone."
         }
+      },
+      "safety": {
+        "title": "S?curit? ext?rieure",
+        "description": "Choisissez l?effet de la m?t?o ext?rieure sur les recommandations d?ouverture. D?sactiv? ignore la condition, Avertissement affiche une alerte et Bloquant emp?che l?ouverture et demande une fermeture urgente si n?cessaire. Le vent bloque ? partir de 12 m/s et les rafales ? partir de 15 m/s.",
+        "data": {
+          "safety_severe_weather_mode": "M?t?o violente",
+          "safety_rain_snow_mode": "Pluie et neige",
+          "safety_wind_mode": "Vent soutenu",
+          "safety_gust_mode": "Rafales de vent"
+        },
+        "data_description": {
+          "safety_severe_weather_mode": "Bloque les orages, ?clairs, temp?tes, gr?le, tornades, ouragans et blizzards.",
+          "safety_rain_snow_mode": "Pluie, fortes pluies, neige et pr?cipitations mixtes. Avertissement par d?faut.",
+          "safety_wind_mode": "Bloque l?ouverture lorsque le vent soutenu atteint 12 m/s.",
+          "safety_gust_mode": "Bloque l?ouverture lorsque les rafales atteignent 15 m/s."
+        }
       }
     },
     "error": {
@@ -635,6 +652,34 @@
       "options": {
         "essential": "Essentiel",
         "diagnostic": "Diagnostique"
+      }
+    },
+    "safety_severe_weather_mode": {
+      "options": {
+        "disabled": "D?sactiv?",
+        "advisory": "Avertissement",
+        "blocking": "Bloquant"
+      }
+    },
+    "safety_rain_snow_mode": {
+      "options": {
+        "disabled": "D?sactiv?",
+        "advisory": "Avertissement",
+        "blocking": "Bloquant"
+      }
+    },
+    "safety_wind_mode": {
+      "options": {
+        "disabled": "D?sactiv?",
+        "advisory": "Avertissement",
+        "blocking": "Bloquant"
+      }
+    },
+    "safety_gust_mode": {
+      "options": {
+        "disabled": "D?sactiv?",
+        "advisory": "Avertissement",
+        "blocking": "Bloquant"
       }
     }
   },

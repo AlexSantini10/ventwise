@@ -26,6 +26,8 @@ def evaluate(indoor, outdoor, *, indoor_humidity=50.0, outdoor_humidity=50.0, we
         outdoor=DecisionOutdoor(
             observation(outdoor, "°C"),
             observation(outdoor_humidity, "%"),
+            wind_speed_m_s=observation(1.0, "m/s"),
+            wind_gust_m_s=observation(1.0, "m/s"),
             weather_condition=observation(weather, ""),
         ),
         evaluated_at=NOW,
@@ -95,7 +97,7 @@ def test_humidity_difference_that_worsens_target_does_not_trigger_ventilation():
 def test_missing_optional_humidity_keeps_thermal_decision_available():
     snapshot = DecisionSnapshot(
         rooms=(DecisionRoom("room", "Room", observation(26.0, "Â°C"), None),),
-        outdoor=DecisionOutdoor(observation(20.0, "Â°C"), None),
+        outdoor=DecisionOutdoor(observation(20.0, "Â°C"), None, wind_speed_m_s=observation(1.0, "m/s"), wind_gust_m_s=observation(1.0, "m/s"), weather_condition=observation("clear", "")),
         evaluated_at=NOW,
     )
     result = DecisionEngine().evaluate(snapshot).room_results[0]
