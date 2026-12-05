@@ -169,6 +169,11 @@ Answers received after Phase 01; retain these as approved policy direction:
     1013.25 hPa pressure fallback when pressure is unavailable and retain its
     estimated provenance. Outdoor temperature can change indoor RH, so a
     favorable moisture gradient does not guarantee a favorable final RH.
+15. **CO2 recovery and trend:** Use the configured activation threshold for
+    recovery as well. At the exact threshold, activate a previously inactive
+    CO2 demand and clear a previously active one. Derive a diagnostic trend
+    only from two recent, valid readings from the same indoor CO2 sensor; never
+    use that trend to activate ventilation.
 
 ## Clarifications still needed
 
@@ -207,7 +212,8 @@ never substituting zero for missing data.
 2. The approved legacy comfort defaults are temperature 22 °C with a ±1 °C
    band, humidity target 50%, CO₂ disabled, and CO₂ activation at 1000 ppm;
    the user can configure them globally and per room. The humidity band is
-   resolved above; the CO₂ recovery threshold remains unresolved.
+   resolved above; CO₂ recovery uses the activation threshold as clarified in
+   the owner decisions.
 3. Decisions and notifications are per room, with no global summary. All axes
    are reevaluated whenever source data changes; the notifier sends once per
    room on that update. Recovery uses the same thresholds as activation.

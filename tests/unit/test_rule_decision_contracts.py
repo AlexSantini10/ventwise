@@ -323,9 +323,11 @@ def test_missing_source_and_invalid_validity_are_rejected() -> None:
     assert result.observation_for(DecisionInputField.INDOOR_TEMPERATURE).value is None
 
 
+def test_co2_monitoring_can_be_enabled_without_a_configured_source() -> None:
+    validate_decision_configuration(config(co2_enabled=True))
+
+
 def test_co2_and_forecast_configuration_consistency_is_checked() -> None:
-    with pytest.raises(ValueError, match="CO2"):
-        validate_decision_configuration(config(co2_enabled=True))
     with pytest.raises(ValueError, match="valid time"):
         validate_decision_configuration(config(DecisionInputField.FORECAST_TEMPERATURE))
     with pytest.raises(ValueError, match="forecast input"):

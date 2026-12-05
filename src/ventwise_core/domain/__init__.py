@@ -3,6 +3,10 @@
 from .input_validation import validate_decision_configuration, validate_decision_inputs
 from .rule_contracts import (
     BlockingCondition,
+    Co2MonitoringStatus,
+    Co2Trend,
+    Co2VentilationAssessment,
+    Co2VentilationConfiguration,
     DecisionConfiguration,
     DecisionDisposition,
     DecisionInputs,
@@ -35,6 +39,10 @@ from .rule_contracts import (
 
 __all__ = [
     "BlockingCondition",
+    "Co2MonitoringStatus",
+    "Co2Trend",
+    "Co2VentilationAssessment",
+    "Co2VentilationConfiguration",
     "DecisionConfiguration",
     "DecisionDisposition",
     "DecisionInputs",

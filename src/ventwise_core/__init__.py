@@ -34,6 +34,7 @@ from .engine.decision_engine import DecisionConfig, DecisionEngine
 from .engine.safety_evaluator import evaluate_safety
 from .engine.thermal_evaluator import evaluate_thermal_comfort
 from .engine.humidity_evaluator import evaluate_humidity_comfort
+from .engine.co2_evaluator import evaluate_co2_ventilation
 from .domain.baseline import BaselineAssessment, BaselineState
 from .domain.impacts import ImpactEstimate
 from .domain.objectives import ObjectiveAssessment, ObjectiveContribution
@@ -42,6 +43,10 @@ from .engine.heuristic_impact_estimator import HeuristicImpactEstimator
 from .domain.results import CandidateAssessment, SelectionResult
 from .domain.rule_contracts import (
     BlockingCondition,
+    Co2MonitoringStatus,
+    Co2Trend,
+    Co2VentilationAssessment,
+    Co2VentilationConfiguration,
     DecisionConfiguration,
     DecisionDisposition,
     DecisionInputs,
@@ -118,6 +123,7 @@ __all__ = [
     "BaselineAssessment", "BaselineState", "ImpactEstimate",
     "ObjectiveAssessment", "ObjectiveContribution", "ObjectiveRegistry",
     "BlockingCondition", "DecisionConfiguration", "DecisionDisposition",
+    "Co2MonitoringStatus", "Co2Trend", "Co2VentilationAssessment", "Co2VentilationConfiguration",
     "DecisionInputs", "DecisionInputField", "DecisionMemory", "DecisionTradeoff",
     "DiagnosticTraceEntry", "EnvironmentalRuleResult", "EnvironmentalTrigger",
     "HumidityComfortAssessment", "HumidityComfortConfiguration", "HumidityEffect", "IndoorHumidityState",
@@ -126,7 +132,7 @@ __all__ = [
     "SafetyAssessment", "SafetyPolicyConfiguration", "SafetyPolicyMode", "SafetyStatus", "ValidatedDecisionInputs", "WindowState",
     "ThermalComfortAssessment", "ThermalComfortConfiguration", "ThermalOpeningSuitability",
     "validate_decision_configuration", "validate_decision_inputs",
-    "evaluate_safety", "evaluate_thermal_comfort", "evaluate_humidity_comfort",
+    "evaluate_safety", "evaluate_thermal_comfort", "evaluate_humidity_comfort", "evaluate_co2_ventilation",
     "ThermalComfortObjective", "MoistureExchangeObjective", "CarbonDioxideObjective",
     "DefaultBaselineAssessor", "HeuristicImpactEstimator",
     "CandidateAssessment", "SelectionResult", "HighestNetBenefitSelector",

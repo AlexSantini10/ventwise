@@ -24,7 +24,7 @@ penalties, and `lambda_k` non-negative penalty coefficients.
 | --- | --- | --- | --- |
 | Room | Indoor temperature and timestamp | Thermal state | Base |
 | Room | Indoor RH and timestamp | Comfort and humidity ratio | Base for humidity |
-| Room | Indoor CO2 and trend | IAQ | Optional/configurable |
+| Room | Indoor CO2, timestamp, quality, optional prior reading from the same sensor | Threshold demand and diagnostic trend | Optional/configurable |
 | Room | Window contacts | Candidate state and confirmation | Strongly recommended |
 | Room | Volume, opening area, exposure | Future air-exchange calibration | Optional advanced |
 | Room | Occupancy, HVAC, surface temperature | Future source and condensation estimates | Optional/future |

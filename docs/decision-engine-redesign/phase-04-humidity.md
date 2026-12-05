@@ -64,8 +64,8 @@
   action or predict future room conditions.
 - **Breaking changes:** New public humidity evaluator contracts and exports;
   existing contracts and production action path are unchanged.
-- **Assumptions/unresolved:** CO₂ recovery policy remains open from Phase 01
-  and is outside this phase. The humidity target comes from existing
+- **Assumptions/unresolved:** CO₂ threshold behavior is clarified in Phase 05.
+  The humidity target comes from existing
   user-configurable global/room settings when integrated by a later phase.
 - **Remaining work:** Connect this independent evaluator to later rule
   integration only after its dedicated phase is authorized.

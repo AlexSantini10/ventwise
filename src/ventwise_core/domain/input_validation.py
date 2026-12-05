@@ -73,8 +73,6 @@ def validate_decision_configuration(config: DecisionConfiguration) -> None:
         raise ValueError("ventilation_duration_minutes must be positive")
     if not _REQUIRED_FIELDS <= config.configured_inputs:
         raise ValueError("indoor and outdoor temperature inputs must be configured")
-    if config.co2_enabled and DecisionInputField.INDOOR_CO2 not in config.configured_inputs:
-        raise ValueError("CO2 cannot be enabled without a configured CO2 input")
     if config.configured_inputs & _FORECAST_FIELDS and (
         DecisionInputField.FORECAST_VALID_AT not in config.configured_inputs
     ):

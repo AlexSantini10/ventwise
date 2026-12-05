@@ -10,8 +10,10 @@ from math import isfinite
 from .constants import (
     DEFAULT_COMFORT_BAND_C,
     DEFAULT_MINIMUM_THERMAL_GRADIENT_C,
+    DEFAULT_CO2_THRESHOLD_PPM,
     DEFAULT_TARGET_HUMIDITY_PERCENT,
     DEFAULT_TARGET_TEMPERATURE_C,
+    MAX_CO2_PPM,
 )
 from .decision_contracts import Availability, Observation, RecommendationAction
 
@@ -58,6 +60,20 @@ class HumidityEffect(str, Enum):
     BENEFICIAL = "beneficial"
     NEUTRAL = "neutral"
     ADVERSE = "adverse"
+    UNKNOWN = "unknown"
+
+
+class Co2MonitoringStatus(str, Enum):
+    DISABLED = "disabled"
+    UNAVAILABLE = "unavailable"
+    UNKNOWN = "unknown"
+    AVAILABLE = "available"
+
+
+class Co2Trend(str, Enum):
+    INCREASING = "increasing"
+    DECREASING = "decreasing"
+    STABLE = "stable"
     UNKNOWN = "unknown"
 
 
@@ -125,6 +141,25 @@ class HumidityComfortConfiguration:
             raise ValueError("allow_pressure_fallback must be a bool")
 
 
+@dataclass(frozen=True, slots=True)
+class Co2VentilationConfiguration:
+    """Opt-in CO2 ventilation trigger using the existing configured threshold."""
+
+    enabled: bool = False
+    threshold_ppm: float = DEFAULT_CO2_THRESHOLD_PPM
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.enabled, bool):
+            raise ValueError("enabled must be a bool")
+        if (
+            isinstance(self.threshold_ppm, bool)
+            or not isinstance(self.threshold_ppm, (int, float))
+            or not isfinite(float(self.threshold_ppm))
+            or not 0.0 <= self.threshold_ppm <= MAX_CO2_PPM
+        ):
+            raise ValueError("threshold_ppm must be finite and within the supported CO2 range")
+
+
 class DecisionInputField(str, Enum):
     """Currently supported environmental and window input fields."""
 
@@ -151,6 +186,8 @@ class DecisionInputField(str, Enum):
 class DecisionConfiguration:
     """Input-source and quality settings used to validate rule inputs.
 
+    CO2 enablement and source configuration remain separate so an enabled but
+    unconfigured source can be reported as unavailable by its evaluator.
     Rule-specific behavior thresholds live in their evaluator configurations.
     """
 
@@ -374,6 +411,27 @@ class HumidityComfortAssessment:
             raise ValueError("humidity reason codes must be unique")
         if len({item.rule_code for item in self.rule_results}) != len(self.rule_results):
             raise ValueError("humidity rule results must have unique rule codes")
+
+
+@dataclass(frozen=True, slots=True)
+class Co2VentilationAssessment:
+    """Independent CO2 demand and trend diagnostics, without action selection."""
+
+    status: Co2MonitoringStatus
+    demand_active: bool | None
+    trend: Co2Trend
+    indoor_co2_ppm: float | None
+    trend_delta_ppm: float | None
+    rule_results: tuple[EnvironmentalRuleResult, ...]
+    reason_codes: tuple[str, ...]
+    input_quality: tuple[InputQuality, ...]
+    trend_input_quality: InputQuality | None = None
+
+    def __post_init__(self) -> None:
+        if len(set(self.reason_codes)) != len(self.reason_codes):
+            raise ValueError("CO2 reason codes must be unique")
+        if len({item.rule_code for item in self.rule_results}) != len(self.rule_results):
+            raise ValueError("CO2 rule results must have unique rule codes")
 
 
 class DecisionDisposition(str, Enum):
