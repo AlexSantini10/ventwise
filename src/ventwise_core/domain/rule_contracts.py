@@ -5,7 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
+from math import isfinite
 
+from .constants import (
+    DEFAULT_COMFORT_BAND_C,
+    DEFAULT_MINIMUM_THERMAL_GRADIENT_C,
+    DEFAULT_TARGET_TEMPERATURE_C,
+)
 from .decision_contracts import Availability, Observation, RecommendationAction
 
 
@@ -17,6 +23,54 @@ class WindowState(str, Enum):
     CLOSED = "closed"
     UNKNOWN = "unknown"
     UNAVAILABLE = "unavailable"
+
+
+class IndoorTemperatureState(str, Enum):
+    TOO_COLD = "too_cold"
+    WITHIN_TARGET = "within_target"
+    TOO_HOT = "too_hot"
+    UNKNOWN = "unknown"
+
+
+class OutdoorThermalEffect(str, Enum):
+    BENEFICIAL = "beneficial"
+    NEUTRAL = "neutral"
+    ADVERSE = "adverse"
+    UNKNOWN = "unknown"
+
+
+class ThermalOpeningSuitability(str, Enum):
+    CONTINUOUS = "continuous"
+    BOUNDED = "bounded"
+    NOT_INDICATED = "not_indicated"
+    UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True, slots=True)
+class ThermalComfortConfiguration:
+    """Explicit settings for deterministic temperature-rule evaluation."""
+
+    target_temperature_c: float = DEFAULT_TARGET_TEMPERATURE_C
+    comfort_band_c: float = DEFAULT_COMFORT_BAND_C
+    minimum_temperature_difference_c: float = DEFAULT_MINIMUM_THERMAL_GRADIENT_C
+
+    def __post_init__(self) -> None:
+        values = (
+            self.target_temperature_c,
+            self.comfort_band_c,
+            self.minimum_temperature_difference_c,
+        )
+        if any(
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not isfinite(float(value))
+            for value in values
+        ):
+            raise ValueError("thermal comfort settings must be finite numbers")
+        if self.comfort_band_c < 0:
+            raise ValueError("comfort_band_c must not be negative")
+        if self.minimum_temperature_difference_c <= 0:
+            raise ValueError("minimum_temperature_difference_c must be positive")
 
 
 class DecisionInputField(str, Enum):
@@ -43,9 +97,9 @@ class DecisionInputField(str, Enum):
 
 @dataclass(frozen=True, slots=True)
 class DecisionConfiguration:
-    """Validation and source configuration required by rule evaluation.
+    """Input-source and quality settings used to validate rule inputs.
 
-    Environmental thresholds are intentionally absent until policy is approved.
+    Rule-specific behavior thresholds live in their evaluator configurations.
     """
 
     configured_inputs: frozenset[DecisionInputField]
@@ -227,6 +281,24 @@ class EnvironmentalRuleResult:
             raise ValueError("rule_code must not be empty")
         if self.outcome is RuleOutcome.BLOCKED and not self.blocking_conditions:
             raise ValueError("blocked rule result requires a blocking condition")
+
+
+@dataclass(frozen=True, slots=True)
+class ThermalComfortAssessment:
+    """Independent thermal findings; this contract does not select an action."""
+
+    indoor_state: IndoorTemperatureState
+    outdoor_effect: OutdoorThermalEffect
+    opening_suitability: ThermalOpeningSuitability
+    rule_results: tuple[EnvironmentalRuleResult, ...]
+    reason_codes: tuple[str, ...]
+    input_quality: tuple[InputQuality, ...]
+
+    def __post_init__(self) -> None:
+        if len(set(self.reason_codes)) != len(self.reason_codes):
+            raise ValueError("thermal reason codes must be unique")
+        if len({item.rule_code for item in self.rule_results}) != len(self.rule_results):
+            raise ValueError("thermal rule results must have unique rule codes")
 
 
 class DecisionDisposition(str, Enum):

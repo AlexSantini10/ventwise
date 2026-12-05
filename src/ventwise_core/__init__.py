@@ -32,6 +32,7 @@ from .domain.decision_contracts import (
 )
 from .engine.decision_engine import DecisionConfig, DecisionEngine
 from .engine.safety_evaluator import evaluate_safety
+from .engine.thermal_evaluator import evaluate_thermal_comfort
 from .domain.baseline import BaselineAssessment, BaselineState
 from .domain.impacts import ImpactEstimate
 from .domain.objectives import ObjectiveAssessment, ObjectiveContribution
@@ -49,7 +50,9 @@ from .domain.rule_contracts import (
     DiagnosticTraceEntry,
     EnvironmentalRuleResult,
     EnvironmentalTrigger,
+    IndoorTemperatureState,
     InputQuality,
+    OutdoorThermalEffect,
     RuleDecisionResult,
     RuleInputMeasurement,
     RuleOutcome,
@@ -57,6 +60,9 @@ from .domain.rule_contracts import (
     SafetyPolicyConfiguration,
     SafetyPolicyMode,
     SafetyStatus,
+    ThermalComfortAssessment,
+    ThermalComfortConfiguration,
+    ThermalOpeningSuitability,
     ValidatedDecisionInputs,
     WindowState,
 )
@@ -109,10 +115,12 @@ __all__ = [
     "BlockingCondition", "DecisionConfiguration", "DecisionDisposition",
     "DecisionInputs", "DecisionInputField", "DecisionMemory", "DecisionTradeoff",
     "DiagnosticTraceEntry", "EnvironmentalRuleResult", "EnvironmentalTrigger",
-    "InputQuality", "RuleDecisionResult", "RuleInputMeasurement", "RuleOutcome",
+    "IndoorTemperatureState", "InputQuality", "OutdoorThermalEffect",
+    "RuleDecisionResult", "RuleInputMeasurement", "RuleOutcome",
     "SafetyAssessment", "SafetyPolicyConfiguration", "SafetyPolicyMode", "SafetyStatus", "ValidatedDecisionInputs", "WindowState",
+    "ThermalComfortAssessment", "ThermalComfortConfiguration", "ThermalOpeningSuitability",
     "validate_decision_configuration", "validate_decision_inputs",
-    "evaluate_safety",
+    "evaluate_safety", "evaluate_thermal_comfort",
     "ThermalComfortObjective", "MoistureExchangeObjective", "CarbonDioxideObjective",
     "DefaultBaselineAssessor", "HeuristicImpactEstimator",
     "CandidateAssessment", "SelectionResult", "HighestNetBenefitSelector",
