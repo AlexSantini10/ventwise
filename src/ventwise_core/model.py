@@ -160,7 +160,12 @@ class HomeState:
 
 @dataclass(frozen=True, slots=True)
 class ReadingUpdated:
-    """A measurement changed or was re-reported. ``room_id`` None means outdoor."""
+    """A measurement changed or was re-reported. ``room_id`` None means outdoor.
+
+    ``value=None`` with ``available=True`` means the source is up but does not
+    provide this signal (any earlier reading is forgotten, so it is *missing*,
+    not *unavailable*). ``available=False`` means the source is broken.
+    """
 
     at: datetime
     room_id: str | None

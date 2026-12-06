@@ -177,9 +177,10 @@ forecast task ─┘                  ├─► arm next deadline timer
   every step to `next_deadline`.
 - **Forecast** is fetched through `weather.get_forecasts` (hourly) at startup
   and then at most every 30 minutes, triggered by the heartbeat or a change of
-  the weather entity, under a 15 s timeout. A failed fetch yields no forecast;
-  the safety verdict then becomes `unverified` (new openings blocked) until a
-  later fetch succeeds. It is never fatal.
+  the weather entity, under a 15 s timeout. Only a *successful* fetch starts the
+  30-minute throttle; a failed one (for example while the weather entity is
+  still starting) is retried by the next heartbeat. Until a fetch succeeds the
+  safety verdict is `unverified` (new openings blocked). It is never fatal.
 - **Disabled integration**: the decision is replaced by `none / disabled` after
   the step, so the engine state stays consistent while nothing is advised.
 

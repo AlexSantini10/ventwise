@@ -60,16 +60,22 @@ def reduce_all(state: HomeState, events: Iterable[Event], now: datetime, config:
 
 def _apply(state: HomeState, event: Event, config: EngineConfig) -> HomeState:
     if isinstance(event, ReadingUpdated):
+        clear = event.value is None and event.available
         reading = Reading(event.value, event.available, aware(event.observed_at), aware(event.reported_at))
         if event.room_id is None:
             if event.signal not in OUTDOOR_SIGNALS:
                 raise ValueError(f"{event.signal.value} is not an outdoor signal")
-            return replace(state, outdoor={**state.outdoor, event.signal: reading})
+            outdoor = {k: v for k, v in state.outdoor.items() if k is not event.signal}
+            if not clear:
+                outdoor[event.signal] = reading
+            return replace(state, outdoor=outdoor)
         if event.signal not in ROOM_SIGNALS:
             raise ValueError(f"{event.signal.value} is not a room signal")
         room = _room(state, event.room_id)
-        room = replace(room, readings={**room.readings, event.signal: reading})
-        return _with_room(state, room)
+        readings = {k: v for k, v in room.readings.items() if k is not event.signal}
+        if not clear:
+            readings[event.signal] = reading
+        return _with_room(state, replace(room, readings=readings))
     if isinstance(event, ContactUpdated):
         room = _room(state, event.room_id)
         if event.contact_id not in room.contacts:

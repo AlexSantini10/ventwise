@@ -150,6 +150,16 @@ def test_unreported_sensor_expires_at_max_age_and_wakes_the_engine():
     scn.step(Tick(deadline), seconds=(deadline - T0).total_seconds())
     assert scn.room.desired.reason in ("insufficient_evidence", "safety_unverified", "forecast_uncertain")
 
+def test_a_source_that_stops_providing_an_optional_signal_is_missing_not_unavailable():
+    scn = Scenario()
+    scn.step(*scn.env(), scn.contact(False))
+    scn.step(scn.reading(Signal.OUTDOOR_PRESSURE, None, room=None, available=False), seconds=1)
+    assert "outdoor.pressure:unavailable" in scn.decision.issues
+    # The source is back but no longer carries the attribute: the stale
+    # "unavailable" reading must not linger as a permanent issue.
+    scn.step(scn.reading(Signal.OUTDOOR_PRESSURE, None, room=None, available=True), seconds=1)
+    assert not any(issue.startswith("outdoor.pressure") for issue in scn.decision.issues)
+
 
 def test_future_timestamp_is_rejected():
     scn = Scenario()

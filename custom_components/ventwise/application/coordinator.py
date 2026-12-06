@@ -313,7 +313,6 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
         weather_entity_id = self._config.outdoor_weather_entity_id
         if weather_entity_id is None:
             return
-        self._forecast_fetched_at = now
         items = None
         try:
             async with asyncio.timeout(FORECAST_TIMEOUT_SECONDS):
@@ -337,6 +336,11 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             dt_util.utcnow(),
             wind_speed_unit=state_unit(weather_state, DEFAULT_WIND_SPEED_UNIT, "wind_speed"),
         )
+        if forecast is not None:
+            # Only a usable forecast starts the 30-minute throttle: a failed
+            # fetch (for example while the weather entity is still starting)
+            # is retried by the next heartbeat or weather change.
+            self._forecast_fetched_at = now
         self._forecast_temperature_c = first_temperature_c(
             items, dt_util.utcnow(), state_unit(weather_state, DEFAULT_TEMPERATURE_UNIT, "temperature")
         )

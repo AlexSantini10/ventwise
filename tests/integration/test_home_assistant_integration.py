@@ -726,3 +726,36 @@ async def test_forecast_is_refreshed_by_the_heartbeat_even_when_weather_is_silen
     await _advance(hass, freezer, minutes=31)
 
     assert len(calls) > before
+
+
+@pytest.mark.asyncio
+async def test_a_failed_startup_forecast_is_retried_instead_of_blocking_for_half_an_hour(
+    hass: HomeAssistant,
+    freezer,
+) -> None:
+    """The weather entity may not be ready at startup; advice must recover quickly."""
+
+    _seed_states(hass)
+    hass.states.async_set("weather.test_lab", "sunny", {"temperature": 20.0, "humidity": 45.0, "wind_speed": 1.0})
+    attempts: list[int] = []
+
+    async def _flaky_get_forecasts(call) -> dict[str, object]:
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise RuntimeError("weather entity not ready yet")
+        return {"weather.test_lab": {"forecast": [{
+            "datetime": (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat(),
+            "condition": "sunny",
+            "precipitation_probability": 0.0,
+        }]}}
+
+    hass.services.async_register(
+        "weather", "get_forecasts", _flaky_get_forecasts, supports_response=SupportsResponse.OPTIONAL
+    )
+    coordinator = await _setup_coordinator(hass, _options())
+    assert coordinator.data.decision.safety == "unverified"
+
+    await _advance(hass, freezer, seconds=61)
+
+    assert len(attempts) >= 2
+    assert coordinator.data.decision.safety == "safe"

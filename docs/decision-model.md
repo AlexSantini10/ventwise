@@ -86,7 +86,10 @@ engine's `next_deadline`, so expiry changes the decision even when no event
 arrives.
 
 Evidence problems are listed in the decision's `issues` as
-`<signal>:<status>`; they never fabricate a value.
+`<signal>:<status>`; they never fabricate a value. A source that is up but does
+not provide an optional signal (for example a weather entity without a
+pressure attribute) clears that signal: it is `missing`, not `unavailable`, and
+raises no issue.
 
 ## Window opening
 

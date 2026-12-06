@@ -124,8 +124,8 @@ def test_weather_attributes_with_their_units():
 def test_absent_optional_weather_attribute_is_missing_not_unavailable():
     weather = state("sunny", attributes={"temperature": 10, "temperature_unit": "°C"})
     events = {b.signal: event_for(b, weather, NOW) for b in build_bindings(config())["weather.home"]}
-    assert events[Signal.GUST] is None
-    assert events[Signal.WIND] is None
+    for signal in (Signal.GUST, Signal.WIND):
+        assert events[signal].value is None and events[signal].available is True  # clears, not "unavailable"
     assert events[Signal.OUTDOOR_TEMPERATURE].available
 
 

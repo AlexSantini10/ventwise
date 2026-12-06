@@ -102,8 +102,9 @@ def build_bindings(config: IntegrationConfig) -> dict[str, tuple[Binding, ...]]:
 def event_for(binding: Binding, state: Any, at: datetime):
     """Build the engine event for ``binding`` from a Home Assistant state.
 
-    Returns ``None`` when the entity is available but simply does not carry
-    the attribute (an optional weather field): that is *missing*, not broken.
+    An available entity that does not carry an optional weather attribute
+    yields a *clearing* reading (``value=None`` and ``available=True``): the
+    signal is missing, not broken.
     """
 
     if binding.signal is None:
@@ -123,7 +124,10 @@ def event_for(binding: Binding, state: Any, at: datetime):
         attributes = getattr(state, "attributes", {}) or {}
         key = next((k for k in _WEATHER_ATTRIBUTES[binding.signal] if attributes.get(k) is not None), None)
         if key is None:
-            return None
+            # The source is up but no longer provides this optional signal:
+            # tell the engine to forget a previous (possibly "unavailable")
+            # reading instead of leaving it behind.
+            return ReadingUpdated(at, binding.room_id, binding.signal, None, True, observed, reported)
         number: Any = attributes[key]
     else:
         if entity_down:
