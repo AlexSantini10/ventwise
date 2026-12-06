@@ -81,15 +81,16 @@ physical hardware.
 
 ## Repository Layout
 
-- `src/ventwise_core/` for the canonical reusable decision core, organized by
-  domain, engine, calculations, and serialization; the release
-  builder embeds it at the archive root as `ventwise_core/`
-- `custom_components/ventwise/application/` for runtime coordination, state, and notifications
+- `src/ventwise_core/` for the canonical pure decision core (model, reducer,
+  evidence, safety, comfort, policy, stabilizer, engine, persistence); the
+  release builder embeds it at the archive root as `ventwise_core/`
+- `custom_components/ventwise/application/` for the event-driven coordinator,
+  source mapping, snapshot and notifications
 - `custom_components/ventwise/configuration/` for shared config and options-flow logic
 - `custom_components/ventwise/entities/` for shared entity behavior
 - `custom_components/ventwise/` root for Home Assistant discovery entry points and platforms
 - `tests/unit/`, `tests/integration/`, and `tests/system/` for focused test layers
-- `docs/` for architecture and packaging notes
+- `docs/` for architecture, the decision model and project documentation (start at [INDEX](INDEX.md))
 
 Keep only Home Assistant discovery entry points and platform modules at the
 integration root. All implementation imports should target the internal module
@@ -110,6 +111,7 @@ that owns the behavior.
 - keep the reusable core independent from Home Assistant APIs
 - keep user-facing configuration in the integration UI
 - keep the project rules documented in `docs/project-rules.md`
+- keep documentation describing the code as it is; delete what no longer applies
 - keep release and packaging concerns documented here rather than in ad hoc notes
 - keep the backlog in GitHub issues
 

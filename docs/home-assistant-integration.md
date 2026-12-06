@@ -1,118 +1,126 @@
-# Home Assistant Integration
+# Home Assistant integration
 
-## What VentWise Does
+VentWise is a Home Assistant custom integration that advises whether opening,
+briefly ventilating or closing a window will improve comfort. It is advisory:
+it never opens windows, drives shutters or changes a thermostat. Installation
+and everyday use are in the [user guide](user-guide.md); the internal design is
+in the [architecture](ARCHITECTURE.md) and the [decision model](decision-model.md).
 
-VentWise is a Home Assistant custom integration that recommends whether opening
-or closing a window is likely to improve comfort. It is an advisory tool: it
-does not directly open windows, control shutters, or change a thermostat/HVAC
-setpoint.
+## What it reads
 
-For installation, first setup, updates, and removal, use the
-[user guide](user-guide.md).
+| Source | Used for |
+|---|---|
+| A `weather` entity (required) | Outdoor temperature, humidity, pressure, wind, gust and condition; hourly forecast through `weather.get_forecasts`. |
+| Per-room temperature and humidity sensors | Indoor state. |
+| Per-room window or door contacts (optional, several allowed) | The observed opening state. Each contact can be inverted. |
+| Per-room CO₂ sensor, or one global CO₂ sensor (optional) | Air-quality objective. A room's own sensor wins over the global one. |
+| Outdoor overrides (optional) | Independent sensors for outdoor temperature, humidity and wind instead of the weather entity. |
 
-## User Configuration
+Units are read from each entity's `unit_of_measurement` and converted. Missing or
+unrecognised units must be chosen in the **Sensor units** step. Values are
+checked against plausible ranges and freshness limits before they are used (see
+[evidence and freshness](decision-model.md#evidence-and-freshness)).
 
-The UI should allow the user to:
+## Configuration
 
-- add, edit, and remove rooms
-- choose the supported forecast source
-- set the ideal comfort temperature
-- choose VentWise temperature (`°C` or `°F`) and wind-speed (`m/s`, `km/h`,
-  `mph`, or `kn`) units
-- choose one or more notification targets during the initial setup
-- choose forecast or override independently for outdoor temperature, humidity,
-  and wind speed
-- select temperature and humidity sensors per room
-- optionally select one or more binary window contacts per room
-- optionally invert selected contact states when a sensor's wiring or template
-  reports the physical state in reverse
-- define notification targets and the devices that should receive them
-- configure all entity references used by the integration
-- set notification cooldown
-- define quiet hours and do-not-disturb windows
-- temporarily disable notifications without disabling the whole integration
-- enable or disable the whole integration
-- keep runtime state after a restart
-- fall back to the standard weather forecast whenever an outdoor metric stays on forecast
-- create rooms during the initial setup flow, or skip them and add them later
+Everything is configured in the UI; no YAML is needed.
 
-Supported forecast sources are limited to the standard Home Assistant `weather` entities VentWise can read today. If a different forecast source should be supported, it should be requested as a GitHub issue.
+- **Config flow** — first setup: weather entity, comfort temperature and
+  humidity, units, climate-adaptive option, notification targets, optional first
+  rooms.
+- **Options flow** — later changes, grouped into Comfort, Notifications,
+  Outdoor overrides, Units and Rooms. Each room is added, edited or removed
+  independently; removal asks for confirmation.
+- **Controls on the devices** — switches, numbers and time entities mirror the
+  most common settings (master enable, notifications, quiet hours, comfort
+  temperature and humidity, stability window, per-room overrides).
 
-## Implementation Pattern
+Every configuration save reloads the config entry, so entities always reflect
+the saved settings and no removed source can linger. A config-entry migration
+(current version **8**) upgrades older entries and removes the obsolete
+runtime state that used to be stored in the entry.
 
-### Config Flow
+### Settings that shape decisions
 
-Use `config flow` for first-time setup.
+| Setting | Effect |
+|---|---|
+| Comfort temperature / humidity | Global target; rooms can override each. |
+| Climate-adaptive comfort | Shifts the target with outdoor conditions (±2 °C, 18–26 °C). |
+| Minimum score | Smallest benefit that justifies advice (default 0.35). |
+| CO₂ threshold | Level at which CO₂ becomes an objective (default 1000 ppm). |
+| Room action hold / lockout | Per-room stabilizer timing (defaults 5 / 30 min). |
+| Stability window, cooldown, quiet hours, safety during quiet hours | Notification delivery only; see [notifications](notifications.md). |
 
-### Options Flow
+## Devices and entities
 
-Use `options flow` for later edits.
+One **global device** and one **device per room**. Entity IDs are technical and
+English, independent of the interface language; labels follow the Home
+Assistant language.
 
-### Validation
+### Per room
 
-Validate entity domains, numeric ranges, and room definitions before storing
-changes in the config entry.
+| Entity | Meaning |
+|---|---|
+| Recommendation | The **active** advice: `open`, `ventilate`, `close` or `none`. Attributes carry reason, score, urgency, opening state and evidence. |
+| Recommendation score / reason | Strength (0–1) and a localised explanation. |
+| Ventilation score | Benefit of a short ventilation. |
+| Calculated recommendation (diagnostic) | The **desired** advice before the stabilizer; useful to see a held change. |
+| Window state | `open`, `closed`, `unknown` or `not_configured`. Attributes: `since`, `reason`, `pending`. |
+| Airing | `idle`, `advised`, `spontaneous` or `overdue`. Attributes: `started_at`, `planned_end`, `kind`. |
+| Recommendation active (binary) | On when the room has actionable advice. |
+| Indoor and outdoor measurements | Temperature, humidity, CO₂, wind, calculated absolute humidity, humidity ratio, vapour pressure, indoor/outdoor moisture difference, moisture exchange direction, perceived temperatures, suggested comfort temperature. |
+| Enable and override controls | Room enable; temperature and humidity override switches and numbers. |
 
-### Device and Entities
+### Global
 
-Expose one logical device that groups runtime state and controls:
+| Entity | Meaning |
+|---|---|
+| Recommendation, score, reason | Advice of the best room: safety first, then highest score. |
+| Calculated recommendation (diagnostic) | Desired advice of the best room. |
+| Data health (diagnostic) | `ok`, `degraded`, `hazard` or `unknown`. Attributes list the safety verdict, evidence issues per signal, and the next engine deadline. |
+| Outdoor and weather sensors | Weather condition, forecast temperature, pressure, wind, gust and the calculated moisture values. |
+| Notification state | Binary sensors for notifications allowed, quiet hours and cooldown. |
+| Controls | Master enable, notification enable, quiet hours and times, automatic comfort, comfort targets, stability window, **Receive recommendation now**. |
+| Debug buttons | Per-room forced open/close notices, only when Debug mode is on. |
 
-- aggregate recommendation, score, and localized reason
-- current weather, forecast temperature, outdoor pressure, wind speed, and wind gust
-- measured and calculated outdoor moisture sensors, including absolute humidity,
-  humidity ratio, vapor pressure, and indoor/outdoor moisture difference
-- master enable control
-- quiet-hour or notification state
-- notification target or delivery state
-- detailed debug attributes for the recommendation sensors
-- one room-level window-state sensor that reports `open`, `closed`,
-  `unavailable`, `unknown`, or `not_configured`
+A room whose input is invalid stays visible as `unavailable`; it does not
+disappear. All attributes are looked up by room id, never by position.
 
-The optional global CO₂ sensor is used as the fallback for rooms without a
-room-specific CO₂ sensor. A room-specific sensor always takes precedence.
-Decision diagnostics remain available as structured attributes on aggregate
-and room recommendation entities, including normalized inputs, quality,
-traces, candidate scores, core results, and delivery projections.
+## Runtime behaviour
 
-Measured and calculated sensors are regular Home Assistant sensors. The same
-outdoor measurements and calculated values are mirrored on every room device,
-so a room such as `Sala visione` can show the shared outdoor context alongside
-its indoor values. Diagnostic entity categories are reserved for core and
-debug-only values.
+- **Event-driven.** There is no polling interval. State changes are processed
+  immediately and in order; a 60 s heartbeat and a single deadline timer cover
+  time-based changes such as an advised airing ending or a sensor going stale.
+- **Master enable** disables all advice; **notification enable** disables
+  delivery only. Quiet hours and cooldown also affect delivery only.
+- **Restart.** Window and sensor state is re-read from Home Assistant. Hysteresis
+  memory, the running airing session and notification markers are restored from
+  the integration's storage (`Store`, `ventwise.<entry_id>`). A restored airing
+  session is discarded unless the window is still open at about the same moment.
+- **Failures** (unavailable sensors, stale data, a missing forecast, a failing
+  notifier) are shown in *Data health* and the log. They degrade advice towards
+  `none`; they never fabricate values.
 
-VentWise provides native Home Assistant translations for all supported
-platforms, including sensors, controls, diagnostics, time entities, states,
-and weather conditions. Entity names are resolved using the Home Assistant
-server language when the entity is first registered; changing that language
-later requires reloading or recreating the integration entities to replace
-names already stored in the entity registry.
+## Notifications
 
-Use the config flow and options flow for all user-editable inputs such as room
-sensors, comfort temperature, notification target entities, quiet hours, and
-outdoor-data overrides.
+See [notifications](notifications.md) for the delivery rules.
 
-When window contacts are configured, VentWise aggregates them per room: the
-room is open when any contact is open and closed only when every contact is
-closed. Selected contacts can be inverted independently. It suppresses an
-open or brief-ventilation recommendation for an already open room and a close
-recommendation for an already closed room. Mixed or unavailable contact
-evidence is exposed as `unknown` and cannot prove that a room is safe to open.
+## Translations
 
-When a current or near-term forecast hard-safety constraint blocks opening, a
-known-open window receives an urgent close recommendation. A closed window
-receives no opening recommendation. Forecast evidence fails closed when a
-configured weather safety source has no usable, fresh forecast.
+Native translations exist for `de`, `en`, `es`, `fr`, `it`, `ru` and
+`zh-Hans`, covering the config and options flows, entities, states and
+notification text. English is the fallback. Entity names are resolved when an
+entity is first registered; after changing the server language, reload or
+recreate the entities to refresh stored names.
+Run `python scripts/check_localization.py --strict` after touching any
+user-facing string.
 
-## Storage
+## Core / integration boundary
 
-Store configuration in the integration config entry.
+| Core (`ventwise_core`) | Integration |
+|---|---|
+| State, evidence, safety, comfort, stabilizer | Config flow, entities, units, scheduling |
+| Pure, deterministic, no I/O | Home Assistant APIs, storage, notifications |
 
-Store runtime markers in the same entry so cooldown and last-action state
-survive restarts.
-
-Do not require the user to edit YAML for normal operation.
-
-## Core vs Integration Boundary
-
-- Core engine: scoring and recommendation decisions.
-- Integration layer: Home Assistant entities, storage, UI, and scheduling.
+The integration contains no decision logic. See the
+[architecture](ARCHITECTURE.md).

@@ -1,237 +1,136 @@
 # Docker Test Lab
 
-Il Docker Test Lab è un'istanza locale e isolata di Home Assistant pensata per
-provare VentWise manualmente, senza sensori, dispositivi o automazioni reali.
-Usa sempre lo ZIP prodotto dal checkout corrente: ciò che si prova nel Lab è
-quindi lo stesso contenuto distribuibile agli utenti, non una cartella dei
-sorgenti montata in Docker.
+The Docker Test Lab is a local, isolated Home Assistant for trying VentWise by
+hand, with no real sensors, devices or automations. It always installs the ZIP
+built from the current checkout, so what you test is what users would install.
 
 > [!IMPORTANT]
-> Il Lab non legge né modifica il profilo del tuo Home Assistant reale. Il suo
-> profilo è separato e persistente sul computer locale. Un `reset` elimina solo
-> quel profilo di prova.
+> The Lab never reads or changes your real Home Assistant profile. It has its own
+> persistent profile on the local machine; `reset` deletes only that profile.
 
-## Prerequisiti
+> [!WARNING]
+> **Known gap in v0.20.0-beta.1.** The Lab provisioning and the headless
+> dashboard check (`scripts/ha-local-docker-test.py`,
+> `scripts/ha-headless-dashboard-test.py`) have not yet been updated for the
+> event-driven engine. They still reference removed entities such as
+> `sensor.camera_test_core_recommendation` and the `core_engine_room` entry, and
+> lack presets for `airing_complete` and forecast safety. Treat their results as
+> unreliable until they are aligned. The automated layers in
+> [Testing](testing.md) are the release gate.
 
-- Docker Desktop avviato e funzionante;
-- Python disponibile nel terminale;
-- un checkout del repository VentWise.
+## Prerequisites
 
-Da PowerShell, nella root del repository:
+- Docker Desktop (or Docker Engine) running: check with `docker info`;
+- Python in the terminal;
+- a checkout of the repository.
 
 ```powershell
-docker info
 python scripts/ha-local-docker-test.py up
 ```
 
-Al primo avvio Docker scarica l'immagine di Home Assistant se non è già
-presente, crea il pacchetto `ventwise-lab.zip`, installa l'integrazione nel
-profilo del Lab (incluso il core standalone vendorizzato) e avvia Home
-Assistant su [http://localhost:8123](http://localhost:8123).
+The first start pulls the Home Assistant image if needed, builds
+`ventwise-lab.zip`, installs it in the Lab profile (with the vendored core) and
+starts Home Assistant at <http://localhost:8123>. The Lab server language is set
+before VentWise entities are created, because Home Assistant stores the
+translated entity name at first registration; after changing the language use
+`reset` then `up`.
 
-Il profilo del Lab configura il server Home Assistant in italiano prima di
-creare le entità VentWise. Questo è importante perché Home Assistant
-memorizza il nome tradotto dell'entità quando viene registrata per la prima
-volta. Dopo aver cambiato la lingua del server, usa `reset` e `up` per
-ricreare le entità con i nomi nella nuova lingua.
+## First sign-in
 
-## Primo accesso
+A new profile has no users. Open the URL, complete onboarding and create a local
+user. The profile persists across `down` and `restart`.
 
-Un profilo appena creato non ha utenti registrati. Apri
-[http://localhost:8123](http://localhost:8123) e completa l'onboarding di
-Home Assistant creando un utente locale dedicato al Lab.
+## Headless dashboard checks
 
-Poi apri dalla barra laterale **VentWise Test Lab**. VentWise è già configurato
-con due pagine e due istanze:
-
-- **VentWise Core Lab**: una sola stanza, senza finestre e senza delivery;
-  mostra esclusivamente il risultato del motore deterministico.
-- **VentWise Test Lab**: Camera e Soggiorno, contatti finestra, notifiche,
-  quiet hours, cooldown e stabilità.
-
-### Headless Chrome authentication
-
-Headless dashboard checks must use a dedicated Chrome profile, never a personal
-browser profile. Bootstrap it once with:
+Headless checks must use a dedicated Chrome profile, never a personal one.
+Bootstrap it once, complete the local Home Assistant login manually in the
+opened browser, close the window, then verify the session before every check:
 
 ```powershell
 python scripts/ha-headless-browser.py bootstrap
-```
-
-Complete the local Home Assistant login manually in the opened browser, close
-that window, and verify the session before every headless check:
-
-```powershell
 python scripts/ha-headless-browser.py check
 ```
 
 The profile is stored outside the repository under
-`%LOCALAPPDATA%\\VentWise-HA-Headless-Chrome`. The helper never stores or logs
+`%LOCALAPPDATA%\VentWise-HA-Headless-Chrome`; the helper never stores or logs
 credentials and exits non-zero if the Lab redirects to the authorization page.
-Use `VENTWISE_HEADLESS_PROFILE` only when an equivalent dedicated profile is
-stored outside the repository.
+Use `VENTWISE_HEADLESS_PROFILE` only for an equivalent dedicated profile outside
+the repository. If `check` reports the profile in use, close the dedicated
+Chrome window completely and retry.
 
-If `check` reports that the profile is still in use, close the dedicated Chrome
-window completely and retry. Chrome must not have a background process holding
-the profile lock while the headless check runs.
+## What the Lab provides
 
-## Uso rapido
+Adjustable helpers and a ready-made two-room VentWise entry:
 
-La dashboard contiene tutto ciò che serve per una prova immediata:
+- indoor temperature, humidity and CO₂ helpers for a bedroom and a living room;
+- outdoor temperature, humidity and wind helpers, and a weather-condition
+  selector (`sunny`, `rainy`, `thunderstorm`);
+- `weather.ventwise_test_weather`, which reads the outdoor helpers;
+- window contacts: one in the living room and two in the bedroom, as helpers
+  with derived binary sensors;
+- the **VentWise Test Lab** dashboard with presets, window toggles, controls and
+  per-room result cards, and a **VentWise Units Lab** entry that feeds Kelvin,
+  ratio and km/h sources to check unit conversion.
 
-1. Modifica temperatura, umidità, CO₂, meteo o vento nei dati simulati.
-2. Usa i toggle delle finestre per simulare i contatti aperto/chiuso.
-3. Premi **Ricevi consiglio ora**.
-4. Leggi raccomandazione, punteggio, motivazione, stato aggregato delle
-   finestre e flag di raccomandazione attiva per ogni stanza.
+Use the **Receive recommendation now** button after changing helpers to get an
+immediate persistent notification with the current result.
 
-Una richiesta manuale crea sempre una notifica persistente con il risultato
-attuale: è una risposta esplicita al pulsante, non un invio automatico. Prima
-del calcolo VentWise attende gli aggiornamenti di stato HA pendenti, quindi un
-contatto appena aperto viene considerato anche se premi subito il pulsante.
+### Scenarios worth running by hand
 
-I controlli VentWise consentono inoltre di abilitare/disabilitare integrazione,
-notifiche, comfort automatico e fascia silenziosa, senza riconfigurare il Lab.
+| Scenario | Expected |
+|---|---|
+| Bedroom warmer than outside, windows closed | An opening or ventilation advice. |
+| Then open one bedroom contact | The room becomes `open` after about 5 s; no new opening advice; an `advised` airing session starts if the advice was open or ventilate. |
+| Leave a ventilation window open for 10 minutes | Advice becomes `close` (`airing_complete`). |
+| Toggle a contact quickly | The window state follows real transitions only; a flip that reverts within 5 s is ignored. |
+| Both bedroom contacts open, close one | The room stays `open` until every contact is closed. |
+| Thunderstorm or strong wind with a window open | Immediate urgent close, regardless of hysteresis. |
+| Make a sensor unavailable | *Data health* turns `degraded` and the room's advice falls back towards `none`. |
 
-La pagina **VentWise Core Lab** usa gli stessi preset ma mostra solo il
-risultato della config entry core. Confronta `sensor.core_engine_room_*` con
-`sensor.camera_test_*` nella pagina completa per verificare che l'azione core
-non venga modificata dalla delivery HA.
+## Commands
 
-### Headless result interpretation
+| Command | Effect |
+|---|---|
+| `python scripts/ha-local-docker-test.py up` | Build the ZIP from the checkout, install it and start the Lab. |
+| `... restart` | Rebuild and reinstall the ZIP, recreate the container, keep the profile. |
+| `... down` | Stop and remove the container; keep profile, user and data. |
+| `... logs` | Stream the container log; stop with `Ctrl+C`. |
+| `... reset` | Stop the Lab and delete its local profile, user and data. |
 
-The authenticated headless harness compares the authoritative
-`sensor.camera_test_core_recommendation` state. The delivery sensor may remain
-`none` because stability, cooldown, quiet-hours, or notification availability
-filters affect delivery only. The `Open recommendation` and `Humidity exchange`
-presets may therefore produce either `open` or `ventilate` in the core result;
-the CO2 threshold preset is inclusive, so `1000 ppm` produces `ventilate`.
+Use another port or image with `up --port 8124` or
+`up --image ghcr.io/home-assistant/home-assistant:stable`.
 
-### Scenario finestre consigliato
+## After changing code
 
-1. Lascia chiusi tutti i contatti.
-2. Imposta la Camera più calda dell'esterno.
-3. Premi **Ricevi consiglio ora**: dovrebbe comparire un consiglio di apertura.
-4. Apri il contatto sinistro o destro della Camera.
-5. Premi di nuovo il pulsante: VentWise non deve suggerire di riaprire una
-   finestra già aperta.
+Run `restart`. It rebuilds `ventwise-lab.zip`, replaces only
+`custom_components/ventwise` in the Lab profile, checks that the installed
+version matches the ZIP, and keeps the profile and user. Use `reset` then `up`
+to test a first installation, a config-entry migration or new entity IDs. If the
+log says the Lab entry is newer than the integration supports, the profile holds
+data from an incompatible baseline: `reset`, then `up`.
 
-La Camera ha due contatti: l'apertura di uno qualunque produce lo stato
-aggregato `open`.
+## Entity IDs
 
-## v0.18 preset buttons
+IDs are deterministic and English; only labels follow the language. Examples:
+`button.ventwise_test_lab_request_recommendation`,
+`sensor.camera_test_recommendation`, `sensor.camera_test_window_state`,
+`sensor.camera_test_airing`.
 
-The dashboard includes preset buttons. Select a preset, press **Receive
-recommendation now**, and inspect the room result cards. The presets are
-deterministic and use these values:
+## Where the data lives
 
-| Preset | Main values | Expected check |
-| --- | --- | --- |
-| Reset neutral | Room 22 °C / 50% RH / 700 ppm; outside 22 °C / 50% RH / 2 m/s; sunny; windows closed | Neutral baseline |
-| Open recommendation | Bedroom 28 °C / 55% RH; outside 18 °C / 45% RH / 2 m/s; sunny; windows closed | Opening advice for the bedroom |
-| Humidity exchange | Rooms 24 °C / 75% RH; outside 20 °C / 35% RH / 2 m/s; sunny; windows closed | Moisture-exchange influence |
-| CO2 influence | Bedroom 23 °C / 50% RH / 1800 ppm; outside 22 °C / 45% RH / 2 m/s; sunny | Bounded CO₂ influence |
-| Weather block | Bedroom 28 °C; outside 18 °C / 2 m/s; lightning-rainy; windows closed | No opening advice under severe weather |
-| Wind block | Bedroom 28 °C; outside 18 °C / 15 m/s; sunny; windows closed | No opening advice under high wind |
-| Gust block | Bedroom 28 °C; outside 18 °C / 2 m/s with 15 m/s gust; sunny | Gust threshold uses the restrictive value |
-| Urgent close | Bedroom 23 °C; outside 5 °C / 15 m/s; lightning-rainy; left bedroom window open | Urgent close advice is not suppressed |
-| Multi-room split | Bedroom 28 °C, living room 18 °C; outside 22 °C / 2 m/s; sunny; windows closed | Independent room recommendations |
-| Close recommendation | Bedroom 20 °C; outside 30 °C; bedroom window open | Closing advice when indoor air is better |
-| Ventilate recommendation | Bedroom 25 °C; outside 18 °C | Brief ventilation action |
-| Winter symmetry | Bedroom 16 °C; outside 22 °C | Winter-side comfort symmetry |
-| Marginal benefit | Bedroom 22.3 °C; outside 22 °C | No meaningful recommendation |
-| CO₂ threshold | Bedroom CO₂ 1000 ppm | Threshold boundary |
-| Window already open | Open scenario plus one bedroom contact open | No repeated opening advice |
-| Multiple contacts | Open scenario plus both bedroom contacts open | Deterministic aggregate window state |
-| Forecast safety | Safe current weather with a near-term dangerous forecast | No opening advice; close a known-open window urgently |
+`%LOCALAPPDATA%\VentWise-HA-Test` on Windows, `~/.ventwise-ha-test` elsewhere.
+Never edit `.storage` by hand; use the commands above or the Home Assistant UI.
 
-The buttons only change the isolated Lab helpers. They do not control real
-devices or the user's Home Assistant instance. The **Reset neutral** preset is
-safe to use between scenarios.
+## Troubleshooting
 
-The **Delivery filter checks** card explains how to test quiet hours,
-stability, cooldown, duplicate suppression, and unavailable notification
-channels. These checks must change only notification delivery; the raw
-`core_result` card must remain unchanged.
+| Problem | Fix |
+|---|---|
+| Docker does not start | Start Docker Desktop; check `docker info`. |
+| Port 8123 is busy | `up --port 8124`. |
+| Changes are not visible | Run `restart`. |
+| `Entity not found` after ID changes | `reset`, `up`, redo onboarding. |
+| The Lab does not finish starting | Read `... logs`. |
 
-## Comandi
-
-| Comando | Effetto |
-| --- | --- |
-| `python scripts/ha-local-docker-test.py up` | Genera lo ZIP dal checkout corrente, lo installa e avvia il Lab. |
-| `python scripts/ha-local-docker-test.py restart` | Ricostruisce e reinstalla lo ZIP, poi ricrea il container preservando il profilo. |
-| `python scripts/ha-local-docker-test.py down` | Ferma e rimuove il container, ma conserva profilo, utente e dati. |
-| `python scripts/ha-local-docker-test.py logs` | Mostra i log live del container; interrompi con `Ctrl+C`. |
-| `python scripts/ha-local-docker-test.py reset` | Ferma il Lab ed elimina il suo profilo locale, compresi utente e dati. |
-
-Per usare una porta o un'immagine differenti:
-
-```powershell
-python scripts/ha-local-docker-test.py up --port 8124
-python scripts/ha-local-docker-test.py up --image ghcr.io/home-assistant/home-assistant:stable
-```
-
-## Aggiornare il Lab dopo modifiche al codice
-
-Non è necessario costruire a mano un'immagine Docker. Dopo ogni modifica al
-codice di VentWise esegui:
-
-```powershell
-python scripts/ha-local-docker-test.py restart
-```
-
-Il runner rigenera `ventwise-lab.zip` dal checkout, sostituisce esclusivamente
-`custom_components/ventwise` nel profilo del Lab, incluso il package runtime
-incluso nel pacchetto release sotto `ventwise_core/`. Controlla inoltre che
-la versione installata corrisponda al manifest del pacchetto. Il profilo e
-l'utente restano invariati.
-
-Usa invece `reset` seguito da `up` quando devi verificare una prima installazione,
-una migrazione di config entry oppure nuovi ID delle entità. Il reset è
-distruttivo per il solo Lab; rifai l'onboarding dell'utente locale dopo l'avvio.
-
-Se i log riportano che la config entry del Lab ha una versione maggiore di
-quella supportata dall'integrazione, il profilo contiene dati di una vecchia
-baseline incompatibile. Esegui `reset` seguito da `up`; non modificare il
-profilo `.storage` manualmente.
-
-## Entità e stabilità degli ID
-
-Le entità VentWise hanno ID tecnici deterministici e inglesi; la lingua cambia
-solo le etichette visibili. Nel Lab, alcuni esempi sono:
-
-- `button.ventwise_test_lab_request_recommendation`
-- `switch.ventwise_test_lab_master_enable`
-- `sensor.camera_test_recommendation`
-- `sensor.living_room_recommendation`
-- `binary_sensor.camera_test_active`
-
-Questo permette di creare dashboard e automazioni di test senza dipendere dalla
-lingua dell'interfaccia.
-
-## Dove sono i dati
-
-Su Windows il profilo è in `%LOCALAPPDATA%\VentWise-HA-Test`; su macOS e Linux
-è in `~/.ventwise-ha-test`. Contiene il profilo Home Assistant e gli artefatti
-del Lab, ma non viene incluso nel repository.
-
-Non modificare manualmente `.storage` nel profilo: usa i comandi sopra oppure
-l'interfaccia di Home Assistant. Il runner gestisce packaging e installazione
-dell'integrazione in modo ripetibile.
-
-## Problemi comuni
-
-| Problema | Soluzione |
-| --- | --- |
-| Docker non parte | Avvia Docker Desktop e verifica con `docker info`. |
-| La porta 8123 è occupata | Avvia con `--port 8124` e apri `http://localhost:8124`. |
-| Modifiche non visibili | Esegui `restart`; il runner ricrea sempre lo ZIP. |
-| `Entity not found` dopo modifiche agli ID | Esegui `reset`, poi `up`, e completa di nuovo l'onboarding. |
-| Il Lab non completa l'avvio | Leggi `python scripts/ha-local-docker-test.py logs`. |
-
-## Docker Lab e CI
-
-Il Lab è per verifiche manuali e visuali. Non sostituisce la CI: i test unitari
-e di integrazione Home Assistant devono passare prima di una release. Consulta
-[Testing](testing.md) per la matrice automatizzata e
-[Development workflow](development.md) per il flusso di sviluppo.
+The Lab is for manual, visual checks. It does not replace CI; the unit,
+integration and system layers must pass before a release (see [Testing](testing.md)
+and the [development workflow](development.md)).

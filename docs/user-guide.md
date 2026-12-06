@@ -110,8 +110,10 @@ sensor. The same rule applies to optional humidity and window-contact entities.
 
 VentWise exposes its recommendation and supporting measurements through Home
 Assistant entities. Check the recommendation before opening or closing a
-window. A recommendation can be delayed by the configured stability period,
-quiet hours, cooldown, missing data, or a disabled room.
+window. A notification can be delayed by the configured stability period, quiet hours
+or cooldown; the recommendation entity itself is not delayed by them. Missing or
+stale data, an unknown window state, or a disabled room can leave the
+recommendation at `none`; the **Data health** entity explains why.
 
 Each room device also includes the shared outdoor context. Alongside the
 measured temperature and humidity, VentWise exposes calculated absolute
@@ -126,9 +128,10 @@ can recommend **brief ventilation** instead of leaving a window open. In that
 case, air the room for about 10 minutes, close the window, and check the sensor
 again. The duration is a conservative reminder rather than a calculation of
 your home's heat-transfer rate; VentWise does not control or verify the window.
-Its comfort score also treats temperatures below 18 °C and above 26 °C as
-health-relevant conditions, even if a personal comfort target is outside that
-range.
+When you open a window after a brief-ventilation recommendation, VentWise
+notices (from your window contacts) and starts a timer; when the ten minutes are
+over and the window is still open it tells you to close it. The automatic
+comfort target is kept between 18 °C and 26 °C.
 
 Use **Configure** on the integration to change settings through separate
 **Comfort settings**, **Notifications**, **Outdoor overrides**, and **Rooms**

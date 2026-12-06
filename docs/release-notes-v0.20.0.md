@@ -23,6 +23,8 @@ Breaking rebuild of the decision engine as an event-driven state model. See
 - New entities: per-room `airing`, global `data_health`.
 - `soft_outdoor_threshold_c` is unused.
 - Python API of `ventwise_core` is replaced (`Engine`, `HomeState`, events).
+- Documentation rewritten around the new model; the DDP-era documents and
+  older release notes were removed.
 
 ## Verification
 
