@@ -2,7 +2,7 @@
 
 import pytest
 
-from ventwise_core import (
+from ventwise_core.calculations.psychrometrics import (
     DEFAULT_PRESSURE_HPA,
     absolute_humidity_g_m3,
     humidity_ratio_g_kg,

@@ -25,11 +25,11 @@ def test_release_package_embeds_the_standalone_core_at_the_integration_root(tmp_
         names = set(archive.namelist())
         assert "ventwise_core/__init__.py" in names
         assert "ventwise_core/__main__.py" in names
-        assert "ventwise_core/engine/decision_engine.py" in names
-        assert "ventwise_core/serialization/json_codec.py" in names
-        assert "decision.py" not in names
+        for module in ("engine", "reducer", "policy", "safety", "stabilizer", "comfort", "persistence"):
+            assert f"ventwise_core/{module}.py" in names
+        assert "ventwise_core/calculations/psychrometrics.py" in names
+        assert "ventwise_core/engine/decision_engine.py" not in names
         assert "custom_components/ventwise/ventwise_core/decision.py" not in names
-        assert "ventwise_core/engine/decision_engine.py" in names
         assert "ModuleNotFoundError" not in archive.read("ventwise_core/__init__.py").decode()
 
 
@@ -52,8 +52,8 @@ def test_release_package_core_runs_without_the_repository_on_pythonpath(tmp_path
     integration = extracted
     scenario = integration / "scenario.json"
     scenario.write_text(
-        '{"evaluated_at":"2026-11-17T12:00:00+00:00",'
-        '"rooms":[],"outdoor":{"temperature_c":null,"humidity_percent":null}}',
+        '{"config":{"rooms":[{"room_id":"r1","name":"Living"}]},'
+        '"steps":[{"at":"2026-12-06T12:00:00+00:00","events":[]}]}',
         encoding="utf-8",
     )
     result = subprocess.run(
@@ -65,4 +65,4 @@ def test_release_package_core_runs_without_the_repository_on_pythonpath(tmp_path
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert '"schema_version":"ventwise.engine.v3"' in result.stdout
+    assert '"opening":"unknown"' in result.stdout
