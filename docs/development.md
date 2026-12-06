@@ -20,15 +20,17 @@ python -m pip install -e ".[dev]"
 
 ## Agent Instructions
 
-`AGENTS.md` is the public, versioned guide for repository contributors and
+`CLAUDE.md` is the public, versioned guide for repository contributors and
 coding agents. It contains only reproducible project rules and must not contain
 secrets, personal paths, private endpoints, or machine-specific instructions.
+It requires the documentation to be kept up to date with every change.
 
-For owner- or machine-specific guidance, create `AGENTS.local.md` at the
-repository root. This file is ignored by Git and is loaded only when present;
-it is optional and must never be required to build, test, or contribute to the
-project. Keep credentials in environment variables or a local secret store,
-not in either instructions file.
+For owner- or machine-specific guidance, create `CLAUDE.local.md` at the
+repository root. It is ignored by Git, optional, and must never be required to
+build, test, or contribute to the project. The local `.claude/` directory
+(skills, subagents, permissions) is ignored as well. Keep credentials in
+environment variables or a local secret store, never in either instructions
+file.
 
 ## Common Commands
 
