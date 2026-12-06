@@ -48,6 +48,8 @@ markers = [
   "unit: pure, dependency-free logic tests",
   "integration: Home Assistant integration tests",
   "system: end-to-end Home Assistant user journeys",
+  "translations: catalogs and flow-walk translation checks",
+  "ui: real Home Assistant frontend checks driven by a browser",
 ]
 filterwarnings = [
   "error::DeprecationWarning",

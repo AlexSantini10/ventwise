@@ -1,0 +1,4 @@
+# Dependencies of the real-frontend UI test image (Dockerfile.ui).
+pytest==9.0.3
+pytest-xdist==3.8.0
+playwright==1.65.3

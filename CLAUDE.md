@@ -13,17 +13,25 @@ open, briefly ventilate or close a window. It never actuates devices.
   no Home Assistant imports.
 - `custom_components/ventwise/` — Home Assistant adapter. Contains no decision
   logic; it maps states to engine events and publishes results.
-- `tests/unit`, `tests/integration`, `tests/system` — test layers.
+- `tests/unit`, `tests/integration`, `tests/system`, `tests/translations`, `tests/ui` — test layers.
 - `docs/` — documentation. Start at `docs/INDEX.md`.
 
 Dependencies flow one way: the adapter imports the core, never the reverse.
 
 ## Commands
 
-- Full suite (Docker, pinned versions, same as CI): `python scripts/run_tests.py`
-- One layer: `python scripts/run_tests.py --layer unit|integration|system`
+- Full suite, unattended and parallel (Docker, pinned versions, includes the
+  real-frontend UI layer): `python scripts/run_tests.py`
+- Quickest feedback: `python scripts/run_tests.py --fast` (no coverage) and
+  `--skip-ui` (no browser layer); results and logs in `.test-artifacts/`
+- One layer: `python scripts/run_tests.py --layer unit|integration|system|translations|ui`
 - Localization: `python scripts/check_localization.py --strict`
 - Release package: `python scripts/build_release_package.py`
+
+- Visual UI review (screenshots of every flow screen in all languages, for a
+  human or Claude to inspect; not a gate): `python scripts/run_ui_tests.py review`.
+  After significant UI work (flows, menus, translations, entity names), propose
+  running it to the owner and review the sheets in `.test-artifacts/ui-review/`.
 
 Integration and system tests must run through the Docker runner; a host-Python
 run is not equivalent validation. No linter or type checker is configured.

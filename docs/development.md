@@ -47,13 +47,19 @@ python3 scripts/run_tests.py
 ```
 
 The command needs Docker Desktop (Windows) or Docker Engine with Compose
-(Linux/macOS). It builds the pinned Python 3.14.2 image, mounts the checkout
-read-only, and runs each layer in a disposable Linux container. Reports are
-written under the ignored `.test-artifacts/` directory. Use a layer for fast
-feedback or forward pytest options after `--`:
+(Linux/macOS) and no manual step. It builds the pinned Python 3.14.2 image,
+mounts the checkout read-only, and runs the unit, integration, system and
+translation layers in one disposable Linux container with pytest-xdist, while
+the UI layer runs beside it against one pinned Home Assistant container per
+language and a Playwright browser container. Reports are written under the
+ignored `.test-artifacts/` directory. Use options for faster feedback or forward
+pytest options after `--`:
 
 ```powershell
+python scripts/run_tests.py --fast
+python scripts/run_tests.py --skip-ui
 python scripts/run_tests.py --layer unit
+python scripts/run_tests.py --layer translations
 python scripts/run_tests.py --layer integration -- -k notification
 ```
 
@@ -62,20 +68,24 @@ integration/system tests and tests requiring the pinned CI dependencies, must
 be run through this Docker workflow. Do not treat a host-Python run as
 equivalent validation; use the disposable Linux container used by CI.
 
-The complete run writes `junit-unit.xml`, `junit-integration.xml`, and
-`junit-system.xml`, together with aggregated `coverage.xml`, `htmlcov/`, and
-`timing.json`. A failing layer does not prevent the remaining layers or
-diagnostics from being collected; the command still exits non-zero.
+The run writes one `junit-*.xml` per job, aggregated `coverage.xml`, `htmlcov/`
+and `timing.json`, and `logs/<job>.log` for every job. A failing layer does not
+prevent the others from finishing; the command still exits non-zero and prints
+the tail of each failing log. The UI layer needs a one-time build of
+`Dockerfile.ui` (about 2 GB) and the Home Assistant image pinned in
+`scripts/run_ui_tests.py`, which must equal `homeassistant` in
+`requirements-test.txt`; a unit test enforces this.
 
 GitHub Actions builds the same Docker image with a persistent BuildKit cache,
-then invokes `python scripts/run_tests.py` with that pre-built image. Local
+then invokes `python scripts/run_tests.py --skip-ui` with that pre-built image.
+The UI layer stays local until its measured cost in CI is small enough to be a
+gate for every push; revisit that with `timing.json` from a CI run. Local
 Docker's normal image cache provides the equivalent dependency reuse.
 
 On Windows, if Docker is unavailable or the daemon is stopped, start Docker
-Desktop and retry. If a layer fails, inspect its JUnit file and the pytest
-output in the terminal; run the affected layer directly with
-`--layer unit`, `--layer integration`, or `--layer system` before rerunning the
-complete suite.
+Desktop and retry. If a layer fails, read `.test-artifacts/logs/<job>.log` and
+the JUnit file; run the affected layer directly (`--layer unit`, `integration`,
+`system`, `translations` or `ui`) before rerunning the complete suite.
 
 It is independent of the [Docker Test Lab](docker-test-lab.md), which remains
 the packaged local Home Assistant environment for manual testing without
@@ -91,7 +101,7 @@ physical hardware.
 - `custom_components/ventwise/configuration/` for shared config and options-flow logic
 - `custom_components/ventwise/entities/` for shared entity behavior
 - `custom_components/ventwise/` root for Home Assistant discovery entry points and platforms
-- `tests/unit/`, `tests/integration/`, and `tests/system/` for focused test layers
+- `tests/unit/`, `tests/integration/`, `tests/system/`, `tests/translations/`, and `tests/ui/` for focused test layers
 - `docs/` for architecture, the decision model and project documentation (start at [INDEX](INDEX.md))
 
 Keep only Home Assistant discovery entry points and platform modules at the

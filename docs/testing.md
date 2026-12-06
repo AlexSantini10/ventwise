@@ -8,8 +8,10 @@ It evolves with both.
 | Layer | Path | Runs | Proves |
 |---|---|---|---|
 | Unit | `tests/unit/` | Locally or in Docker | The pure engine (`test_state_engine.py` with `engine_harness.py`), source mapping, forecast parsing, delivery policy, engine configuration, the replay CLI, psychrometrics, units, packaging and runners. |
-| Integration | `tests/integration/` | Docker only | Config and options flows, migration, entities and units, the coordinator with real Home Assistant state events, notifications, translations. |
+| Integration | `tests/integration/` | Docker only | Config and options flows, migration, entities and units, the coordinator with real Home Assistant state events, notifications. |
 | System | `tests/system/` | Docker only | End-to-end journeys from submitted setup data to advice. |
+| Translations | `tests/translations/` | Docker only | Catalog parity and placeholders, the UI field contract, and a walk of every real config and options flow screen (steps, menus, errors, aborts) against all seven locales. Also runs `scripts/check_localization.py --strict`. |
+| UI | `tests/ui/` | Docker only | The real Home Assistant frontend in a browser: one pinned, onboarded Home Assistant per language renders the setup flow and every options menu and screen with the catalog's text and no raw translation identifier. |
 
 Every behaviour change needs a focused regression in the narrowest layer that
 proves it. Use integration or system tests when Home Assistant state delivery or
@@ -53,8 +55,8 @@ installed in CI.
 
 ## Local Workflow
 
-Run the complete local/CI-equivalent suite through Docker Desktop or Docker
-Engine:
+One command runs everything, needs no manual step and no credentials, and runs
+the layers concurrently. It needs Docker Desktop or Docker Engine:
 
 ```powershell
 python scripts/run_tests.py
@@ -64,31 +66,88 @@ python scripts/run_tests.py
 python3 scripts/run_tests.py
 ```
 
-It uses the Python, Home Assistant and test dependency versions pinned in
-`requirements-test.txt`; no project Python packages are installed on the host.
-The checkout is mounted read-only, the container is removed after every run,
-and per-layer JUnit, XML/HTML coverage, and timing reports are saved under
-`.test-artifacts/`. Select a layer or pass pytest flags after `--`:
+What it does, unattended:
+
+1. builds the pinned test image (cached after the first run);
+2. starts, at the same time, one container running the unit, integration,
+   system and translation layers in a single shared pytest-xdist pool sized to
+   the CPUs, and the UI layer;
+3. for the UI layer, pulls the pinned Home Assistant image, installs the
+   **release package** (not the source tree) into a throw-away profile per
+   language, onboards each instance over HTTP, and drives Chromium through
+   Playwright. The owner account and tokens live only in memory;
+4. merges coverage, prints one table (tests, failures, skips per layer) with
+   the tail of the log of any failing job, and always removes containers,
+   networks and profiles.
+
+Options:
+
+```powershell
+python scripts/run_tests.py --fast                      # no coverage: quickest feedback
+python scripts/run_tests.py --skip-ui                   # everything except the browser layer
+python scripts/run_tests.py --layer unit                # one layer
+python scripts/run_tests.py --layer integration -- -k config_flow
+$env:VENTWISE_UI_LANGUAGES = "it,en"                    # UI layer for some languages only
+python scripts/run_ui_tests.py                          # UI layer on its own
+```
+
+The checkout is mounted read-only. Reports are written under `.test-artifacts/`:
+`junit-*.xml`, `coverage.xml`, `htmlcov/`, `timing.json` and one `logs/<job>.log`
+per job; start there when a layer fails. A failing job never stops the others
+and the command exits non-zero. Coverage is a diagnostic report, not a
+percentage gate.
+
+Reference timings on a 4-CPU machine, warm caches: about 25 s for everything
+except the UI layer with `--fast`, about 50 s with coverage, and about 2 minutes
+for the complete run including the UI layer (Home Assistant boot is about
+35 s of that, in parallel for all seven languages). The first run also builds
+the images once (about 2 minutes).
 
 Tests that cannot run reliably on Windows must be executed through this Docker
 workflow. In particular, Home Assistant integration/system tests and checks
 that depend on the pinned CI environment must not be validated only with the
 host Python interpreter.
 
+CI runs the same runner for the unit, integration, system and translation
+layers and publishes `timing.json`. The UI layer needs the browser image and
+about two more minutes, so it is run locally; see `docs/development.md` for the
+CI policy. Hassfest, HACS and package validation remain separate CI-only gates.
+Home Assistant tests create states in memory and require no physical sensors;
+the UI layer uses only template entities.
+
+### Visual review of the UI
+
+The UI tests compare text; they cannot see a clipped label, an overlapped
+button or an English word inside another language. For that,
+
 ```powershell
-python scripts/run_tests.py --layer unit
-python scripts/run_tests.py --layer integration -- -k config_flow
+python scripts/run_ui_tests.py review
 ```
 
-CI invokes the same command for unit, integration and system tests. The
-complete run executes the layers sequentially in that order, writes one JUnit
-file per layer, and records per-layer plus total duration in `timing.json`. The
-first failing layer determines the non-zero test exit status, while later
-layers still run to preserve actionable diagnostics. Coverage is published as
-a diagnostic report, not a percentage gate. Hassfest, HACS and package
-validation remain separate CI-only gates. Home Assistant tests create states
-in memory and require no physical sensors or an installed Home Assistant
-profile.
+starts the same throw-away Home Assistant per language, walks every setup and
+options screen, and writes `.test-artifacts/ui-review/<language>/<screen>.png`
+plus the visible text (`.txt`) of each screen. `ui-review/sheets/<screen>.png`
+puts one screen in all languages side by side; `INDEX.md` lists them. It takes
+about two minutes, is not a pass/fail test and is not part of
+`run_tests.py` or CI. A reviewer (a person, or Claude reading the sheets)
+looks for clipped or overflowing text, untranslated or raw identifiers, covered
+controls and mis-rendered scripts, and reports findings. Run it after
+significant changes to flows, menus, translations or entity names.
+
+### Writing translation and UI tests
+
+- The language list lives in `scripts/check_localization.py`
+  (`REQUIRED_LOCALES`); the UI runner and its tests derive from it.
+- `tests/translations/flow_walker.py` drives the real flow managers and records
+  every screen; extend it, rather than a hand-written list, when a flow gains a
+  step or branch. Errors and abort reasons the code can raise are discovered
+  statically from the flow sources.
+- `tests/ui/dialog.py` reads the open flow dialog across shadow roots. Assert
+  against the catalog, never a hard-coded string, so a new language or wording
+  needs no UI-test change. A menu must list only the options the flow offers at
+  that point.
+- Typing into Home Assistant's entity picker before its search box has focus
+  triggers global shortcuts; use `pick_entity`.
 
 ## Manual testing
 

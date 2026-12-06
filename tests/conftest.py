@@ -18,7 +18,7 @@ def pytest_collection_modifyitems(items) -> None:
 
     for item in items:
         parts = item.path.parts
-        for layer in ("unit", "integration", "system"):
+        for layer in ("unit", "integration", "system", "translations", "ui"):
             if layer in parts:
                 item.add_marker(layer)
                 break

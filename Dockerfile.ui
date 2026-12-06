@@ -1,0 +1,19 @@
+# Browser image for the real-frontend UI tests. Versions are pinned so every
+# run, local or CI, drives the same Chromium against the same Home Assistant.
+FROM python:3.14.2-slim
+
+ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+WORKDIR /workspace
+
+COPY requirements-ui.txt ./
+# libatomic1 is needed by the Node driver bundled with Playwright.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 \
+    && python -m pip install --upgrade pip \
+    && python -m pip install -r requirements-ui.txt \
+    && python -m playwright install --with-deps chromium \
+    && rm -rf /var/lib/apt/lists/*
