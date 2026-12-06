@@ -121,6 +121,8 @@ def test_ensure_config_provisions_the_complete_manual_lab(tmp_path: Path) -> Non
     assert "option: lightning-rainy" in scripts
     assert scripts.count("service: script.ventwise_test_reset") == 13
     assert "ventwise_test_advised_airing:" in scripts
+    reset_script = scripts.split("ventwise_test_reset:", 1)[1].split("ventwise_test_open_recommendation:", 1)[0]
+    assert "homeassistant.reload_config_entry" in reset_script
     assert "delay:" in scripts
     assert "homeassistant.reload_config_entry" in scripts
     assert "option: lightning-rainy" in scripts.split("ventwise_test_forecast_safety:", 1)[1]

@@ -179,6 +179,21 @@ SCRIPTS_YAML = """ventwise_test_reset:
   alias: VentWise Lab - Reset neutral
   mode: restart
   sequence:
+    # A forecast hazard is only re-read every 30 minutes; reload to drop it now.
+    - if:
+        - condition: not
+          conditions:
+            - condition: state
+              entity_id: input_select.ventwise_test_forecast_condition
+              state: sunny
+      then:
+        - service: input_select.select_option
+          target:
+            entity_id: input_select.ventwise_test_forecast_condition
+          data: {option: sunny}
+        - service: homeassistant.reload_config_entry
+          target:
+            entity_id: switch.ventwise_test_lab_master_enable
     - service: input_number.set_value
       target:
         entity_id: input_number.ventwise_test_bedroom_temperature
