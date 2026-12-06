@@ -108,10 +108,10 @@ workflow. In particular, Home Assistant integration/system tests and checks
 that depend on the pinned CI environment must not be validated only with the
 host Python interpreter.
 
-CI runs the same runner for the unit, integration, system and translation
-layers and publishes `timing.json`. The UI layer needs the browser image and
-about two more minutes, so it is run locally; see `docs/development.md` for the
-CI policy. Hassfest, HACS and package validation remain separate CI-only gates.
+CI runs the same runner (`--skip-ui`) for the unit, integration, system and
+translation layers and publishes `timing.json`. The UI layer is a separate CI
+job; see `docs/development.md` for when it runs. Hassfest, HACS and package
+validation remain separate CI-only gates and run in parallel with the tests.
 Home Assistant tests create states in memory and require no physical sensors;
 the UI layer uses only template entities.
 

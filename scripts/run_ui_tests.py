@@ -85,6 +85,8 @@ def _image_exists(image: str) -> bool:
 def ensure_images(*, build: bool = True) -> None:
     """Pull/build the pinned images once; later runs hit Docker's cache."""
 
+    # CI builds the browser image with a layer cache and sets this to skip it.
+    build = build and os.environ.get("VENTWISE_UI_SKIP_BUILD") != "1"
     jobs = []
     if not _image_exists(HA_IMAGE):
         jobs.append(lambda: _docker("pull", HA_IMAGE))

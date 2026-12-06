@@ -78,9 +78,16 @@ the tail of each failing log. The UI layer needs a one-time build of
 
 GitHub Actions builds the same Docker image with a persistent BuildKit cache,
 then invokes `python scripts/run_tests.py --skip-ui` with that pre-built image.
-The UI layer stays local until its measured cost in CI is small enough to be a
-gate for every push; revisit that with `timing.json` from a CI run. Local
-Docker's normal image cache provides the equivalent dependency reuse.
+Local Docker's normal image cache provides the equivalent dependency reuse.
+
+CI runs on pull requests and on pushes to `dev`, `main` and the `test` branch
+family only (ordinary branches are validated in their pull request, which
+avoids running everything twice). `hassfest`, `hacs`, `package` and the tests
+run in parallel. The `ui` job also runs in parallel and only on pull requests
+(or manually): always when the target is `main`, and for other targets only if
+the change touches the config or options flow, `strings.json`, translations,
+the UI tests or their runner and images, or the pinned Home Assistant version.
+Its browser image is cached between runs.
 
 On Windows, if Docker is unavailable or the daemon is stopped, start Docker
 Desktop and retry. If a layer fails, read `.test-artifacts/logs/<job>.log` and
