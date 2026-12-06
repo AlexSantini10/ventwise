@@ -497,15 +497,19 @@ ventwise_test_close_recommendation:
   mode: restart
   sequence:
     - service: script.ventwise_test_reset
+    # The window is already open (nobody advised it) when outdoor air turns bad.
+    # Changing the values first would advise a brief ventilation, which the
+    # opening would then follow and turn into an advised airing.
+    - service: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.ventwise_test_bedroom_window_left
+    - delay: "00:00:07"
     - service: input_number.set_value
       target: {entity_id: input_number.ventwise_test_bedroom_temperature}
       data: {value: 20}
     - service: input_number.set_value
       target: {entity_id: input_number.ventwise_test_outdoor_temperature}
       data: {value: 30}
-    - service: input_boolean.turn_on
-      target:
-        entity_id: input_boolean.ventwise_test_bedroom_window_left
 
 ventwise_test_ventilate:
   alias: VentWise Lab - Ventilate recommendation

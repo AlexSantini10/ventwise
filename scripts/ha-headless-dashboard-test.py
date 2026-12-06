@@ -46,7 +46,7 @@ class Preset(NamedTuple):
 PRESETS: dict[str, Preset] = {
     "open": Preset("script.ventwise_test_open_recommendation", ("open", "ventilate")),
     "ventilate": Preset("script.ventwise_test_ventilate", ("ventilate",)),
-    "close": Preset("script.ventwise_test_close_recommendation", ("close",), extra_wait=7),
+    "close": Preset("script.ventwise_test_close_recommendation", ("close",), extra_wait=9),
     "none": Preset("script.ventwise_test_marginal_benefit", ("none",)),
     "humidity": Preset("script.ventwise_test_humidity_exchange", ("open", "ventilate")),
     "co2": Preset("script.ventwise_test_co2", ("ventilate",)),

@@ -107,7 +107,7 @@ recommendation of *Camera test* (the headless check asserts them).
 | Weather / wind / gust block | Thunderstorm, 15 m/s wind or gust; windows closed | `none` (`window_closed`); *Data health* `hazard` |
 | Urgent close | Thunderstorm, strong wind, bedroom window open | `close`, urgency `safety` |
 | Multi-room split | Bedroom 28 °C, living room 18 °C, outside 22 °C | independent advice per room |
-| Close recommendation | Bedroom 20 °C, outside 30 °C, window open | `close` (`comfort_close`) |
+| Close recommendation | Window opened first (spontaneous airing), then bedroom 20 °C and outside 30 °C | `close` (`comfort_close`) |
 | Ventilate recommendation | Bedroom 25 °C, outside 18 °C | `ventilate` |
 | Winter symmetry | Bedroom 16 °C, outside 22 °C | `open` |
 | Marginal benefit | Bedroom 22.3 °C, outside 22 °C | `none` (`insufficient_benefit`) |
