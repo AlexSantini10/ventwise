@@ -696,3 +696,33 @@ async def test_notification_delivery_uses_the_real_ha_service_registry(
         "message": "Open the window",
         "entity_id": "notify.test_phone",
     }
+
+
+@pytest.mark.asyncio
+async def test_forecast_is_refreshed_by_the_heartbeat_even_when_weather_is_silent(
+    hass: HomeAssistant,
+    freezer,
+) -> None:
+    """A quiet weather entity must not let the forecast age out into 'unverified'."""
+
+    _seed_states(hass)
+    calls: list[object] = []
+
+    async def _counting_get_forecasts(call) -> dict[str, object]:
+        calls.append(call)
+        return {"weather.test_lab": {"forecast": [{
+            "datetime": (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat(),
+            "condition": "sunny",
+            "precipitation_probability": 0.0,
+        }]}}
+
+    hass.services.async_register(
+        "weather", "get_forecasts", _counting_get_forecasts, supports_response=SupportsResponse.OPTIONAL
+    )
+    await _setup_coordinator(hass, _options())
+    before = len(calls)
+    assert before >= 1
+
+    await _advance(hass, freezer, minutes=31)
+
+    assert len(calls) > before

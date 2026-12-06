@@ -207,6 +207,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
     @callback
     def _async_heartbeat(self, now: datetime) -> None:
         self._step([Tick(dt_util.utcnow())])
+        self._schedule_forecast_refresh()
 
     @callback
     def _async_deadline(self, now: datetime) -> None:
