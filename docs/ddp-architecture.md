@@ -1,5 +1,7 @@
 # DDP Architecture and Decision Pipeline
 
+> **Superseded in v0.20.0** by the event-driven state engine. See [ARCHITECTURE.md](ARCHITECTURE.md) and [ADR 0001](decisions/0001-event-driven-state-engine.md). Kept for history only.
+
 The Deterministic Decision Pipeline (DDP) is the active architecture for
 VentWise recommendations. The v0.18 foundation is implemented in the pure
 `DecisionEngine`, with Home Assistant adapters responsible for observation

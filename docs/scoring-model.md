@@ -1,5 +1,7 @@
 # Decision Objective
 
+> **Superseded in v0.20.0** by the event-driven state engine. See [ARCHITECTURE.md](ARCHITECTURE.md) and [ADR 0001](decisions/0001-event-driven-state-engine.md). Kept for history only.
+
 VentWise no longer uses the former standalone scoring engine. The active
 implementation is the pure `DecisionEngine`, documented in the [DDP
 architecture](ddp-architecture.md) and implemented under

@@ -1,5 +1,7 @@
 # DDP Software Architecture and Implementation Plan
 
+> **Superseded in v0.20.0** by the event-driven state engine. See [ARCHITECTURE.md](ARCHITECTURE.md) and [ADR 0001](decisions/0001-event-driven-state-engine.md). Kept for history only.
+
 The implementation migrates incrementally from the former coupled scoring
 engine to the active deterministic pipeline. The v0.18 core is pure Python;
 Home Assistant and external providers stay at the boundary. The legacy scoring

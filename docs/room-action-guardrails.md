@@ -1,5 +1,7 @@
 # Per-room action guardrails
 
+> **Superseded in v0.20.0** by the event-driven state engine. See [ARCHITECTURE.md](ARCHITECTURE.md) and [ADR 0001](decisions/0001-event-driven-state-engine.md). Kept for history only.
+
 VentWise evaluates every room independently. To avoid noisy sensors making a
 room alternate rapidly between **open** and **close**, each room has two simple
 settings in its room form:

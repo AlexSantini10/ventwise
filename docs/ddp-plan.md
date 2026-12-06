@@ -1,5 +1,7 @@
 # VentWise DDP plan
 
+> **Superseded in v0.20.0** by the event-driven state engine. See [ARCHITECTURE.md](ARCHITECTURE.md) and [ADR 0001](decisions/0001-event-driven-state-engine.md). Kept for history only.
+
 This document is the implementation plan for the Deterministic Decision
 Pipeline (DDP). It separates the v0.18 scope already delivered from ideas to
 study in future exploration work. Future ideas are not release commitments or

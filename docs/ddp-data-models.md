@@ -1,5 +1,7 @@
 # DDP Data, Physical Models, and Objective Function
 
+> **Superseded in v0.20.0** by the event-driven state engine. See [ARCHITECTURE.md](ARCHITECTURE.md) and [ADR 0001](decisions/0001-event-driven-state-engine.md). Kept for history only.
+
 This document defines the canonical data model, physical approximations, and
 constrained objectives for the Deterministic Decision Pipeline. The active
 implementation exposes separate `BaselineAssessment`, `ImpactEstimate`,
