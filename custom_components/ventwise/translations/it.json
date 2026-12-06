@@ -2,7 +2,9 @@
   "title": "VentWise",
   "config": {
     "abort": {
-      "single_instance_allowed": "VentWise è già configurato. Usa Configura per modificarlo."
+      "single_instance_allowed": "VentWise è già configurato. Usa Configura per modificarlo.",
+      "already_configured": "VentWise è già configurato. Usa Configura per modificarlo.",
+      "invalid_step": "Questo passaggio non è disponibile. Chiudi la finestra e ricomincia."
     },
     "step": {
       "user": {
@@ -277,6 +279,26 @@
           "target_temperature_c_override_enabled": "Attiva questa opzione se vuoi che VentWise usi una temperatura di comfort specifica per questa area.",
           "target_humidity_percent_override_enabled": "Attiva questa opzione se vuoi che VentWise usi un'umidità di comfort specifica per questa area.",
           "target_humidity_percent_override": "Facoltativo. Usa una percentuale di umidità di comfort specifica per questa area invece di quella globale."
+        }
+      },
+      "edit_room": {
+        "title": "Modifica stanza",
+        "description": "Scegli la stanza che vuoi aggiornare.",
+        "data": {
+          "room_selection": "Stanza"
+        },
+        "data_description": {
+          "room_selection": "Seleziona una delle stanze già salvate in VentWise."
+        }
+      },
+      "remove_room": {
+        "title": "Rimuovi stanza",
+        "description": "Scegli la stanza che vuoi rimuovere.",
+        "data": {
+          "room_selection": "Stanza"
+        },
+        "data_description": {
+          "room_selection": "Seleziona una delle stanze già salvate in VentWise."
         }
       }
     },
@@ -623,11 +645,28 @@
           "enabled": "Disattiva questa opzione se non vuoi che VentWise consideri questa area.",
           "co2_enabled": "Usa il sensore CO₂ selezionato per questa area."
         }
+      },
+      "room_units": {
+        "title": "Unità dei sensori",
+        "description": "Controlla le unità rilevate per i sensori selezionati. Unità sorgenti rilevate: {sensor_units_summary}. Confermale o correggile prima di continuare. ratio indica una frazione da 0 a 1.",
+        "data": {
+          "temperature_unit_override": "Unità sorgente temperatura",
+          "humidity_unit_override": "Unità sorgente umidità",
+          "co2_unit_override": "Unità sorgente CO₂"
+        },
+        "data_description": {
+          "temperature_unit_override": "Seleziona l’unità dichiarata dal sensore della temperatura.",
+          "humidity_unit_override": "Seleziona l’unità dichiarata dal sensore dell’umidità.",
+          "co2_unit_override": "Seleziona l’unità dichiarata dal sensore CO₂."
+        }
       }
     },
     "error": {
       "invalid_input": "Uno o più valori non sono validi.",
       "required_unit": "Seleziona un'unità prima di continuare."
+    },
+    "abort": {
+      "invalid_step": "Questo passaggio non è disponibile. Chiudi la finestra e ricomincia."
     }
   },
   "selector": {

@@ -2,7 +2,9 @@
   "title": "VentWise",
   "config": {
     "abort": {
-      "single_instance_allowed": "VentWise est déjà configuré. Utilisez Configure pour le mettre à jour."
+      "single_instance_allowed": "VentWise est déjà configuré. Utilisez Configure pour le mettre à jour.",
+      "already_configured": "VentWise est déjà configuré. Utilisez Configure pour le mettre à jour.",
+      "invalid_step": "Cette étape n'est pas disponible. Fermez la boîte de dialogue et recommencez."
     },
     "step": {
       "user": {
@@ -277,6 +279,26 @@
           "target_temperature_c_override_enabled": "Activez cette option si vous souhaitez que VentWise utilise une température de confort spécifique à une zone.",
           "target_humidity_percent_override_enabled": "Activez cette option si vous souhaitez que VentWise utilise une humidité de confort spécifique à une zone.",
           "target_humidity_percent_override": "Facultatif. Utilisez ce pourcentage d’humidité de confort spécifique à la zone au lieu du pourcentage global."
+        }
+      },
+      "edit_room": {
+        "title": "Modifier la salle",
+        "description": "Choisissez la pièce que vous souhaitez mettre à jour.",
+        "data": {
+          "room_selection": "Chambre"
+        },
+        "data_description": {
+          "room_selection": "Sélectionnez l'une des pièces déjà enregistrées dans VentWise."
+        }
+      },
+      "remove_room": {
+        "title": "Supprimer la pièce",
+        "description": "Choisissez la pièce que vous voulez supprimer.",
+        "data": {
+          "room_selection": "Chambre"
+        },
+        "data_description": {
+          "room_selection": "Sélectionnez l'une des pièces déjà enregistrées dans VentWise."
         }
       }
     },
@@ -623,11 +645,28 @@
           "enabled": "Désactivez cette option si vous ne souhaitez pas que VentWise prenne en compte cette zone.",
           "co2_enabled": "Utiliser le capteur CO₂ sélectionné pour cette zone."
         }
+      },
+      "room_units": {
+        "title": "Unités des capteurs",
+        "description": "Vérifiez les unités détectées pour les capteurs sélectionnés. Unités sources détectées : {sensor_units_summary}. Confirmez-les ou corrigez-les avant de continuer. ratio représente une fraction de 0 à 1.",
+        "data": {
+          "temperature_unit_override": "Unité de température source",
+          "humidity_unit_override": "Unité d’humidité source",
+          "co2_unit_override": "Unité de CO₂ source"
+        },
+        "data_description": {
+          "temperature_unit_override": "Sélectionnez l’unité déclarée par le capteur de température.",
+          "humidity_unit_override": "Sélectionnez l’unité déclarée par le capteur d’humidité.",
+          "co2_unit_override": "Sélectionnez l’unité déclarée par le capteur de CO₂."
+        }
       }
     },
     "error": {
       "invalid_input": "Une ou plusieurs valeurs ne sont pas valides.",
       "required_unit": "Sélectionnez une unité avant de continuer."
+    },
+    "abort": {
+      "invalid_step": "Cette étape n'est pas disponible. Fermez la boîte de dialogue et recommencez."
     }
   },
   "selector": {

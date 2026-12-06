@@ -2,7 +2,9 @@
   "title": "VentWise",
   "config": {
     "abort": {
-      "single_instance_allowed": "VentWise ist bereits konfiguriert. Verwenden Sie „Configure“, um es zu aktualisieren."
+      "single_instance_allowed": "VentWise ist bereits konfiguriert. Verwenden Sie „Configure“, um es zu aktualisieren.",
+      "already_configured": "VentWise ist bereits konfiguriert. Verwenden Sie „Configure“, um es zu aktualisieren.",
+      "invalid_step": "Dieser Schritt ist nicht verfügbar. Schließe den Dialog und beginne erneut."
     },
     "step": {
       "user": {
@@ -277,6 +279,26 @@
           "target_temperature_c_override_enabled": "Aktivieren Sie diese Option, wenn VentWise eine bereichsspezifische Komforttemperatur verwenden soll.",
           "target_humidity_percent_override_enabled": "Aktivieren Sie diese Option, wenn VentWise eine bereichsspezifische Komfortfeuchtigkeit verwenden soll.",
           "target_humidity_percent_override": "Optional. Verwenden Sie diesen bereichsspezifischen Prozentsatz der Komfortfeuchtigkeit anstelle des globalen Prozentsatzes."
+        }
+      },
+      "edit_room": {
+        "title": "Raum bearbeiten",
+        "description": "Wählen Sie den Raum aus, den Sie aktualisieren möchten.",
+        "data": {
+          "room_selection": "Zimmer"
+        },
+        "data_description": {
+          "room_selection": "Wählen Sie einen der bereits in VentWise gespeicherten Räume aus."
+        }
+      },
+      "remove_room": {
+        "title": "Raum entfernen",
+        "description": "Wähle den Raum aus, den du entfernen möchtest.",
+        "data": {
+          "room_selection": "Zimmer"
+        },
+        "data_description": {
+          "room_selection": "Wählen Sie einen der bereits in VentWise gespeicherten Räume aus."
         }
       }
     },
@@ -623,11 +645,28 @@
           "enabled": "Schalten Sie diese Option aus, wenn VentWise diesen Bereich nicht berücksichtigen soll.",
           "co2_enabled": "Den ausgewählten CO₂-Sensor für diesen Bereich verwenden."
         }
+      },
+      "room_units": {
+        "title": "Sensoreinheiten",
+        "description": "Prüfen Sie die für die ausgewählten Sensoren erkannten Einheiten. Erkannte Quelleneinheiten: {sensor_units_summary}. Bestätigen oder korrigieren Sie sie, bevor Sie fortfahren. ratio ist ein Bruchwert von 0 bis 1.",
+        "data": {
+          "temperature_unit_override": "Temperatureinheit der Quelle",
+          "humidity_unit_override": "Feuchtigkeitseinheit der Quelle",
+          "co2_unit_override": "CO₂-Einheit der Quelle"
+        },
+        "data_description": {
+          "temperature_unit_override": "Wählen Sie die vom Temperatursensor angegebene Einheit.",
+          "humidity_unit_override": "Wählen Sie die vom Feuchtigkeitssensor angegebene Einheit.",
+          "co2_unit_override": "Wählen Sie die vom CO₂-Sensor angegebene Einheit."
+        }
       }
     },
     "error": {
       "invalid_input": "Ein oder mehrere Werte sind ungültig.",
       "required_unit": "Wähle eine Einheit aus, bevor du fortfährst."
+    },
+    "abort": {
+      "invalid_step": "Dieser Schritt ist nicht verfügbar. Schließe den Dialog und beginne erneut."
     }
   },
   "selector": {

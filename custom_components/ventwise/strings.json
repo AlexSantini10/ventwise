@@ -1,7 +1,9 @@
 {
   "config": {
     "abort": {
-      "single_instance_allowed": "VentWise is already configured. Use Configure to update it."
+      "single_instance_allowed": "VentWise is already configured. Use Configure to update it.",
+      "already_configured": "VentWise is already configured. Use Configure to update it.",
+      "invalid_step": "This step is not available. Close the dialog and start again."
     },
     "step": {
       "user": {
@@ -276,6 +278,26 @@
           "target_temperature_c_override_enabled": "Turn this on if you want VentWise to use an area-specific comfort temperature.",
           "target_humidity_percent_override_enabled": "Turn this on if you want VentWise to use an area-specific comfort humidity.",
           "target_humidity_percent_override": "Optional. Use this area-specific comfort humidity percentage instead of the global one."
+        }
+      },
+      "edit_room": {
+        "title": "Edit room",
+        "description": "Choose the room you want to update.",
+        "data": {
+          "room_selection": "Room"
+        },
+        "data_description": {
+          "room_selection": "Select one of the rooms already saved in VentWise."
+        }
+      },
+      "remove_room": {
+        "title": "Remove room",
+        "description": "Choose the room you want to remove.",
+        "data": {
+          "room_selection": "Room"
+        },
+        "data_description": {
+          "room_selection": "Select one of the rooms already saved in VentWise."
         }
       }
     },
@@ -622,11 +644,28 @@
           "enabled": "Turn this off if you do not want VentWise to consider this area.",
           "co2_enabled": "Use the selected CO₂ sensor for this area."
         }
+      },
+      "room_units": {
+        "title": "Sensor units",
+        "description": "Review the units detected for the selected sensors. Detected source units: {sensor_units_summary}. Confirm or correct them before continuing. A ratio is a fraction from 0 to 1.",
+        "data": {
+          "temperature_unit_override": "Temperature source unit",
+          "humidity_unit_override": "Humidity source unit",
+          "co2_unit_override": "CO₂ source unit"
+        },
+        "data_description": {
+          "temperature_unit_override": "Select the unit reported by the selected temperature sensor.",
+          "humidity_unit_override": "Select the unit reported by the selected humidity sensor.",
+          "co2_unit_override": "Select the unit reported by the selected CO₂ sensor."
+        }
       }
     },
     "error": {
       "invalid_input": "One or more values are invalid",
       "required_unit": "Select a unit before continuing."
+    },
+    "abort": {
+      "invalid_step": "This step is not available. Close the dialog and start again."
     }
   },
   "selector": {

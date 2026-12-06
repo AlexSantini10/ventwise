@@ -275,6 +275,26 @@
           "target_humidity_percent_override_enabled": "Actívelo si desea que VentWise utilice una humedad de confort específica del área.",
           "target_humidity_percent_override": "Opcional. Usa un porcentaje de humedad de confort específico para esta área en lugar del global."
         }
+      },
+      "edit_room": {
+        "title": "Editar habitación",
+        "description": "Elige la habitación que quieres actualizar.",
+        "data": {
+          "room_selection": "Habitación"
+        },
+        "data_description": {
+          "room_selection": "Selecciona una de las habitaciones ya guardadas en VentWise."
+        }
+      },
+      "remove_room": {
+        "title": "Eliminar habitación",
+        "description": "Elige la habitación que quieres eliminar.",
+        "data": {
+          "room_selection": "Habitación"
+        },
+        "data_description": {
+          "room_selection": "Selecciona una de las habitaciones ya guardadas en VentWise."
+        }
       }
     },
     "error": {
@@ -282,7 +302,9 @@
       "required_unit": "Selecciona una unidad antes de continuar."
     },
     "abort": {
-      "single_instance_allowed": "VentWise ya está configurado. Utilice Configurar para actualizarlo."
+      "single_instance_allowed": "VentWise ya está configurado. Utilice Configurar para actualizarlo.",
+      "already_configured": "VentWise ya está configurado. Utilice Configurar para actualizarlo.",
+      "invalid_step": "Este paso no está disponible. Cierra el cuadro de diálogo y empieza de nuevo."
     }
   },
   "options": {
@@ -623,11 +645,28 @@
           "outdoor_humidity_entity_id": "Se requiere solo cuando la humedad exterior manual está habilitada.",
           "wind_speed_entity_id": "Se requiere solo cuando la velocidad manual del viento exterior está habilitada."
         }
+      },
+      "room_units": {
+        "title": "Unidades de los sensores",
+        "description": "Revisa las unidades detectadas para los sensores seleccionados. Unidades de origen detectadas: {sensor_units_summary}. Confírmalas o corrígelas antes de continuar. ratio representa una fracción de 0 a 1.",
+        "data": {
+          "temperature_unit_override": "Unidad de temperatura de origen",
+          "humidity_unit_override": "Unidad de humedad de origen",
+          "co2_unit_override": "Unidad de CO₂ de origen"
+        },
+        "data_description": {
+          "temperature_unit_override": "Selecciona la unidad declarada por el sensor de temperatura.",
+          "humidity_unit_override": "Selecciona la unidad declarada por el sensor de humedad.",
+          "co2_unit_override": "Selecciona la unidad declarada por el sensor de CO₂."
+        }
       }
     },
     "error": {
       "invalid_input": "Uno o más valores no son válidos.",
       "required_unit": "Selecciona una unidad antes de continuar."
+    },
+    "abort": {
+      "invalid_step": "Este paso no está disponible. Cierra el cuadro de diálogo y empieza de nuevo."
     }
   },
   "selector": {

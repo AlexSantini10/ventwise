@@ -275,6 +275,26 @@
           "target_humidity_percent_override_enabled": "如果您希望 VentWise 使用特定区域的舒适湿度，请打开此选项。",
           "target_humidity_percent_override": "可选。使用该区域专属的舒适湿度百分比，而不是全局值。"
         }
+      },
+      "edit_room": {
+        "title": "编辑房间",
+        "description": "选择要更新的房间。",
+        "data": {
+          "room_selection": "房间"
+        },
+        "data_description": {
+          "room_selection": "选择 VentWise 中已保存的一个房间。"
+        }
+      },
+      "remove_room": {
+        "title": "删除房间",
+        "description": "选择要移除的房间。",
+        "data": {
+          "room_selection": "房间"
+        },
+        "data_description": {
+          "room_selection": "选择 VentWise 中已保存的一个房间。"
+        }
       }
     },
     "error": {
@@ -282,7 +302,9 @@
       "required_unit": "请选择单位后再继续。"
     },
     "abort": {
-      "single_instance_allowed": "VentWise 已配置。使用配置来更新它。"
+      "single_instance_allowed": "VentWise 已配置。使用配置来更新它。",
+      "already_configured": "VentWise 已配置。使用配置来更新它。",
+      "invalid_step": "此步骤不可用。请关闭对话框并重新开始。"
     }
   },
   "options": {
@@ -623,11 +645,28 @@
           "outdoor_humidity_entity_id": "仅当启用手动室外湿度时才需要。",
           "wind_speed_entity_id": "仅当启用手动室外风速时才需要。"
         }
+      },
+      "room_units": {
+        "title": "传感器单位",
+        "description": "检查所选传感器检测到的单位。检测到的源单位：{sensor_units_summary}。确认或更正后再继续。ratio 表示 0 到 1 之间的分数。",
+        "data": {
+          "temperature_unit_override": "温度源单位",
+          "humidity_unit_override": "湿度源单位",
+          "co2_unit_override": "CO₂ 源单位"
+        },
+        "data_description": {
+          "temperature_unit_override": "选择温度传感器声明的单位。",
+          "humidity_unit_override": "选择湿度传感器声明的单位。",
+          "co2_unit_override": "选择 CO₂ 传感器声明的单位。"
+        }
       }
     },
     "error": {
       "invalid_input": "一个或多个值无效。",
       "required_unit": "请选择单位后再继续。"
+    },
+    "abort": {
+      "invalid_step": "此步骤不可用。请关闭对话框并重新开始。"
     }
   },
   "selector": {
