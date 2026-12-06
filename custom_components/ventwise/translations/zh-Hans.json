@@ -820,6 +820,24 @@
       },
       "indoor_humidity": {
         "name": "湿度 - 室内"
+      },
+      "airing": {
+        "name": "通风 - 会话",
+        "state": {
+          "idle": "空闲",
+          "advised": "建议通风",
+          "spontaneous": "自行通风",
+          "overdue": "已超时"
+        }
+      },
+      "data_health": {
+        "name": "数据 - 状态",
+        "state": {
+          "ok": "正常",
+          "degraded": "降级",
+          "hazard": "天气危险",
+          "unknown": "未知"
+        }
       }
     },
     "switch": {

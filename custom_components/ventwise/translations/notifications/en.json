@@ -18,5 +18,7 @@
   "diagnostic_unavailable_data_title": "VentWise data unavailable",
   "diagnostic_unavailable_data_message": "Required weather or room sensor data is unavailable.",
   "diagnostic_no_enabled_rooms_title": "VentWise needs an enabled room",
-  "diagnostic_no_enabled_rooms_message": "No enabled rooms are configured."
+  "diagnostic_no_enabled_rooms_message": "No enabled rooms are configured.",
+  "safety_close": "Close the windows now: unsafe weather outside.",
+  "airing_complete": "The airing time is over: close the window."
 }

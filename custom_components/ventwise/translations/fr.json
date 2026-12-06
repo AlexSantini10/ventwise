@@ -817,6 +817,24 @@
       },
       "indoor_humidity": {
         "name": "Humidité - Intérieure"
+      },
+      "airing": {
+        "name": "Aération - Session",
+        "state": {
+          "idle": "Inactive",
+          "advised": "Aération conseillée",
+          "spontaneous": "Aération spontanée",
+          "overdue": "Dépassée"
+        }
+      },
+      "data_health": {
+        "name": "Données - État",
+        "state": {
+          "ok": "Normal",
+          "degraded": "Dégradé",
+          "hazard": "Danger météo",
+          "unknown": "Inconnu"
+        }
       }
     },
     "switch": {

@@ -820,6 +820,24 @@
       },
       "indoor_humidity": {
         "name": "Humedad - Interior"
+      },
+      "airing": {
+        "name": "Ventilación - Sesión",
+        "state": {
+          "idle": "Inactiva",
+          "advised": "Ventilación aconsejada",
+          "spontaneous": "Ventilación espontánea",
+          "overdue": "Vencida"
+        }
+      },
+      "data_health": {
+        "name": "Datos - Estado",
+        "state": {
+          "ok": "Correcto",
+          "degraded": "Degradado",
+          "hazard": "Peligro meteorológico",
+          "unknown": "Desconocido"
+        }
       }
     },
     "switch": {

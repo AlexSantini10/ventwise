@@ -817,6 +817,24 @@
       },
       "indoor_humidity": {
         "name": "Humidity - Indoor"
+      },
+      "airing": {
+        "name": "Airing - Session",
+        "state": {
+          "idle": "Idle",
+          "advised": "Advised airing",
+          "spontaneous": "Spontaneous airing",
+          "overdue": "Overdue"
+        }
+      },
+      "data_health": {
+        "name": "Data - Health",
+        "state": {
+          "ok": "OK",
+          "degraded": "Degraded",
+          "hazard": "Weather hazard",
+          "unknown": "Unknown"
+        }
       }
     },
     "switch": {

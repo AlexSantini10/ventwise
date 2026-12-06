@@ -817,6 +817,24 @@
       },
       "indoor_humidity": {
         "name": "Luftfeuchtigkeit - Innen"
+      },
+      "airing": {
+        "name": "Lüftung - Sitzung",
+        "state": {
+          "idle": "Inaktiv",
+          "advised": "Empfohlene Lüftung",
+          "spontaneous": "Spontane Lüftung",
+          "overdue": "Überfällig"
+        }
+      },
+      "data_health": {
+        "name": "Daten - Zustand",
+        "state": {
+          "ok": "In Ordnung",
+          "degraded": "Eingeschränkt",
+          "hazard": "Wettergefahr",
+          "unknown": "Unbekannt"
+        }
       }
     },
     "switch": {
