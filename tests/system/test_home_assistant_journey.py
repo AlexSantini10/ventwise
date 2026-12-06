@@ -40,7 +40,7 @@ from custom_components.ventwise.const import (
     CONF_WIND_SPEED_OVERRIDE,
     DOMAIN,
 )
-from ventwise_core import RecommendationAction
+from ventwise_core import Action
 
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
@@ -149,7 +149,7 @@ async def test_onboarding_sensor_update_and_reload_journey(hass: HomeAssistant) 
 
     recommendation = hass.states.get("sensor.camera_test_recommendation")
     assert recommendation is not None
-    assert recommendation.state == RecommendationAction.OPEN.value
+    assert recommendation.state == Action.OPEN.value
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get("sensor.camera_test_recommendation") is not None

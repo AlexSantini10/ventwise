@@ -9,14 +9,14 @@ import pytest
 
 pytest.importorskip("homeassistant")
 
+from ventwise_core import Action, Advice, OpeningStatus, RoomDecision, RoomMetrics, Urgency
 from custom_components.ventwise.application.notifications.service import (
     async_send_notification,
+    build_advice_explanation,
     build_room_notification_payload,
-    build_notification_payload,
     build_on_demand_notification_payload,
     build_diagnostic_notification_payload,
     home_assistant_notification_id_for_room,
-    build_recommendation_explanation,
     build_recommendation_status,
     home_assistant_delivery_failure_id_for_target,
     notification_entity_ids_for_device_ids,
@@ -137,97 +137,76 @@ def test_notification_entity_resolution_matches_companion_identifier_after_devic
     )
 
 
-def test_build_notification_payload_uses_requested_language() -> None:
-    summary = SimpleNamespace(
-        best_room="Salotto",
-        action=SimpleNamespace(value="open"),
-        room_recommendations=(
-                SimpleNamespace(
-                    room_name="Salotto",
-                    action=SimpleNamespace(value="open"),
-                    indoor_perceived_c=27.2,
-                target_perceived_c=22.0,
-                outdoor_perceived_c=23.8,
-            ),
-        ),
+def _decision(action, reason="comfort", *, indoor=27.2, outdoor=23.8, target=22.0, urgency=Urgency.COMFORT):
+    advice = Advice(action, reason, urgency, 0.8)
+    return RoomDecision(
+        "room-1", OpeningStatus(), None, advice, advice,
+        RoomMetrics(target_perceived_c=target, indoor_perceived_c=indoor, outdoor_perceived_c=outdoor),
     )
 
-    title, message = build_notification_payload(summary, language="it-IT")
+
+def test_room_payload_uses_requested_language() -> None:
+    title, message = build_room_notification_payload(
+        "Salotto", _decision(Action.OPEN), ventilate_minutes=10, language="it-IT"
+    )
 
     assert title == "Apri le finestre"
     assert message == "VentWise · Salotto: Fuori è più confortevole adesso: 3.4°C più vicino al comfort."
 
 
 def test_on_demand_notification_is_localized_and_informational() -> None:
-    summary = SimpleNamespace(
-        best_room="Salotto",
-        action=SimpleNamespace(value="open"),
-        room_recommendations=(
-            SimpleNamespace(
-                room_name="Salotto",
-                action=SimpleNamespace(value="open"),
-                indoor_perceived_c=27.2,
-                target_perceived_c=22.0,
-                outdoor_perceived_c=23.8,
-            ),
-        ),
+    title, message = build_on_demand_notification_payload(
+        ("Salotto", _decision(Action.OPEN)), ventilate_minutes=10, language="it-IT"
     )
-
-    title, message = build_on_demand_notification_payload(summary, language="it-IT")
 
     assert title == "VentWise · Consiglio richiesto ora"
     assert "VentWise · Salotto" in message
-
-
-def test_recommendation_explanation_is_concise_and_localized() -> None:
-    recommendation = SimpleNamespace(
-        room_name="Camera",
-        action=SimpleNamespace(value="close"),
-        indoor_perceived_c=21.0,
-        outdoor_perceived_c=25.0,
-        target_perceived_c=22.0,
+    title, message = build_on_demand_notification_payload(
+        None, ventilate_minutes=10, blocked_by="disabled", language="en"
     )
+    assert message == "VentWise is disabled."
 
-    explanation = build_recommendation_explanation(recommendation, language="it-IT")
+
+def test_close_explanation_is_concise_and_localized() -> None:
+    explanation = build_advice_explanation(
+        _decision(Action.CLOSE, indoor=21.0, outdoor=25.0), ventilate_minutes=10, language="it-IT"
+    )
 
     assert explanation == "Dentro è più confortevole adesso: 2.0°C più vicino al comfort."
 
 
 def test_brief_ventilation_notification_is_localized_and_includes_duration() -> None:
-    recommendation = SimpleNamespace(
-        room_name="Camera",
-        action=SimpleNamespace(value="ventilate"),
-        ventilation_duration_minutes=10,
+    title, message = build_room_notification_payload(
+        "Camera", _decision(Action.VENTILATE), ventilate_minutes=10, language="it"
     )
-
-    title, message = build_room_notification_payload(recommendation, language="it")
 
     assert title == "Arieggia brevemente"
     assert message == "VentWise · Camera: Arieggia per circa 10 minuti, poi richiudi e ricontrolla."
 
 
-def test_recommendation_explanation_prefers_current_comfort_over_a_duplicate_forecast() -> None:
-    recommendation = SimpleNamespace(
-        room_name="Camera",
-        action=SimpleNamespace(value="close"),
-        reason_code="comfort",
-        indoor_perceived_c=22.0,
-        outdoor_perceived_c=26.0,
-        target_perceived_c=22.0,
-    )
+@pytest.mark.parametrize(
+    ("reason", "expected"),
+    [
+        ("airing_complete", "The airing time is over: close the window."),
+        ("severe_weather", "Close the windows now: unsafe weather outside."),
+        ("unsafe_wind", "Close the windows now: unsafe weather outside."),
+        ("forecast_weather", "Short-term forecast: outside conditions are expected to become less comfortable soon."),
+    ],
+)
+def test_time_and_safety_reasons_have_their_own_texts(reason, expected) -> None:
+    decision = _decision(Action.CLOSE, reason, urgency=Urgency.SAFETY)
+    assert build_advice_explanation(decision, ventilate_minutes=10, language="en") == expected
 
-    explanation = build_recommendation_explanation(recommendation, language="en")
 
-    assert "Inside is more comfortable right now" in explanation
-    assert "forecast" not in explanation
+def test_advice_without_a_comfort_gain_falls_back_to_the_action_text() -> None:
+    decision = _decision(Action.CLOSE, indoor=22.0, outdoor=22.0)
+    assert build_advice_explanation(decision, ventilate_minutes=10, language="en") == "Close windows."
 
 
 def test_home_assistant_notification_id_is_stable_per_room() -> None:
-    camera = SimpleNamespace(room_name="Camera", room_id="camera-1")
-    living_room = SimpleNamespace(room_name="Salotto", room_id="living-1")
-    assert home_assistant_notification_id_for_room(camera) == "ventwise_recommendation_camera-1"
-    assert home_assistant_notification_id_for_room(living_room) == "ventwise_recommendation_living-1"
-    assert home_assistant_notification_id_for_room(camera) == "ventwise_recommendation_camera-1"
+    assert home_assistant_notification_id_for_room("camera-1") == "ventwise_recommendation_camera-1"
+    assert home_assistant_notification_id_for_room("Living Room") == "ventwise_recommendation_living_room"
+    assert home_assistant_notification_id_for_room("camera-1") == "ventwise_recommendation_camera-1"
 
 
 def test_delivery_failure_notification_id_is_stable_per_target() -> None:

@@ -11,9 +11,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 try:
-    from ...ventwise_core import RecommendationAction
+    from ...ventwise_core import Action as RecommendationAction
 except ImportError:  # Local source-tree development uses the standalone package.
-    from ventwise_core import RecommendationAction
+    from ventwise_core import Action as RecommendationAction
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +32,8 @@ class DeliveryRequest:
     minimum_score: float = 0.0
     is_safety: bool = False
     safety_bypasses_quiet_hours: bool = False
+    # Time-driven advice (airing finished) skips stability and cooldown.
+    immediate: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,10 +58,11 @@ def evaluate_delivery(request: DeliveryRequest) -> DeliveryDecision:
             return DeliveryDecision(False, "quiet_hours")
     if (
         not request.is_safety
+        and not request.immediate
         and request.stable_for_seconds < request.stability_seconds_required
     ):
         return DeliveryDecision(False, "stability")
-    if request.cooldown_active and not request.is_safety:
+    if request.cooldown_active and not request.is_safety and not request.immediate:
         return DeliveryDecision(False, "cooldown")
     if request.score < request.minimum_score:
         return DeliveryDecision(False, "minimum_score")

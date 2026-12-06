@@ -19,6 +19,7 @@ from custom_components.ventwise.number import (
     ComfortTemperatureNumber,
     RoomTargetTemperatureOverrideNumber,
 )
+from custom_components.ventwise.application.runtime.snapshot import OutdoorValues, RoomValues, RuntimeSnapshot
 from custom_components.ventwise.sensor import (
     IndoorOutdoorHumidityDifferenceSensor,
     MoistureExchangeDirectionSensor,
@@ -64,24 +65,11 @@ def _room() -> SimpleNamespace:
 
 def _coordinator_with_psychrometric_data() -> tuple[SimpleNamespace, SimpleNamespace]:
     room = _room()
-    outdoor = SimpleNamespace(
-        temperature_c=SimpleNamespace(value=20.0),
-        humidity_percent=SimpleNamespace(value=50.0),
-        pressure_hpa=SimpleNamespace(value=1013.25),
-    )
-    indoor = SimpleNamespace(
-        room_id="Camera",
-        temperature_c=SimpleNamespace(value=24.0),
-        humidity_percent=SimpleNamespace(value=60.0),
-    )
+    outdoor = OutdoorValues(temperature_c=20.0, humidity_percent=50.0, pressure_hpa=1013.25)
+    indoor = RoomValues(temperature_c=24.0, humidity_percent=60.0)
     coordinator = _coordinator()
     coordinator.config.rooms = [room]
-    coordinator.data = SimpleNamespace(
-        core_snapshot=SimpleNamespace(outdoor=outdoor, rooms=[indoor]),
-        outdoor_temperature_c=20.0,
-        outdoor_humidity_percent=50.0,
-        outdoor_pressure_hpa=1013.25,
-    )
+    coordinator.data = RuntimeSnapshot(decision=None, outdoor=outdoor, rooms={"Camera": indoor})
     return coordinator, room
 
 

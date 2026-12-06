@@ -41,15 +41,11 @@ from custom_components.ventwise.configuration.configuration_helpers import (
     normalize_outdoor_source_config,
     normalize_room_config,
 )
-from custom_components.ventwise.application.notifications.service import build_recommendation_explanation
-from custom_components.ventwise.application.runtime.integration_runtime import (
-    build_decision_config,
-    build_decision_snapshot,
-    build_integration_config,
-    build_room_profiles,
-    decision_to_summary,
-)
-from ventwise_core import DecisionEngine, ForecastObservation, RecommendationAction
+from custom_components.ventwise.application.notifications.service import build_advice_explanation
+from custom_components.ventwise.application.runtime.engine_config import build_engine_config
+from custom_components.ventwise.application.runtime.integration_runtime import build_integration_config
+from custom_components.ventwise.application.runtime.sources import build_bindings, event_for
+from ventwise_core import Action, Engine, Forecast, ForecastEntry, ForecastUpdated
 
 
 class _StandaloneVentWiseConfigFlow(VentWiseConfigFlow):
@@ -112,25 +108,19 @@ def _evaluate(options: dict[str, object], states: dict[str, object]):
     """Evaluate the same data path used after the user saves setup."""
 
     config = build_integration_config(options)
-    evaluated_at = datetime.now(timezone.utc)
-    forecast = ForecastObservation(
-        temperature_c=None,
-        humidity_percent=None,
-        wind_speed_m_s=None,
-        wind_gust_m_s=2.0,
-        weather_condition="sunny",
-        precipitation_probability=0.0,
-        valid_at=evaluated_at + timedelta(minutes=30),
-        observed_at=evaluated_at,
-    )
-    rooms, outdoor = build_room_profiles(config, states.get, forecast=forecast)
-    assert outdoor is not None
-    summary = decision_to_summary(
-        DecisionEngine(build_decision_config(config)),
-        build_decision_snapshot(rooms, outdoor, evaluated_at),
-    )
-    assert summary.room_recommendations
-    return summary, summary.room_recommendations[0]
+    now = datetime.now(timezone.utc)
+    events = [
+        event
+        for entity_id, bindings in build_bindings(config).items()
+        for binding in bindings
+        if (event := event_for(binding, states.get(entity_id), now)) is not None
+    ]
+    forecast = Forecast(now, (ForecastEntry(now + timedelta(minutes=30), "sunny", 0.0, None, 2.0),))
+    events.append(ForecastUpdated(now, forecast))
+    engine = Engine(build_engine_config(config))
+    _, decision = engine.step(engine.initial_state(), events, now)
+    assert decision.rooms
+    return next(iter(decision.rooms.values()))
 
 
 def test_config_flow_creates_a_room_from_the_user_journey() -> None:
@@ -314,10 +304,10 @@ def test_setup_to_user_facing_open_and_close_recommendations() -> None:
         "input_number.ventwise_test_bedroom_humidity": SimpleNamespace(state="50"),
     }
 
-    open_summary, open_room = _evaluate(options, states)
+    open_room = _evaluate(options, states)
 
-    assert open_summary.action is RecommendationAction.OPEN
-    assert build_recommendation_explanation(open_room, language="it") == (
+    assert open_room.active.action is Action.OPEN
+    assert build_advice_explanation(open_room, ventilate_minutes=10, language="it") == (
         "Fuori è più confortevole adesso: 3.3°C più vicino al comfort."
     )
 
@@ -327,9 +317,9 @@ def test_setup_to_user_facing_open_and_close_recommendations() -> None:
     )
     states["input_number.ventwise_test_bedroom_temperature"] = SimpleNamespace(state="19")
 
-    close_summary, close_room = _evaluate(options, states)
+    close_room = _evaluate(options, states)
 
-    assert close_summary.action is RecommendationAction.CLOSE
-    assert build_recommendation_explanation(close_room, language="it") == (
+    assert close_room.active.action is Action.CLOSE
+    assert build_advice_explanation(close_room, ventilate_minutes=10, language="it") == (
             "Dentro è più confortevole adesso: 3.1°C più vicino al comfort."
     )

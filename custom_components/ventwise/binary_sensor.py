@@ -7,12 +7,12 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 try:
-    from .ventwise_core import RecommendationAction
+    from .ventwise_core import Action
 except ImportError:  # Local source-tree development uses the standalone package.
-    from ventwise_core import RecommendationAction
+    from ventwise_core import Action
 
 from .application.coordinator import VentWiseCoordinator
-from .application.runtime.integration_runtime import find_room_recommendation
+from .application.runtime.integration_runtime import room_key
 from .entities.base import VentWiseEntity, VentWiseRoomEntity
 
 
@@ -91,5 +91,5 @@ class RoomRecommendationActiveBinarySensor(VentWiseRoomEntity, BinarySensorEntit
     def is_on(self) -> bool:
         if not self.room.enabled:
             return False
-        recommendation = find_room_recommendation(self.coordinator.data.summary, self.room)
-        return recommendation is not None and recommendation.action != RecommendationAction.NONE
+        decision = self.coordinator.data.room(room_key(self.room))
+        return decision is not None and decision.active.action is not Action.NONE
