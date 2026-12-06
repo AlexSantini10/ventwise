@@ -56,7 +56,6 @@ from custom_components.ventwise.const import (
 from custom_components.ventwise.configuration.configuration_helpers import (
     ConfigValidationError,
     build_advanced_options_schema,
-    build_basic_options_schema,
     build_outdoor_override_schema,
     build_outdoor_source_schema,
     build_config_schema,
@@ -139,16 +138,6 @@ def test_outdoor_override_schema_only_shows_enabled_manual_fields() -> None:
     assert schema_dict[CONF_OUTDOOR_TEMPERATURE_ENTITY_ID].__class__.__name__ == "Any"
     assert CONF_OUTDOOR_HUMIDITY_ENTITY_ID not in schema_dict
     assert schema_dict[CONF_WIND_SPEED_ENTITY_ID].__class__.__name__ == "Any"
-
-
-def test_basic_options_schema_covers_simple_controls() -> None:
-    """The basic options step should stay approachable."""
-
-    schema = build_basic_options_schema({})
-    schema_dict = schema.schema
-
-    assert schema_dict[CONF_OUTDOOR_WEATHER_ENTITY_ID].__class__.__name__ == "EntitySelector"
-    assert schema_dict[CONF_NOTIFICATION_DEVICE_ID].__class__.__name__ == "SelectSelector"
 
 
 def test_notification_device_options_include_only_devices_with_notify_entities(
@@ -240,33 +229,25 @@ def test_room_schema_supports_normal_room_defaults() -> None:
     ]
 
 
-@pytest.mark.parametrize(
-    ("language", "room_name"),
-    (
-        ("it", "Stanza 1"),
-        ("fr", "Pièce 1"),
-        ("de", "Zimmer 1"),
-    ),
-)
-def test_room_schema_localizes_default_names(
-    language: str,
-    room_name: str,
-) -> None:
-    """Room defaults should follow the requested language."""
+def test_room_schema_names_rooms_after_the_given_label() -> None:
+    """Default room names are ``<label> <number>``; the label comes from the catalog."""
 
-    room_schema = build_room_schema({}, 0, "room", language)
-    assert _schema_default(_schema_entry(room_schema, CONF_ROOM_NAME)) == room_name
+    room_schema = build_room_schema({}, 0, "room", "Stanza")
+    assert _schema_default(_schema_entry(room_schema, CONF_ROOM_NAME)) == "Stanza 1"
+    assert _schema_default(
+        _schema_entry(build_room_schema({}, 1, "room"), CONF_ROOM_NAME)
+    ) == "Room 2"
 
 
-def test_room_selection_label_localizes_room_kind() -> None:
-    """The room selector should use localized kind labels."""
+def test_room_selection_label_uses_the_given_room_label() -> None:
+    """The room selector shows ``<n>. <name> (<room label>)``."""
 
     from custom_components.ventwise.config_flow import VentWiseConfigFlow
 
     assert VentWiseConfigFlow._room_selection_label(  # noqa: SLF001
         {CONF_ROOM_NAME: "Camera", CONF_ROOM_KIND: "room"},
         0,
-        "it",
+        "Stanza",
     ) == "1. Camera (Stanza)"
 
 

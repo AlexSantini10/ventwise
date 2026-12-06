@@ -14,6 +14,9 @@ from tests.ui.ha_bootstrap import Session
 
 TRANSLATIONS = Path(__file__).parents[2] / "custom_components" / "ventwise" / "translations"
 NL = chr(10)
+# Single-word selector option ids, which RAW_IDENTIFIER cannot recognise. A line
+# that is exactly one of them means the selector lacks its translation_key.
+RAW_OPTION_IDS = frozenset({"essential", "diagnostic"})
 RAW_IDENTIFIER = re.compile(r"\b[a-z0-9]+(?:_[a-z0-9]+)+\b")
 
 # Visible text of the open flow dialog, crossing shadow roots.
@@ -112,6 +115,7 @@ def _screen_problems(lines: list[str], step: dict[str, Any], menu: set[str] | No
         for token in RAW_IDENTIFIER.findall(line)
         if token not in description
     }
+    leaked |= {line.strip() for line in lines if line.strip() in RAW_OPTION_IDS}
     if leaked:
         problems.append(f"raw identifiers shown: {sorted(leaked)}")
     if "[missing" in text.lower():
@@ -166,6 +170,20 @@ def open_options(page: Page, base_url: str) -> None:
 
     page.goto(f"{base_url}/config/integrations/integration/ventwise")
     page.locator("ha-config-entry-row ha-icon-button[slot=end] ha-button").first.click()
+
+
+def set_state(session: Session, entity_id: str, state: str, attributes: dict[str, Any]) -> None:
+    """Create a sensor state through the REST API so the entity pickers can offer it."""
+
+    request = urllib.request.Request(
+        f"{session.base_url}/api/states/{entity_id}",
+        data=json.dumps({"state": state, "attributes": attributes}).encode(),
+        headers={
+            "Authorization": f"Bearer {session.access_token}",
+            "Content-Type": "application/json",
+        },
+    )
+    urllib.request.urlopen(request, timeout=20).close()
 
 
 def close_dialog(page: Page) -> None:

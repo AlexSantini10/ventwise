@@ -47,10 +47,11 @@ from .configuration.configuration_helpers import (
     normalize_outdoor_source_config,
     normalize_room_config,
     normalize_unit_config,
-    outdoor_source_unit_summary,
-    source_unit_summary,
+    outdoor_detected_unit_placeholders,
+    room_detected_unit_placeholders,
     split_config_data,
-    _localized_room_kind_label,
+    DEFAULT_ROOM_LABEL,
+    async_room_label,
 )
 
 
@@ -70,6 +71,12 @@ class VentWiseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._pending_room_input: dict[str, Any] | None = None
         self._pending_room_kind: str | None = None
         self._pending_room_index: int | None = None
+        self._room_label = DEFAULT_ROOM_LABEL
+
+    async def _ensure_room_label(self) -> None:
+        """Load the translated word for "room" once, before labels and defaults need it."""
+
+        self._room_label = await async_room_label(self.hass)
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None):
         """Collect the minimal setup required to start."""
@@ -156,9 +163,9 @@ class VentWiseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="outdoor_overrides",
             data_schema=build_outdoor_override_schema(self._current_config, self.hass),
             errors=errors,
-            description_placeholders={
-                "sensor_units_summary": outdoor_source_unit_summary(self._current_config, self.hass),
-            },
+            description_placeholders=outdoor_detected_unit_placeholders(
+                self._current_config, self.hass
+            ),
         )
 
     async def async_step_rooms(self, user_input: dict[str, Any] | None = None):
@@ -190,6 +197,7 @@ class VentWiseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_edit_room(self, user_input: dict[str, Any] | None = None):
         """Pick a room to edit during setup."""
 
+        await self._ensure_room_label()
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
@@ -240,6 +248,7 @@ class VentWiseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_remove_room(self, user_input: dict[str, Any] | None = None):
         """Ask for confirmation before removing a room during setup."""
 
+        await self._ensure_room_label()
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
@@ -307,6 +316,7 @@ class VentWiseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         default_room: dict[str, Any] | None = None,
         step_id: str | None = None,
     ):
+        await self._ensure_room_label()
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
@@ -330,7 +340,7 @@ class VentWiseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 default_room,
                 self._room_index,
                 room_kind,
-                getattr(self.hass.config, "language", None),
+                self._room_label,
             ),
             errors=errors,
             description_placeholders={
@@ -368,19 +378,9 @@ class VentWiseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="room_units",
             data_schema=build_room_unit_schema(self._pending_room_input, self.hass),
             errors=errors,
-            description_placeholders={
-                "sensor_units_summary": source_unit_summary(
-                    tuple(
-                        (label, self._pending_room_input.get(entity_field), measurement)
-                        for label, entity_field, measurement in (
-                            ("temperature", CONF_ROOM_TEMPERATURE_ENTITY_ID, "temperature"),
-                            ("humidity", CONF_ROOM_HUMIDITY_ENTITY_ID, "humidity"),
-                            ("CO₂", CONF_ROOM_CO2_ENTITY_ID, "co2"),
-                        )
-                    ),
-                    self.hass,
-                )
-            },
+            description_placeholders=room_detected_unit_placeholders(
+                self._pending_room_input, self.hass
+            ),
         )
 
     def _room_selection_schema(self) -> vol.Schema:
@@ -398,7 +398,7 @@ class VentWiseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Return readable room labels for selection forms."""
 
         return [
-            self._room_selection_label(room, index, getattr(self.hass.config, "language", None))
+            self._room_selection_label(room, index, self._room_label)
             for index, room in enumerate(self._rooms)
         ]
 
@@ -409,13 +409,13 @@ class VentWiseConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         return options.index(room_label)
 
     @staticmethod
-    def _room_selection_label(room: dict[str, Any], index: int, language: str | None = None) -> str:
+    def _room_selection_label(
+        room: dict[str, Any], index: int, room_label: str = DEFAULT_ROOM_LABEL
+    ) -> str:
         """Build a stable room label for dropdowns."""
 
-        kind_value = str(room.get(CONF_ROOM_KIND, "room"))
-        name = str(room.get(CONF_ROOM_NAME, f"{_localized_room_kind_label(kind_value, language)} {index + 1}")).strip()
-        kind = _localized_room_kind_label(kind_value, language)
-        return f"{index + 1}. {name} ({kind})"
+        name = str(room.get(CONF_ROOM_NAME, f"{room_label} {index + 1}")).strip()
+        return f"{index + 1}. {name} ({room_label})"
 
     def _result_data(self) -> dict[str, Any]:
         data = dict(self._current_config)

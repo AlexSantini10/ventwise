@@ -6,7 +6,7 @@
         "title": "Configuración inicial",
         "description": "Elige la fuente meteorológica, define los valores de confort interiores y, si quieres, selecciona uno o más dispositivos de notificación.",
         "data": {
-          "debug_mode_enabled": "Muestra controles de prueba de notificaciones de apertura y cierre por habitación. Las notificaciones de depuración son solo informativas y nunca ejecutan automatizaciones de Home Assistant.",
+          "debug_mode_enabled": "Activar controles de prueba de notificaciones",
           "outdoor_weather_entity_id": "Fuente meteorológica",
           "temperature_unit": "Unidad de temperatura",
           "wind_speed_unit": "Unidad de velocidad del viento",
@@ -57,7 +57,7 @@
       },
       "outdoor_overrides": {
         "title": "Valores exteriores manuales",
-        "description": "Rellena solo los campos que hayas activado con las casillas. Unidades de origen detectadas: {sensor_units_summary}.",
+        "description": "Rellena solo los campos que hayas activado con las casillas.",
         "data": {
           "outdoor_temperature_unit": "Unidad de temperatura exterior manual",
           "outdoor_humidity_unit": "Unidad de humedad exterior manual",
@@ -67,9 +67,9 @@
           "wind_speed_entity_id": "Velocidad del viento exterior manual"
         },
         "data_description": {
-          "outdoor_temperature_unit": "Opcional. Úsalo si el sensor no declara correctamente su unidad.",
-          "outdoor_humidity_unit": "Opcional. Úsalo si el sensor no declara correctamente su unidad.",
-          "outdoor_wind_speed_unit": "Opcional. Úsalo si el sensor no declara correctamente su unidad.",
+          "outdoor_temperature_unit": "Opcional. Úsalo si el sensor no declara correctamente su unidad. Detectada: {detected_temperature_unit}.",
+          "outdoor_humidity_unit": "Opcional. Úsalo si el sensor no declara correctamente su unidad. Detectada: {detected_humidity_unit}.",
+          "outdoor_wind_speed_unit": "Opcional. Úsalo si el sensor no declara correctamente su unidad. Detectada: {detected_wind_speed_unit}.",
           "outdoor_temperature_entity_id": "Obligatorio solo cuando la temperatura manual está activada.",
           "outdoor_humidity_entity_id": "Obligatorio solo cuando la humedad manual está activada.",
           "wind_speed_entity_id": "Obligatorio solo cuando la velocidad del viento manual está activada."
@@ -77,44 +77,32 @@
       },
       "room_units": {
         "title": "Unidades de los sensores",
-        "description": "Revisa las unidades detectadas para los sensores seleccionados. Unidades de origen detectadas: {sensor_units_summary}. Confírmalas o corrígelas antes de continuar. ratio representa una fracción de 0 a 1.",
+        "description": "Revisa las unidades detectadas para los sensores seleccionados. Confírmalas o corrígelas antes de continuar. ratio representa una fracción de 0 a 1.",
         "data": {
           "temperature_unit_override": "Unidad de temperatura de origen",
           "humidity_unit_override": "Unidad de humedad de origen",
           "co2_unit_override": "Unidad de CO₂ de origen"
         },
         "data_description": {
-          "temperature_unit_override": "Selecciona la unidad declarada por el sensor de temperatura.",
-          "humidity_unit_override": "Selecciona la unidad declarada por el sensor de humedad.",
-          "co2_unit_override": "Selecciona la unidad declarada por el sensor de CO₂."
+          "temperature_unit_override": "Selecciona la unidad declarada por el sensor de temperatura. Detectada: {detected_temperature_unit}.",
+          "humidity_unit_override": "Selecciona la unidad declarada por el sensor de humedad. Detectada: {detected_humidity_unit}.",
+          "co2_unit_override": "Selecciona la unidad declarada por el sensor de CO₂. Detectada: {detected_co2_unit}."
         }
       },
       "rooms": {
         "title": "Habitaciones",
-        "description": "Añade, edita o elimina habitaciones y macrohabitaciones para espacios que comparten el mismo aire.",
+        "description": "Añade, edita o elimina habitaciones.",
         "menu_options": {
           "add_room": "Añadir habitación",
-          "add_macro_room": "Añadir macrohabitación",
           "edit_room": "Editar habitación",
           "remove_room": "Eliminar habitación",
           "finish": "Listo"
         },
         "menu_option_descriptions": {
           "add_room": "Crea una habitación para un espacio individual.",
-          "add_macro_room": "Crea un área agrupada para espacios que comparten las mismas ventanas.",
-          "edit_room": "Actualiza una habitación o área agrupada existente.",
-          "remove_room": "Elimina una habitación o área agrupada existente.",
+          "edit_room": "Actualiza una habitación existente.",
+          "remove_room": "Elimina una habitación existente.",
           "finish": "Saltar las habitaciones por ahora y guardar la configuración."
-        }
-      },
-      "edit_room_select": {
-        "title": "Editar habitación",
-        "description": "Elige la habitación que quieres actualizar.",
-        "data": {
-          "room_selection": "Habitación"
-        },
-        "data_description": {
-          "room_selection": "Selecciona una de las habitaciones ya guardadas en VentWise."
         }
       },
       "remove_room_select": {
@@ -202,80 +190,6 @@
           "target_humidity_percent_override": "Opcional. Usa un porcentaje de humedad de confort específico para esta habitación en lugar del global."
         }
       },
-      "add_macro_room": {
-        "title": "Añadir macrohabitación",
-        "description": "Crea un área agrupada para espacios que comparten las mismas ventanas. También puedes definir un override de temperatura de confort para esta área.",
-        "data": {
-          "temperature_unit_override": "Unidad del sensor de temperatura",
-          "humidity_unit_override": "Unidad del sensor de humedad",
-          "co2_unit_override": "Unidad del sensor de CO₂",
-          "enabled": "Incluir esta habitación",
-          "name": "Nombre de la macrohabitación",
-          "temperature_entity_id": "Sensor de temperatura interior",
-          "target_temperature_c_override": "Override de temperatura de confort de la habitación",
-          "humidity_entity_id": "Sensor de humedad interior",
-          "co2_entity_id": "Sensor de CO₂ del área",
-          "co2_enabled": "Usar CO₂ para esta área",
-          "window_sensor_entity_ids": "Contactos de ventana",
-          "window_sensor_inverted_entity_ids": "Invertir estados de contactos seleccionados",
-          "target_temperature_c_override_enabled": "Habilitar anulación de temperatura ambiente",
-          "target_humidity_percent_override_enabled": "Habilitar anulación de humedad ambiental",
-          "action_change_hold_minutes": "Espere antes de revertir el consejo (minutos)",
-          "action_lockout_minutes": "Mantener aviso de habitación durante (minutos)",
-          "target_humidity_percent_override": "Override de humedad de confort (%) de la habitación"
-        },
-        "data_description": {
-          "enabled": "Desactiva esto si no quieres que VentWise tenga en cuenta esta área.",
-          "name": "Un nombre fácil de reconocer, como Planta superior o Zona de estar.",
-          "temperature_entity_id": "Selecciona el sensor principal de temperatura de esta área.",
-          "target_temperature_c_override": "Opcional. Introduce esta temperatura de confort del área en {temperature_unit}.",
-          "humidity_entity_id": "Opcional. Selecciona el sensor de humedad de esta área.",
-          "co2_entity_id": "Opcional. Selecciona el sensor de CO₂ de esta área.",
-          "co2_enabled": "Usa el sensor de CO₂ seleccionado para esta área.",
-          "target_temperature_c_override_enabled": "Actívelo si desea que VentWise use una temperatura de confort específica del área.",
-          "target_humidity_percent_override_enabled": "Actívelo si desea que VentWise utilice una humedad de confort específica del área.",
-          "action_change_hold_minutes": "Espere tanto tiempo antes de cambiar una recomendación abierta a una recomendación cerrada, o al revés.",
-          "action_lockout_minutes": "Después de una recomendación abierta o cerrada, evite una recomendación opuesta durante tanto tiempo. Los cierres urgentes de seguridad nunca se retrasan.",
-          "target_humidity_percent_override": "Opcional. Usa un porcentaje de humedad de confort específico para esta área en lugar del global."
-        }
-      },
-      "edit_macro_room_form": {
-        "title": "Editar macrohabitación",
-        "description": "Actualiza el área seleccionada que comparte las mismas ventanas. También puedes cambiar el override de temperatura de confort del área.",
-        "data": {
-          "temperature_unit_override": "Unidad del sensor de temperatura",
-          "humidity_unit_override": "Unidad del sensor de humedad",
-          "co2_unit_override": "Unidad del sensor de CO₂",
-          "enabled": "Incluir esta habitación",
-          "name": "Nombre de la macrohabitación",
-          "temperature_entity_id": "Sensor de temperatura interior",
-          "target_temperature_c_override": "Override de temperatura de confort de la habitación",
-          "humidity_entity_id": "Sensor de humedad interior",
-          "co2_entity_id": "Sensor de CO₂ del área",
-          "co2_enabled": "Usar CO₂ para esta área",
-          "window_sensor_entity_ids": "Contactos de ventana",
-          "window_sensor_inverted_entity_ids": "Invertir estados de contactos seleccionados",
-          "action_change_hold_minutes": "Espere antes de revertir el consejo (minutos)",
-          "action_lockout_minutes": "Mantener aviso de habitación durante (minutos)",
-          "target_temperature_c_override_enabled": "Habilitar anulación de temperatura ambiente",
-          "target_humidity_percent_override_enabled": "Habilitar anulación de humedad ambiental",
-          "target_humidity_percent_override": "Override de humedad de confort (%) de la habitación"
-        },
-        "data_description": {
-          "enabled": "Desactiva esto si no quieres que VentWise tenga en cuenta esta área.",
-          "name": "Un nombre fácil de reconocer, como Planta superior o Zona de estar.",
-          "temperature_entity_id": "Selecciona el sensor principal de temperatura de esta área.",
-          "target_temperature_c_override": "Opcional. Introduce esta temperatura de confort del área en {temperature_unit}.",
-          "humidity_entity_id": "Opcional. Selecciona el sensor de humedad de esta área.",
-          "co2_entity_id": "Opcional. Selecciona el sensor de CO₂ de esta área.",
-          "co2_enabled": "Usa el sensor de CO₂ seleccionado para esta área.",
-          "action_change_hold_minutes": "Espere tanto tiempo antes de cambiar una recomendación abierta a una recomendación cerrada, o al revés.",
-          "action_lockout_minutes": "Después de una recomendación abierta o cerrada, evite una recomendación opuesta durante tanto tiempo. Los cierres urgentes de seguridad nunca se retrasan.",
-          "target_temperature_c_override_enabled": "Actívelo si desea que VentWise use una temperatura de confort específica del área.",
-          "target_humidity_percent_override_enabled": "Actívelo si desea que VentWise utilice una humedad de confort específica del área.",
-          "target_humidity_percent_override": "Opcional. Usa un porcentaje de humedad de confort específico para esta área en lugar del global."
-        }
-      },
       "edit_room": {
         "title": "Editar habitación",
         "description": "Elige la habitación que quieres actualizar.",
@@ -317,52 +231,10 @@
           "comfort": "Ajustes de confort",
           "notifications": "Notificaciones",
           "overrides": "Anulaciones exteriores",
-          "rooms": "Habitaciones",
-          "settings": "Ajustes"
+          "rooms": "Habitaciones"
         },
         "menu_option_descriptions": {
-          "rooms": "Añadir habitaciones y macrohabitaciones.",
-          "settings": "Clima, comodidad, notificaciones y datos exteriores en una sola pantalla."
-        }
-      },
-      "outdoor": {
-        "title": "Datos exteriores",
-        "description": "Usa las casillas para decidir qué mediciones exteriores vienen de entidades de Home Assistant en lugar del pronóstico.",
-        "data": {
-          "outdoor_temperature_override": "Usar temperatura exterior manual",
-          "outdoor_humidity_override": "Usar humedad exterior manual",
-          "wind_speed_override": "Usar velocidad del viento exterior manual"
-        },
-        "data_description": {
-          "outdoor_temperature_override": "Activa esta casilla para introducir una temperatura manual en lugar de usar el pronóstico.",
-          "outdoor_humidity_override": "Activa esta casilla para introducir una humedad manual en lugar de usar el pronóstico.",
-          "wind_speed_override": "Activa esta casilla para introducir una velocidad del viento manual en lugar de usar el pronóstico."
-        }
-      },
-      "basic": {
-        "title": "Ajustes básicos",
-        "description": "Mantén aquí los controles de uso diario.",
-        "data": {
-          "outdoor_weather_entity_id": "Fuente meteorológica",
-          "notification_device_id": "Dispositivos de notificación"
-        },
-        "data_description": {
-          "outdoor_weather_entity_id": "Elige la entidad meteorológica estándar de Home Assistant que VentWise puede usar hoy. Si no ves la fuente que necesitas, abre una issue en GitHub.",
-          "notification_device_id": "Elige uno o más dispositivos que recibirán notificaciones."
-        }
-      },
-      "advanced": {
-        "title": "Ajustes de confort",
-        "description": "Ajusta los valores de confort usados por VentWise.",
-        "data": {
-          "soft_outdoor_threshold_c": "Umbral de confort exterior",
-          "cooldown_minutes": "Pausa de notificaciones (minutos)",
-          "auto_comfort_temperature": "Utilice un objetivo de confort adaptativo al clima"
-        },
-        "data_description": {
-          "soft_outdoor_threshold_c": "Por encima de esta temperatura exterior, abrir las ventanas es menos útil.",
-          "cooldown_minutes": "Cuánto espera VentWise antes de enviar una notificación actualizada. Las recomendaciones idénticas permanecen suprimidas.",
-          "auto_comfort_temperature": "Utiliza su temperatura de confort como punto de partida y la ajusta gradualmente a partir de la temperatura exterior percibida. El ajuste está limitado a ±2°C dentro de un rango de seguridad interior de 18 a 26°C. Los sensores de la habitación determinan la recomendación pero nunca mueven el objetivo. Esto no controla un termostato ni un sistema HVAC."
+          "rooms": "Añade, edita o elimina habitaciones."
         }
       },
       "comfort": {
@@ -383,7 +255,10 @@
           "target_humidity_percent": "Introduce la humedad de confort.",
           "soft_outdoor_threshold_c": "Introduce el umbral de confort exterior en {temperature_unit}.",
           "co2_threshold_ppm": "Introduce el umbral de CO₂ en ppm.",
-          "stability_minutes": "Introduce el retraso en minutos (min)."
+          "stability_minutes": "Introduce el retraso en minutos (min).",
+          "auto_comfort_temperature": "Utiliza su temperatura de confort como punto de partida y la ajusta gradualmente a partir de la temperatura exterior percibida. El ajuste está limitado a ±2°C dentro de un rango de seguridad interior de 18 a 26°C. Los sensores de la habitación determinan la recomendación pero nunca mueven el objetivo. Esto no controla un termostato ni un sistema HVAC.",
+          "co2_enabled": "Recomendado cuando hay un sensor de CO₂ disponible. Da prioridad al aire fresco cuando el CO₂ es alto.",
+          "co2_entity_id": "Sensor de CO₂ predeterminado opcional utilizado en habitaciones sin sensor propio."
         }
       },
       "notifications": {
@@ -396,6 +271,14 @@
           "debug_mode_enabled": "Activar controles de prueba de notificaciones",
           "safety_bypass_quiet_hours": "Permitir notificaciones de seguridad durante las horas de silencio",
           "cooldown_minutes": "Pausa de notificaciones (minutos)"
+        },
+        "data_description": {
+          "notification_device_id": "Opcional. Elija los dispositivos que deberían recibir notificaciones VentWise.",
+          "home_assistant_notification_enabled": "Muestra cada recomendación de VentWise en el panel de notificaciones de Home Assistant.",
+          "diagnostic_notification_level": "Elija si Home Assistant muestra notificaciones adicionales para problemas de configuración o de datos del sensor.",
+          "debug_mode_enabled": "Muestra controles de prueba de notificaciones de apertura y cierre por habitación. Las notificaciones de depuración son solo informativas y nunca ejecutan automatizaciones de Home Assistant.",
+          "safety_bypass_quiet_hours": "Cuando está activado, las notificaciones de seguridad urgentes pueden enviarse durante las horas de silencio. La estabilidad, la pausa y la deduplicación siguen aplicándose.",
+          "cooldown_minutes": "Cuánto tiempo espera VentWise antes de enviar una recomendación actualizada para cada habitación. Las mismas recomendaciones permanecen suprimidas."
         }
       },
       "overrides": {
@@ -409,24 +292,27 @@
           "outdoor_temperature_entity_id": "Temperatura exterior manual",
           "outdoor_humidity_entity_id": "Humedad exterior manual",
           "wind_speed_entity_id": "Velocidad del viento exterior manual"
+        },
+        "data_description": {
+          "outdoor_weather_entity_id": "Elija la entidad meteorológica estándar de Home Assistant utilizada por VentWise.",
+          "outdoor_temperature_override": "Utilice la entidad de temperatura manual a continuación en lugar del pronóstico del tiempo.",
+          "outdoor_humidity_override": "Utilice la entidad de humedad manual a continuación en lugar del pronóstico del tiempo.",
+          "wind_speed_override": "Utilice la entidad de velocidad del viento manual a continuación en lugar del pronóstico del tiempo.",
+          "outdoor_temperature_entity_id": "Se requiere solo cuando la temperatura exterior manual está habilitada.",
+          "outdoor_humidity_entity_id": "Se requiere solo cuando la humedad exterior manual está habilitada.",
+          "wind_speed_entity_id": "Se requiere solo cuando la velocidad manual del viento exterior está habilitada."
         }
       },
       "rooms": {
         "title": "Habitaciones",
-        "description": "Añade, edita o elimina habitaciones y macrohabitaciones para espacios que comparten el mismo aire.",
+        "description": "Elige qué hacer con la habitación \"{room_name}\".",
         "menu_options": {
-          "add_room": "Añadir habitación",
-          "add_macro_room": "Añadir macrohabitación",
           "edit_room": "Editar habitación",
-          "remove_room": "Eliminar habitación",
-          "finish": "Listo"
+          "remove_room": "Eliminar habitación"
         },
         "menu_option_descriptions": {
-          "add_room": "Crea una habitación para un espacio individual.",
-          "add_macro_room": "Crea un área agrupada para espacios que comparten las mismas ventanas.",
-          "edit_room": "Actualiza una habitación o área agrupada existente.",
-          "remove_room": "Elimina una habitación o área agrupada existente.",
-          "finish": "Saltar las habitaciones por ahora y guardar la configuración."
+          "edit_room": "Actualiza una habitación existente.",
+          "remove_room": "Elimina una habitación existente."
         }
       },
       "edit_room_select": {
@@ -519,74 +405,6 @@
           "co2_enabled": "Usa el sensor de CO₂ seleccionado para esta habitación."
         }
       },
-      "add_macro_room": {
-        "title": "Añadir macrohabitación",
-        "description": "Crea un grupo más grande que se comporta como una habitación.",
-        "data": {
-          "name": "Nombre de la macrohabitación",
-          "temperature_entity_id": "Sensor de temperatura interior",
-          "humidity_entity_id": "Sensor de humedad interior",
-          "co2_entity_id": "Sensor de CO₂ del área",
-          "window_sensor_entity_ids": "Contactos de ventana",
-          "window_sensor_inverted_entity_ids": "Invertir estados de contactos seleccionados",
-          "target_temperature_c_override": "Override de temperatura de confort de la habitación",
-          "target_humidity_percent_override": "Override de humedad de confort (%) de la habitación",
-          "target_temperature_c_override_enabled": "Habilitar anulación de temperatura ambiente",
-          "target_humidity_percent_override_enabled": "Habilitar anulación de humedad ambiental",
-          "action_change_hold_minutes": "Espere antes de revertir el consejo (minutos)",
-          "action_lockout_minutes": "Mantener aviso de habitación durante (minutos)",
-          "enabled": "Incluir esta habitación",
-          "co2_enabled": "Usar CO₂ para esta área"
-        },
-        "data_description": {
-          "name": "Un nombre fácil de reconocer, como Planta superior o Zona de estar.",
-          "temperature_entity_id": "Selecciona el sensor principal de temperatura de esta área.",
-          "humidity_entity_id": "Opcional. Selecciona el sensor de humedad de esta área.",
-          "co2_entity_id": "Opcional. Selecciona el sensor de CO₂ de esta área.",
-          "target_temperature_c_override": "Opcional. Usa una temperatura de confort específica para esta área en lugar de la global.",
-          "target_humidity_percent_override": "Opcional. Usa un porcentaje de humedad de confort específico para esta área en lugar del global.",
-          "target_temperature_c_override_enabled": "Actívelo si desea que VentWise use una temperatura de confort específica del área.",
-          "target_humidity_percent_override_enabled": "Actívelo si desea que VentWise utilice una humedad de confort específica del área.",
-          "action_change_hold_minutes": "Espere tanto tiempo antes de cambiar una recomendación abierta a una recomendación cerrada, o al revés.",
-          "action_lockout_minutes": "Después de una recomendación abierta o cerrada, evite una recomendación opuesta durante tanto tiempo. Los cierres urgentes de seguridad nunca se retrasan.",
-          "enabled": "Desactiva esto si no quieres que VentWise tenga en cuenta esta área.",
-          "co2_enabled": "Usa el sensor de CO₂ seleccionado para esta área."
-        }
-      },
-      "edit_macro_room_form": {
-        "title": "Editar macrohabitación",
-        "description": "Actualiza el área más grande seleccionada.",
-        "data": {
-          "name": "Nombre de la macrohabitación",
-          "temperature_entity_id": "Sensor de temperatura interior",
-          "humidity_entity_id": "Sensor de humedad interior",
-          "co2_entity_id": "Sensor de CO₂ del área",
-          "window_sensor_entity_ids": "Contactos de ventana",
-          "window_sensor_inverted_entity_ids": "Invertir estados de contactos seleccionados",
-          "target_temperature_c_override": "Override de temperatura de confort de la habitación",
-          "target_humidity_percent_override": "Override de humedad de confort (%) de la habitación",
-          "action_change_hold_minutes": "Espere antes de revertir el consejo (minutos)",
-          "action_lockout_minutes": "Mantener aviso de habitación durante (minutos)",
-          "target_temperature_c_override_enabled": "Habilitar anulación de temperatura ambiente",
-          "target_humidity_percent_override_enabled": "Habilitar anulación de humedad ambiental",
-          "enabled": "Incluir esta habitación",
-          "co2_enabled": "Usar CO₂ para esta área"
-        },
-        "data_description": {
-          "name": "Un nombre fácil de reconocer, como Planta superior o Zona de estar.",
-          "temperature_entity_id": "Selecciona el sensor principal de temperatura de esta área.",
-          "humidity_entity_id": "Opcional. Selecciona el sensor de humedad de esta área.",
-          "co2_entity_id": "Opcional. Selecciona el sensor de CO₂ de esta área.",
-          "target_temperature_c_override": "Opcional. Usa una temperatura de confort específica para esta área en lugar de la global.",
-          "target_humidity_percent_override": "Opcional. Usa un porcentaje de humedad de confort específico para esta área en lugar del global.",
-          "action_change_hold_minutes": "Espere tanto tiempo antes de cambiar una recomendación abierta a una recomendación cerrada, o al revés.",
-          "action_lockout_minutes": "Después de una recomendación abierta o cerrada, evite una recomendación opuesta durante tanto tiempo. Los cierres urgentes de seguridad nunca se retrasan.",
-          "target_temperature_c_override_enabled": "Actívelo si desea que VentWise use una temperatura de confort específica del área.",
-          "target_humidity_percent_override_enabled": "Actívelo si desea que VentWise utilice una humedad de confort específica del área.",
-          "enabled": "Desactiva esto si no quieres que VentWise tenga en cuenta esta área.",
-          "co2_enabled": "Usa el sensor de CO₂ seleccionado para esta área."
-        }
-      },
       "units": {
         "title": "Unidades de medida",
         "data": {
@@ -594,70 +412,18 @@
           "wind_speed_unit": "Unidad de velocidad del viento"
         }
       },
-      "settings": {
-        "title": "Configuración de VentWise",
-        "description": "Configure aquí la comodidad diaria, las notificaciones y los datos exteriores. Las entidades exteriores manuales solo se requieren cuando su interruptor correspondiente está habilitado.",
-        "data": {
-          "debug_mode_enabled": "Muestra controles de prueba de notificaciones de apertura y cierre por habitación. Las notificaciones de depuración son solo informativas y nunca ejecutan automatizaciones de Home Assistant.",
-          "outdoor_weather_entity_id": "Fuente meteorológica",
-          "temperature_unit": "Unidad de temperatura",
-          "wind_speed_unit": "Unidad de velocidad del viento",
-          "target_temperature_c": "Temperatura de confort",
-          "auto_comfort_temperature": "Adaptar la temperatura de confort automáticamente",
-          "target_humidity_percent": "Humedad de confort",
-          "stability_minutes": "Esperar antes de recomendar (minutos)",
-          "notification_device_id": "Dispositivos de notificación",
-          "home_assistant_notification_enabled": "Mostrar notificaciones en Home Assistant",
-          "safety_bypass_quiet_hours": "Permitir notificaciones de seguridad durante las horas de silencio",
-          "diagnostic_notification_level": "Notificaciones de diagnóstico",
-          "co2_enabled": "Considere el CO₂ en las recomendaciones",
-          "co2_entity_id": "Inicio Sensor de CO₂",
-          "co2_threshold_ppm": "Umbral de CO₂ (ppm)",
-          "soft_outdoor_threshold_c": "Umbral de confort exterior",
-          "cooldown_minutes": "Tiempo de reutilización de notificaciones por habitación (minutos)",
-          "outdoor_temperature_override": "Usar temperatura exterior manual",
-          "outdoor_humidity_override": "Utilice humedad exterior manual.",
-          "wind_speed_override": "Utilice la velocidad del viento exterior manual",
-          "outdoor_temperature_entity_id": "Temperatura exterior manual",
-          "outdoor_humidity_entity_id": "Humedad exterior manual",
-          "wind_speed_entity_id": "Velocidad del viento exterior manual"
-        },
-        "data_description": {
-          "debug_mode_enabled": "Muestra controles de prueba de notificaciones de apertura y cierre por habitación. Las notificaciones de depuración son solo informativas y nunca ejecutan automatizaciones de Home Assistant.",
-          "outdoor_weather_entity_id": "Elija la entidad meteorológica estándar de Home Assistant utilizada por VentWise.",
-          "target_temperature_c": "Establezca la temperatura interior que le resulte cómoda cuando esté en casa.",
-          "auto_comfort_temperature": "Utiliza su temperatura de confort como punto de partida y la ajusta gradualmente a partir de la temperatura exterior percibida. El ajuste está limitado a ±2°C dentro de un rango de seguridad interior de 18 a 26°C. Los sensores de la habitación determinan la recomendación pero nunca mueven el objetivo. Esto no controla un termostato ni un sistema HVAC.",
-          "target_humidity_percent": "Establezca la humedad interior que le resulte cómoda cuando esté en casa.",
-          "stability_minutes": "Cuánto tiempo debe permanecer sin cambios una recomendación antes de que VentWise le notifique.",
-          "notification_device_id": "Opcional. Elija los dispositivos que deberían recibir notificaciones VentWise.",
-          "home_assistant_notification_enabled": "Muestra cada recomendación de VentWise en el panel de notificaciones de Home Assistant.",
-          "safety_bypass_quiet_hours": "Cuando está activado, las notificaciones de seguridad urgentes pueden enviarse durante las horas de silencio. La estabilidad, la pausa y la deduplicación siguen aplicándose.",
-          "diagnostic_notification_level": "Elija si Home Assistant muestra notificaciones adicionales para problemas de configuración o de datos del sensor.",
-          "co2_enabled": "Recomendado cuando hay un sensor de CO₂ disponible. Da prioridad al aire fresco cuando el CO₂ es alto.",
-          "co2_entity_id": "Sensor de CO₂ predeterminado opcional utilizado en habitaciones sin sensor propio.",
-          "co2_threshold_ppm": "Nivel de CO₂ en el que VentWise comienza a priorizar el aire fresco.",
-          "soft_outdoor_threshold_c": "Por encima de esta temperatura exterior, abrir las ventanas resulta menos útil.",
-          "cooldown_minutes": "Cuánto tiempo espera VentWise antes de enviar una recomendación actualizada para cada habitación. Las mismas recomendaciones permanecen suprimidas.",
-          "outdoor_temperature_override": "Utilice la entidad de temperatura manual a continuación en lugar del pronóstico del tiempo.",
-          "outdoor_humidity_override": "Utilice la entidad de humedad manual a continuación en lugar del pronóstico del tiempo.",
-          "wind_speed_override": "Utilice la entidad de velocidad del viento manual a continuación en lugar del pronóstico del tiempo.",
-          "outdoor_temperature_entity_id": "Se requiere solo cuando la temperatura exterior manual está habilitada.",
-          "outdoor_humidity_entity_id": "Se requiere solo cuando la humedad exterior manual está habilitada.",
-          "wind_speed_entity_id": "Se requiere solo cuando la velocidad manual del viento exterior está habilitada."
-        }
-      },
       "room_units": {
         "title": "Unidades de los sensores",
-        "description": "Revisa las unidades detectadas para los sensores seleccionados. Unidades de origen detectadas: {sensor_units_summary}. Confírmalas o corrígelas antes de continuar. ratio representa una fracción de 0 a 1.",
+        "description": "Revisa las unidades detectadas para los sensores seleccionados. Confírmalas o corrígelas antes de continuar. ratio representa una fracción de 0 a 1.",
         "data": {
           "temperature_unit_override": "Unidad de temperatura de origen",
           "humidity_unit_override": "Unidad de humedad de origen",
           "co2_unit_override": "Unidad de CO₂ de origen"
         },
         "data_description": {
-          "temperature_unit_override": "Selecciona la unidad declarada por el sensor de temperatura.",
-          "humidity_unit_override": "Selecciona la unidad declarada por el sensor de humedad.",
-          "co2_unit_override": "Selecciona la unidad declarada por el sensor de CO₂."
+          "temperature_unit_override": "Selecciona la unidad declarada por el sensor de temperatura. Detectada: {detected_temperature_unit}.",
+          "humidity_unit_override": "Selecciona la unidad declarada por el sensor de humedad. Detectada: {detected_humidity_unit}.",
+          "co2_unit_override": "Selecciona la unidad declarada por el sensor de CO₂. Detectada: {detected_co2_unit}."
         }
       }
     },
@@ -670,13 +436,16 @@
     }
   },
   "selector": {
-    "outdoor_source": {
-      "options": {}
-    },
     "diagnostic_notification_level": {
       "options": {
         "essential": "Esencial",
         "diagnostic": "Diagnóstico"
+      }
+    },
+    "room_selection": {
+      "options": {
+        "add_room": "Añadir habitación",
+        "room": "Habitación"
       }
     }
   },

@@ -141,7 +141,14 @@ significant changes to flows, menus, translations or entity names.
 - `tests/translations/flow_walker.py` drives the real flow managers and records
   every screen; extend it, rather than a hand-written list, when a flow gains a
   step or branch. Errors and abort reasons the code can raise are discovered
-  statically from the flow sources.
+  statically from the flow sources. The same walk fails on dead catalog keys:
+  every step and menu entry in a locale file must be reachable through a flow.
+- User-facing words never live in flow code. Selectors with fixed options need a
+  `translation_key` (and `selector.<key>.options` labels), and
+  `description_placeholders` carry only language-neutral values such as unit
+  symbols; the sentence around them belongs to the catalog.
+  `scripts/check_localization.py` flags literal placeholder values and fixed-option
+  selectors without a `translation_key`.
 - `tests/ui/dialog.py` reads the open flow dialog across shadow roots. Assert
   against the catalog, never a hard-coded string, so a new language or wording
   needs no UI-test change. A menu must list only the options the flow offers at

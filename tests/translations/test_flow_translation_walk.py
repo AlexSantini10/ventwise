@@ -146,3 +146,57 @@ def test_every_error_and_abort_the_code_can_raise_is_translated(locale: str) -> 
         if not isinstance(_get(catalog, flow, "abort", key), str)
     ]
     assert not missing, NL.join(missing)
+
+
+@pytest.mark.parametrize("locale", REQUIRED_LOCALES)
+async def test_no_catalog_step_or_menu_entry_is_dead(hass: HomeAssistant, locale: str) -> None:
+    """Every step and menu entry in the catalog must be reachable by a user.
+
+    The walkers drive the real flows, so anything they never show (a removed
+    feature, a renamed step) is a dead key that translators would keep paying for.
+    """
+
+    hass.config.language = locale
+    catalog = _catalog(locale)
+    walks = {"config": await walk_config_flow(hass), "options": await walk_options_flow(hass)}
+    dead: list[str] = []
+    for flow, walk in walks.items():
+        steps = {item.step_id for item in walk.seen if item.step_id}
+        menu_options = {
+            (item.step_id, option)
+            for item in walk.seen
+            if item.kind == "menu"
+            for option in item.menu_options
+        }
+        for step_id, step in catalog[flow]["step"].items():
+            if step_id not in steps:
+                dead.append(f"{flow}.step.{step_id}")
+                continue
+            for group in ("menu_options", "menu_option_descriptions"):
+                dead.extend(
+                    f"{flow}.step.{step_id}.{group}.{option}"
+                    for option in step.get(group, {})
+                    if (step_id, option) not in menu_options
+                )
+    assert not dead, NL.join(sorted(dead))
+
+
+@pytest.mark.parametrize("locale", REQUIRED_LOCALES)
+async def test_room_labels_come_from_the_catalog(hass: HomeAssistant, locale: str) -> None:
+    """Saved-room labels and default names use the catalog's word for "room"."""
+
+    from custom_components.ventwise.configuration.configuration_helpers import async_room_label
+
+    hass.config.language = locale
+    room = _get(_catalog(locale), "selector", "room_selection", "options", "room")
+    assert room
+    assert await async_room_label(hass) == room
+
+    walk: Walk = await walk_options_flow(hass)
+    labelled = [
+        option
+        for item in walk.seen
+        for option in item.selector_options
+        if option not in {"add_room"}
+    ]
+    assert labelled and all(option.endswith(f"({room})") for option in labelled), labelled

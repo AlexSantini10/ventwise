@@ -138,20 +138,20 @@ def test_adaptive_comfort_help_explains_the_calculation_and_control_boundary() -
     russian = _load_translation("ru")
     english_help = (
         english["config"]["step"]["user"]["data_description"]["auto_comfort_temperature"],
-        english["options"]["step"]["settings"]["data_description"][
+        english["options"]["step"]["comfort"]["data_description"][
             "auto_comfort_temperature"
         ],
     )
     italian_help = (
         italian["config"]["step"]["user"]["data_description"]["auto_comfort_temperature"],
-        italian["options"]["step"]["settings"]["data_description"][
+        italian["options"]["step"]["comfort"]["data_description"][
             "auto_comfort_temperature"
         ],
     )
 
     russian_help = (
         russian["config"]["step"]["user"]["data_description"]["auto_comfort_temperature"],
-        russian["options"]["step"]["settings"]["data_description"][
+        russian["options"]["step"]["comfort"]["data_description"][
             "auto_comfort_temperature"
         ],
     )

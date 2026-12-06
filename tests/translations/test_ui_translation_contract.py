@@ -15,8 +15,6 @@ except ModuleNotFoundError:
     pytest.importorskip("voluptuous")
 
 from custom_components.ventwise.configuration.configuration_helpers import (  # noqa: E402
-    build_advanced_options_schema,
-    build_basic_options_schema,
     build_comfort_schema,
     build_config_schema,
     build_notification_schema,
@@ -24,7 +22,6 @@ from custom_components.ventwise.configuration.configuration_helpers import (  # 
     build_outdoor_source_schema,
     build_override_schema,
     build_room_schema,
-    build_settings_schema,
     build_unit_schema,
 )
 from custom_components.ventwise.const import (  # noqa: E402
@@ -45,7 +42,7 @@ MENU_OPTIONS = {
     },
     "options": {
         "init": {"units", "comfort", "notifications", "overrides", "rooms"},
-        "rooms": {"add_room", "edit_room", "remove_room", "finish"},
+        "rooms": {"edit_room", "remove_room"},
     },
 }
 
@@ -75,12 +72,9 @@ def _schemas() -> dict[tuple[str, str], Any]:
             }
         ),
         ("options", "units"): build_unit_schema({}),
-        ("options", "settings"): build_settings_schema({}),
         ("options", "comfort"): build_comfort_schema({}),
         ("options", "notifications"): build_notification_schema({}),
         ("options", "overrides"): build_override_schema({}),
-        ("options", "basic"): build_basic_options_schema({}),
-        ("options", "advanced"): build_advanced_options_schema({}),
         **{("config", step): schema for step, kind in ROOM_STEPS for schema in [room_schemas[f"{step}:{kind}"]]},
         **{("options", step): schema for step, kind in ROOM_STEPS for schema in [room_schemas[f"{step}:{kind}"]]},
     }
@@ -110,6 +104,24 @@ def test_selector_options_have_localized_labels(locale: str) -> None:
     labels = translations["selector"]["diagnostic_notification_level"]["options"]
     missing = sorted(option for option in options if not labels.get(option))
     assert not missing, f"{locale} is missing selector labels: {missing}"
+
+
+def test_fixed_option_selectors_use_their_translation_key() -> None:
+    """Without ``translation_key`` Home Assistant shows the raw option ids."""
+
+    schema = build_config_schema({})
+    selector = next(
+        value
+        for key, value in schema.schema.items()
+        if getattr(key, "schema", key) == CONF_DIAGNOSTIC_NOTIFICATION_LEVEL
+    )
+    assert selector.config["translation_key"] == CONF_DIAGNOSTIC_NOTIFICATION_LEVEL
+
+
+@pytest.mark.parametrize("locale", LOCALES)
+def test_add_room_option_is_translated(locale: str) -> None:
+    labels = _load(locale)["selector"]["room_selection"]["options"]
+    assert labels.get("add_room"), f"{locale} has no label for the add-room option"
 
 
 def test_selector_options_are_declared_in_the_source_catalog() -> None:

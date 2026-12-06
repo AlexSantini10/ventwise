@@ -6,7 +6,7 @@
         "title": "初始设置",
         "description": "选择天气来源，设置室内舒适值，如果需要，还可以选择一个或多个通知设备。",
         "data": {
-          "debug_mode_enabled": "显示每个房间的开窗和关窗通知测试控件。调试通知仅供参考，绝不会执行 Home Assistant 自动化。",
+          "debug_mode_enabled": "启用通知测试控件",
           "outdoor_weather_entity_id": "天气来源",
           "temperature_unit": "温度单位",
           "wind_speed_unit": "风速单位",
@@ -57,7 +57,7 @@
       },
       "outdoor_overrides": {
         "title": "手动室外值",
-        "description": "只填写你通过复选框启用的字段。检测到的源单位：{sensor_units_summary}。",
+        "description": "只填写你通过复选框启用的字段。",
         "data": {
           "outdoor_temperature_unit": "手动室外温度单位",
           "outdoor_humidity_unit": "手动室外湿度单位",
@@ -67,9 +67,9 @@
           "wind_speed_entity_id": "手动室外风速"
         },
         "data_description": {
-          "outdoor_temperature_unit": "可选。传感器未正确声明单位时使用。",
-          "outdoor_humidity_unit": "可选。传感器未正确声明单位时使用。",
-          "outdoor_wind_speed_unit": "可选。传感器未正确声明单位时使用。",
+          "outdoor_temperature_unit": "可选。传感器未正确声明单位时使用。检测到：{detected_temperature_unit}。",
+          "outdoor_humidity_unit": "可选。传感器未正确声明单位时使用。检测到：{detected_humidity_unit}。",
+          "outdoor_wind_speed_unit": "可选。传感器未正确声明单位时使用。检测到：{detected_wind_speed_unit}。",
           "outdoor_temperature_entity_id": "仅在启用手动温度时必填。",
           "outdoor_humidity_entity_id": "仅在启用手动湿度时必填。",
           "wind_speed_entity_id": "仅在启用手动风速时必填。"
@@ -77,44 +77,32 @@
       },
       "room_units": {
         "title": "传感器单位",
-        "description": "检查所选传感器检测到的单位。检测到的源单位：{sensor_units_summary}。确认或更正后再继续。ratio 表示 0 到 1 之间的分数。",
+        "description": "检查所选传感器检测到的单位。确认或更正后再继续。ratio 表示 0 到 1 之间的分数。",
         "data": {
           "temperature_unit_override": "温度源单位",
           "humidity_unit_override": "湿度源单位",
           "co2_unit_override": "CO₂ 源单位"
         },
         "data_description": {
-          "temperature_unit_override": "选择温度传感器声明的单位。",
-          "humidity_unit_override": "选择湿度传感器声明的单位。",
-          "co2_unit_override": "选择 CO₂ 传感器声明的单位。"
+          "temperature_unit_override": "选择温度传感器声明的单位。检测到：{detected_temperature_unit}。",
+          "humidity_unit_override": "选择湿度传感器声明的单位。检测到：{detected_humidity_unit}。",
+          "co2_unit_override": "选择 CO₂ 传感器声明的单位。检测到：{detected_co2_unit}。"
         }
       },
       "rooms": {
         "title": "房间",
-        "description": "添加、编辑或删除共享同一空气的房间和宏房间。",
+        "description": "添加、编辑或删除房间。",
         "menu_options": {
           "add_room": "添加房间",
-          "add_macro_room": "添加宏房间",
           "edit_room": "编辑房间",
           "remove_room": "删除房间",
           "finish": "完成"
         },
         "menu_option_descriptions": {
           "add_room": "为一个独立空间创建一个房间。",
-          "add_macro_room": "为共享同一扇窗的空间创建一个分组区域。",
-          "edit_room": "更新现有的房间或分组区域。",
-          "remove_room": "删除现有的房间或分组区域。",
+          "edit_room": "更新现有的房间。",
+          "remove_room": "删除现有的房间。",
           "finish": "先跳过房间设置并保存。"
-        }
-      },
-      "edit_room_select": {
-        "title": "编辑房间",
-        "description": "选择要更新的房间。",
-        "data": {
-          "room_selection": "房间"
-        },
-        "data_description": {
-          "room_selection": "选择 VentWise 中已保存的一个房间。"
         }
       },
       "remove_room_select": {
@@ -202,80 +190,6 @@
           "target_humidity_percent_override": "可选。使用该房间专属的舒适湿度百分比，而不是全局值。"
         }
       },
-      "add_macro_room": {
-        "title": "添加宏房间",
-        "description": "为共享同一扇窗的空间创建一个分组区域。你也可以为该区域设置舒适温度覆盖值。",
-        "data": {
-          "temperature_unit_override": "温度传感器单位",
-          "humidity_unit_override": "湿度传感器单位",
-          "co2_unit_override": "CO₂ 传感器单位",
-          "enabled": "包含此房间",
-          "name": "宏房间名称",
-          "temperature_entity_id": "室内温度传感器",
-          "target_temperature_c_override": "房间舒适温度覆盖",
-          "humidity_entity_id": "室内湿度传感器",
-          "co2_entity_id": "区域二氧化碳传感器",
-          "co2_enabled": "使用此区域的二氧化碳",
-          "window_sensor_entity_ids": "窗户传感器",
-          "window_sensor_inverted_entity_ids": "反转所选触点状态",
-          "target_temperature_c_override_enabled": "启用室温覆盖",
-          "target_humidity_percent_override_enabled": "启用房间湿度覆盖",
-          "action_change_hold_minutes": "撤销建议前等待（分钟）",
-          "action_lockout_minutes": "保留房间建议（分钟）",
-          "target_humidity_percent_override": "房间舒适湿度覆盖（%）"
-        },
-        "data_description": {
-          "enabled": "如果不想让 VentWise 处理该区域，就关闭。",
-          "name": "一个容易识别的名字，例如楼上或客厅区域。",
-          "temperature_entity_id": "选择该区域的主要温度传感器。",
-          "target_temperature_c_override": "可选。请输入该区域的舒适温度，单位为 {temperature_unit}。",
-          "humidity_entity_id": "可选。选择该区域的湿度传感器。",
-          "co2_entity_id": "可选。选择该区域的二氧化碳传感器。",
-          "co2_enabled": "使用所选的区域二氧化碳传感器。",
-          "target_temperature_c_override_enabled": "如果您希望 VentWise 使用特定于区域的舒适温度，请打开此选项。",
-          "target_humidity_percent_override_enabled": "如果您希望 VentWise 使用特定区域的舒适湿度，请打开此选项。",
-          "action_change_hold_minutes": "等待这么长时间，然后再将开放推荐更改为关闭推荐，反之亦然。",
-          "action_lockout_minutes": "在提出开仓或平仓建议后，在这么长的时间内防止出现相反的建议。紧急安全关闭绝不拖延。",
-          "target_humidity_percent_override": "可选。使用该区域专属的舒适湿度百分比，而不是全局值。"
-        }
-      },
-      "edit_macro_room_form": {
-        "title": "编辑宏房间",
-        "description": "更新所选共享同一扇窗的较大区域。你也可以修改该区域的舒适温度覆盖值。",
-        "data": {
-          "temperature_unit_override": "温度传感器单位",
-          "humidity_unit_override": "湿度传感器单位",
-          "co2_unit_override": "CO₂ 传感器单位",
-          "enabled": "包含此房间",
-          "name": "宏房间名称",
-          "temperature_entity_id": "室内温度传感器",
-          "target_temperature_c_override": "房间舒适温度覆盖",
-          "humidity_entity_id": "室内湿度传感器",
-          "co2_entity_id": "区域二氧化碳传感器",
-          "co2_enabled": "使用此区域的二氧化碳",
-          "window_sensor_entity_ids": "窗户传感器",
-          "window_sensor_inverted_entity_ids": "反转所选触点状态",
-          "action_change_hold_minutes": "撤销建议前等待（分钟）",
-          "action_lockout_minutes": "保留房间建议（分钟）",
-          "target_temperature_c_override_enabled": "启用室温覆盖",
-          "target_humidity_percent_override_enabled": "启用房间湿度覆盖",
-          "target_humidity_percent_override": "房间舒适湿度覆盖（%）"
-        },
-        "data_description": {
-          "enabled": "如果不想让 VentWise 处理该区域，就关闭。",
-          "name": "一个容易识别的名字，例如楼上或客厅区域。",
-          "temperature_entity_id": "选择该区域的主要温度传感器。",
-          "target_temperature_c_override": "可选。请输入该区域的舒适温度，单位为 {temperature_unit}。",
-          "humidity_entity_id": "可选。选择该区域的湿度传感器。",
-          "co2_entity_id": "可选。选择该区域的二氧化碳传感器。",
-          "co2_enabled": "使用所选的区域二氧化碳传感器。",
-          "action_change_hold_minutes": "等待这么长时间，然后再将开放推荐更改为关闭推荐，反之亦然。",
-          "action_lockout_minutes": "在提出开仓或平仓建议后，在这么长的时间内防止出现相反的建议。紧急安全关闭绝不拖延。",
-          "target_temperature_c_override_enabled": "如果您希望 VentWise 使用特定于区域的舒适温度，请打开此选项。",
-          "target_humidity_percent_override_enabled": "如果您希望 VentWise 使用特定区域的舒适湿度，请打开此选项。",
-          "target_humidity_percent_override": "可选。使用该区域专属的舒适湿度百分比，而不是全局值。"
-        }
-      },
       "edit_room": {
         "title": "编辑房间",
         "description": "选择要更新的房间。",
@@ -317,52 +231,10 @@
           "comfort": "舒适度设置",
           "notifications": "通知",
           "overrides": "室外数据覆盖",
-          "rooms": "房间",
-          "settings": "设置"
+          "rooms": "房间"
         },
         "menu_option_descriptions": {
-          "rooms": "添加房间和宏房间。",
-          "settings": "天气、舒适度、通知和户外数据尽在一个屏幕上。"
-        }
-      },
-      "outdoor": {
-        "title": "室外数据",
-        "description": "使用复选框决定哪些室外测量值来自 Home Assistant 实体，而不是天气预报。",
-        "data": {
-          "outdoor_temperature_override": "使用手动室外温度",
-          "outdoor_humidity_override": "使用手动室外湿度",
-          "wind_speed_override": "使用手动室外风速"
-        },
-        "data_description": {
-          "outdoor_temperature_override": "启用后，输入手动温度而不是使用天气预报。",
-          "outdoor_humidity_override": "启用后，输入手动湿度而不是使用天气预报。",
-          "wind_speed_override": "启用后，输入手动风速而不是使用天气预报。"
-        }
-      },
-      "basic": {
-        "title": "基础设置",
-        "description": "把日常控制放在这里。",
-        "data": {
-          "outdoor_weather_entity_id": "天气来源",
-          "notification_device_id": "通知设备"
-        },
-        "data_description": {
-          "outdoor_weather_entity_id": "选择 VentWise 当前可以使用的 Home Assistant 标准天气实体。如果没有你需要的来源，请到 GitHub 提交 issue。",
-          "notification_device_id": "选择一个或多个接收通知的设备。"
-        }
-      },
-      "advanced": {
-        "title": "舒适设置",
-        "description": "微调 VentWise 使用的舒适值。",
-        "data": {
-          "soft_outdoor_threshold_c": "室外舒适阈值",
-          "cooldown_minutes": "通知冷却时间（分钟）",
-          "auto_comfort_temperature": "使用适应气候的舒适度目标"
-        },
-        "data_description": {
-          "soft_outdoor_threshold_c": "高于这个室外温度时，开窗的价值会更低。",
-          "cooldown_minutes": "VentWise 发送更新通知前等待的时间；相同的建议会一直被抑制。",
-          "auto_comfort_temperature": "使用您的舒适温度作为基准，并根据感知的室外温度逐渐进行调整。在 18–26°C 室内安全范围内，调节范围限制为 ±2°C。房间传感器确定建议，但永远不会移动目标。这不控制恒温器或 HVAC 系统。"
+          "rooms": "添加、编辑或删除房间。"
         }
       },
       "comfort": {
@@ -383,7 +255,10 @@
           "target_humidity_percent": "输入舒适湿度。",
           "soft_outdoor_threshold_c": "输入单位为 {temperature_unit} 的室外舒适温度阈值。",
           "co2_threshold_ppm": "输入 CO₂ 阈值，单位为 ppm。",
-          "stability_minutes": "输入延迟，单位为分钟 (min)。"
+          "stability_minutes": "输入延迟，单位为分钟 (min)。",
+          "auto_comfort_temperature": "使用您的舒适温度作为基准，并根据感知的室外温度逐渐进行调整。在 18–26°C 室内安全范围内，调节范围限制为 ±2°C。房间传感器确定建议，但永远不会移动目标。这不控制恒温器或 HVAC 系统。",
+          "co2_enabled": "当有 CO2 传感器可用时推荐使用。当二氧化碳浓度较高时，它会优先考虑新鲜空气。",
+          "co2_entity_id": "没有自己的传感器的房间使用可选的默认二氧化碳传感器。"
         }
       },
       "notifications": {
@@ -396,6 +271,14 @@
           "debug_mode_enabled": "启用通知测试控件",
           "safety_bypass_quiet_hours": "允许在静默时段发送安全通知",
           "cooldown_minutes": "通知冷却时间（分钟）"
+        },
+        "data_description": {
+          "notification_device_id": "选修的。选择应接收 VentWise 通知的设备。",
+          "home_assistant_notification_enabled": "在 Home Assistant 的通知面板中显示每个 VentWise 建议。",
+          "diagnostic_notification_level": "选择 Home Assistant 是否显示有关配置或传感器数据问题的额外通知。",
+          "debug_mode_enabled": "显示每个房间的开窗和关窗通知测试控件。调试通知仅供参考，绝不会执行 Home Assistant 自动化。",
+          "safety_bypass_quiet_hours": "启用后，紧急安全通知可以在静默时段发送。稳定性、冷却时间和重复抑制仍然有效。",
+          "cooldown_minutes": "VentWise 在发送每个房间的更新推荐之前要等待多长时间。相同的建议仍然受到抑制。"
         }
       },
       "overrides": {
@@ -409,24 +292,27 @@
           "outdoor_temperature_entity_id": "手动室外温度",
           "outdoor_humidity_entity_id": "手动室外湿度",
           "wind_speed_entity_id": "手动室外风速"
+        },
+        "data_description": {
+          "outdoor_weather_entity_id": "选择 VentWise 使用的标准 Home Assistant 天气实体。",
+          "outdoor_temperature_override": "使用下面的手动温度实体代替天气预报。",
+          "outdoor_humidity_override": "使用下面的手动湿度实体代替天气预报。",
+          "wind_speed_override": "使用下面的手动风速实体代替天气预报。",
+          "outdoor_temperature_entity_id": "仅当启用手动室外温度时才需要。",
+          "outdoor_humidity_entity_id": "仅当启用手动室外湿度时才需要。",
+          "wind_speed_entity_id": "仅当启用手动室外风速时才需要。"
         }
       },
       "rooms": {
         "title": "房间",
-        "description": "为共享同一空气的空间添加、编辑或删除房间和宏房间。",
+        "description": "选择要对房间“{room_name}”执行的操作。",
         "menu_options": {
-          "add_room": "添加房间",
-          "add_macro_room": "添加宏房间",
           "edit_room": "编辑房间",
-          "remove_room": "删除房间",
-          "finish": "完成"
+          "remove_room": "删除房间"
         },
         "menu_option_descriptions": {
-          "add_room": "为一个独立空间创建一个房间。",
-          "add_macro_room": "为共享同一扇窗的空间创建一个分组区域。",
-          "edit_room": "更新现有的房间或分组区域。",
-          "remove_room": "删除现有的房间或分组区域。",
-          "finish": "先跳过房间并保存设置。"
+          "edit_room": "更新现有的房间。",
+          "remove_room": "删除现有的房间。"
         }
       },
       "edit_room_select": {
@@ -519,74 +405,6 @@
           "co2_enabled": "使用所选的房间二氧化碳传感器。"
         }
       },
-      "add_macro_room": {
-        "title": "添加宏房间",
-        "description": "创建一个更大的分组区域，像房间一样工作。",
-        "data": {
-          "name": "宏房间名称",
-          "temperature_entity_id": "室内温度传感器",
-          "humidity_entity_id": "室内湿度传感器",
-          "co2_entity_id": "区域二氧化碳传感器",
-          "window_sensor_entity_ids": "窗户传感器",
-          "window_sensor_inverted_entity_ids": "反转所选触点状态",
-          "target_temperature_c_override": "房间舒适温度覆盖",
-          "target_humidity_percent_override": "房间舒适湿度覆盖（%）",
-          "target_temperature_c_override_enabled": "启用室温覆盖",
-          "target_humidity_percent_override_enabled": "启用房间湿度覆盖",
-          "action_change_hold_minutes": "撤销建议前等待（分钟）",
-          "action_lockout_minutes": "保留房间建议（分钟）",
-          "enabled": "包含此房间",
-          "co2_enabled": "使用此区域的二氧化碳"
-        },
-        "data_description": {
-          "name": "一个容易识别的名字，例如楼上或客厅区域。",
-          "temperature_entity_id": "选择该区域的主要温度传感器。",
-          "humidity_entity_id": "可选。选择该区域的湿度传感器。",
-          "co2_entity_id": "可选。选择该区域的二氧化碳传感器。",
-          "target_temperature_c_override": "可选。使用该区域专属的舒适温度，而不是全局值。",
-          "target_humidity_percent_override": "可选。使用该区域专属的舒适湿度百分比，而不是全局值。",
-          "target_temperature_c_override_enabled": "如果您希望 VentWise 使用特定于区域的舒适温度，请打开此选项。",
-          "target_humidity_percent_override_enabled": "如果您希望 VentWise 使用特定区域的舒适湿度，请打开此选项。",
-          "action_change_hold_minutes": "等待这么长时间，然后再将开放推荐更改为关闭推荐，反之亦然。",
-          "action_lockout_minutes": "在提出开仓或平仓建议后，在这么长的时间内防止出现相反的建议。紧急安全关闭绝不拖延。",
-          "enabled": "如果不想让 VentWise 处理该区域，就关闭。",
-          "co2_enabled": "使用所选的区域二氧化碳传感器。"
-        }
-      },
-      "edit_macro_room_form": {
-        "title": "编辑宏房间",
-        "description": "更新所选更大区域。",
-        "data": {
-          "name": "宏房间名称",
-          "temperature_entity_id": "室内温度传感器",
-          "humidity_entity_id": "室内湿度传感器",
-          "co2_entity_id": "区域二氧化碳传感器",
-          "window_sensor_entity_ids": "窗户传感器",
-          "window_sensor_inverted_entity_ids": "反转所选触点状态",
-          "target_temperature_c_override": "房间舒适温度覆盖",
-          "target_humidity_percent_override": "房间舒适湿度覆盖（%）",
-          "action_change_hold_minutes": "撤销建议前等待（分钟）",
-          "action_lockout_minutes": "保留房间建议（分钟）",
-          "target_temperature_c_override_enabled": "启用室温覆盖",
-          "target_humidity_percent_override_enabled": "启用房间湿度覆盖",
-          "enabled": "包含此房间",
-          "co2_enabled": "使用此区域的二氧化碳"
-        },
-        "data_description": {
-          "name": "一个容易识别的名字，例如楼上或客厅区域。",
-          "temperature_entity_id": "选择该区域的主要温度传感器。",
-          "humidity_entity_id": "可选。选择该区域的湿度传感器。",
-          "co2_entity_id": "可选。选择该区域的二氧化碳传感器。",
-          "target_temperature_c_override": "可选。使用该区域专属的舒适温度，而不是全局值。",
-          "target_humidity_percent_override": "可选。使用该区域专属的舒适湿度百分比，而不是全局值。",
-          "action_change_hold_minutes": "等待这么长时间，然后再将开放推荐更改为关闭推荐，反之亦然。",
-          "action_lockout_minutes": "在提出开仓或平仓建议后，在这么长的时间内防止出现相反的建议。紧急安全关闭绝不拖延。",
-          "target_temperature_c_override_enabled": "如果您希望 VentWise 使用特定于区域的舒适温度，请打开此选项。",
-          "target_humidity_percent_override_enabled": "如果您希望 VentWise 使用特定区域的舒适湿度，请打开此选项。",
-          "enabled": "如果不想让 VentWise 处理该区域，就关闭。",
-          "co2_enabled": "使用所选的区域二氧化碳传感器。"
-        }
-      },
       "units": {
         "title": "测量单位",
         "data": {
@@ -594,70 +412,18 @@
           "wind_speed_unit": "风速单位"
         }
       },
-      "settings": {
-        "title": "VentWise 设置",
-        "description": "在此设置日常舒适度、通知和户外数据。仅当室外实体匹配的开关启用时，才需要手动操作。",
-        "data": {
-          "debug_mode_enabled": "显示每个房间的开窗和关窗通知测试控件。调试通知仅供参考，绝不会执行 Home Assistant 自动化。",
-          "outdoor_weather_entity_id": "天气来源",
-          "temperature_unit": "温度单位",
-          "wind_speed_unit": "风速单位",
-          "target_temperature_c": "舒适温度",
-          "auto_comfort_temperature": "自动适应舒适温度",
-          "target_humidity_percent": "舒适湿度",
-          "stability_minutes": "推荐前等待（分钟）",
-          "notification_device_id": "通知设备",
-          "home_assistant_notification_enabled": "在 Home Assistant 中显示通知",
-          "safety_bypass_quiet_hours": "允许在静默时段发送安全通知",
-          "diagnostic_notification_level": "诊断通知",
-          "co2_enabled": "在建议中考虑二氧化碳",
-          "co2_entity_id": "家用二氧化碳传感器",
-          "co2_threshold_ppm": "CO2 阈值 (ppm)",
-          "soft_outdoor_threshold_c": "户外舒适阈值",
-          "cooldown_minutes": "每个房间的通知冷却时间（分钟）",
-          "outdoor_temperature_override": "使用手动室外温度",
-          "outdoor_humidity_override": "使用手动室外湿度",
-          "wind_speed_override": "使用手动室外风速",
-          "outdoor_temperature_entity_id": "手动室外温度",
-          "outdoor_humidity_entity_id": "手动室外湿度",
-          "wind_speed_entity_id": "手动室外风速"
-        },
-        "data_description": {
-          "debug_mode_enabled": "显示每个房间的开窗和关窗通知测试控件。调试通知仅供参考，绝不会执行 Home Assistant 自动化。",
-          "outdoor_weather_entity_id": "选择 VentWise 使用的标准 Home Assistant 天气实体。",
-          "target_temperature_c": "设置您在家时感觉舒适的室内温度。",
-          "auto_comfort_temperature": "使用您的舒适温度作为基准，并根据感知的室外温度逐渐进行调整。在 18–26°C 室内安全范围内，调节范围限制为 ±2°C。房间传感器确定建议，但永远不会移动目标。这不控制恒温器或 HVAC 系统。",
-          "target_humidity_percent": "设置您在家时感觉舒适的室内湿度。",
-          "stability_minutes": "在 VentWise 通知您之前，建议必须保持不变多长时间。",
-          "notification_device_id": "选修的。选择应接收 VentWise 通知的设备。",
-          "home_assistant_notification_enabled": "在 Home Assistant 的通知面板中显示每个 VentWise 建议。",
-          "safety_bypass_quiet_hours": "启用后，紧急安全通知可以在静默时段发送。稳定性、冷却时间和重复抑制仍然有效。",
-          "diagnostic_notification_level": "选择 Home Assistant 是否显示有关配置或传感器数据问题的额外通知。",
-          "co2_enabled": "当有 CO2 传感器可用时推荐使用。当二氧化碳浓度较高时，它会优先考虑新鲜空气。",
-          "co2_entity_id": "没有自己的传感器的房间使用可选的默认二氧化碳传感器。",
-          "co2_threshold_ppm": "VentWise 开始优先考虑新鲜空气的二氧化碳水平。",
-          "soft_outdoor_threshold_c": "室外温度高于这个温度，打开窗户就没那么有用了。",
-          "cooldown_minutes": "VentWise 在发送每个房间的更新推荐之前要等待多长时间。相同的建议仍然受到抑制。",
-          "outdoor_temperature_override": "使用下面的手动温度实体代替天气预报。",
-          "outdoor_humidity_override": "使用下面的手动湿度实体代替天气预报。",
-          "wind_speed_override": "使用下面的手动风速实体代替天气预报。",
-          "outdoor_temperature_entity_id": "仅当启用手动室外温度时才需要。",
-          "outdoor_humidity_entity_id": "仅当启用手动室外湿度时才需要。",
-          "wind_speed_entity_id": "仅当启用手动室外风速时才需要。"
-        }
-      },
       "room_units": {
         "title": "传感器单位",
-        "description": "检查所选传感器检测到的单位。检测到的源单位：{sensor_units_summary}。确认或更正后再继续。ratio 表示 0 到 1 之间的分数。",
+        "description": "检查所选传感器检测到的单位。确认或更正后再继续。ratio 表示 0 到 1 之间的分数。",
         "data": {
           "temperature_unit_override": "温度源单位",
           "humidity_unit_override": "湿度源单位",
           "co2_unit_override": "CO₂ 源单位"
         },
         "data_description": {
-          "temperature_unit_override": "选择温度传感器声明的单位。",
-          "humidity_unit_override": "选择湿度传感器声明的单位。",
-          "co2_unit_override": "选择 CO₂ 传感器声明的单位。"
+          "temperature_unit_override": "选择温度传感器声明的单位。检测到：{detected_temperature_unit}。",
+          "humidity_unit_override": "选择湿度传感器声明的单位。检测到：{detected_humidity_unit}。",
+          "co2_unit_override": "选择 CO₂ 传感器声明的单位。检测到：{detected_co2_unit}。"
         }
       }
     },
@@ -670,13 +436,16 @@
     }
   },
   "selector": {
-    "outdoor_source": {
-      "options": {}
-    },
     "diagnostic_notification_level": {
       "options": {
         "essential": "基本",
         "diagnostic": "诊断"
+      }
+    },
+    "room_selection": {
+      "options": {
+        "add_room": "添加房间",
+        "room": "房间"
       }
     }
   },

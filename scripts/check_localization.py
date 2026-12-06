@@ -148,13 +148,30 @@ def scan_inline_ui_text(paths: tuple[Path, ...]) -> list[Issue]:
             issues.append(Issue("source", "inline_ui_text", str(path), str(error)))
             continue
         for call in (node for node in ast.walk(tree) if isinstance(node, ast.Call)):
-            function_name = getattr(call.func, "attr", "")
+            function_name = getattr(call.func, "attr", getattr(call.func, "id", ""))
+            if function_name == "SelectSelectorConfig":
+                keywords = {keyword.arg: keyword.value for keyword in call.keywords}
+                if isinstance(keywords.get("options"), ast.List) and "translation_key" not in keywords:
+                    issues.append(
+                        Issue("source", "selector_translation_key", f"{path.name}:{call.lineno}", "selector with fixed options needs a translation_key")
+                    )
+                continue
             if function_name not in {"async_show_form", "async_show_menu"}:
                 continue
             for keyword in call.keywords:
-                if keyword.arg not in {"title", "description", "menu_options"}:
+                if keyword.arg not in {"title", "description", "menu_options", "description_placeholders"}:
                     continue
-                values = list(ast.walk(keyword.value))
+                if keyword.arg == "description_placeholders":
+                    # Only placeholder *values* reach the user; the keys are identifiers.
+                    values = [
+                        node
+                        for mapping in ast.walk(keyword.value)
+                        if isinstance(mapping, ast.Dict)
+                        for value in mapping.values
+                        for node in ast.walk(value)
+                    ]
+                else:
+                    values = list(ast.walk(keyword.value))
                 for value_node in values:
                     if not isinstance(value_node, ast.Constant) or not isinstance(value_node.value, str):
                         continue

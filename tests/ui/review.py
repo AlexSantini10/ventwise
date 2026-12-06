@@ -24,6 +24,7 @@ from tests.ui.dialog import (
     ensure_entry,
     open_options,
     pick_entity,
+    set_state,
     submit,
     wait_for_text,
 )
@@ -102,6 +103,25 @@ def capture(language: str) -> None:
             wait_for_text(page, titles[screens[option]]["title"])
             _shot(page, language, f"{index}-options-{option}")
             close_dialog(page)
+
+        # The unit-confirmation screen only appears once a room has sensors.
+        set_state(session, "sensor.review_temperature", "21.5", {
+            "friendly_name": "Review temperature",
+            "unit_of_measurement": "°C",
+            "device_class": "temperature",
+        })
+        open_options(page, session.base_url)
+        wait_for_text(page, titles["init"]["title"])
+        click(page, labels["rooms"])
+        wait_for_text(page, titles["edit_room_select"]["title"])
+        submit(page)  # the only option is "add room"
+        wait_for_text(page, titles["add_room"]["title"])
+        _shot(page, language, "16-options-add-room")
+        pick_entity(page, "Review temperature")
+        submit(page)
+        wait_for_text(page, titles["room_units"]["title"])
+        _shot(page, language, "17-options-room-units")
+        close_dialog(page)
 
         page.goto(f"{session.base_url}/config/integrations/integration/ventwise")
         page.wait_for_timeout(2500)

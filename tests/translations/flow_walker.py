@@ -52,6 +52,16 @@ class Seen:
     errors: tuple[str, ...] = ()
     placeholders: frozenset[str] = frozenset()
     reason: str | None = None
+    selector_options: tuple[str, ...] = ()
+
+
+def _selector_option_values(schema: Any, field: str) -> list[str]:
+    """Option values of the selector named *field*, empty when the screen has none."""
+
+    for key, value in getattr(schema, "schema", {}).items():
+        if str(getattr(key, "schema", key)) == field:
+            return [_option_value(option) for option in value.config["options"]]
+    return []
 
 
 @dataclass
@@ -78,6 +88,7 @@ class Walk:
                 errors=tuple(sorted((result.get("errors") or {}).values())),
                 placeholders=frozenset(result.get("description_placeholders") or ()),
                 reason=result.get("reason"),
+                selector_options=tuple(_selector_option_values(schema, "room_selection")),
             )
         )
         return result
@@ -238,7 +249,13 @@ async def walk_config_flow(hass: HomeAssistant) -> Walk:
 def _first_option(result: dict[str, Any]) -> str:
     assert result["type"] == "form", result
     selector = next(iter(result["data_schema"].schema.values()))
-    return selector.config["options"][0]
+    return _option_value(selector.config["options"][0])
+
+
+def _option_value(option: Any) -> str:
+    """Selector options are plain strings or ``{"value", "label"}`` mappings."""
+
+    return str(option["value"] if isinstance(option, dict) else option)
 
 
 async def walk_options_flow(hass: HomeAssistant) -> Walk:
@@ -298,7 +315,7 @@ async def walk_options_flow(hass: HomeAssistant) -> Walk:
     flow = await start()
     await flow.send(next_step_id="rooms")
     selector = next(iter(flow.last["data_schema"].schema.values()))
-    await flow.send(**{CONF_ROOM_SELECTION: selector.config["options"][-1]})
+    await flow.send(**{CONF_ROOM_SELECTION: _option_value(selector.config["options"][-1])})
     await flow.send(
         **{
             CONF_ROOM_ENABLED: True,

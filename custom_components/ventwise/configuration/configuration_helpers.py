@@ -12,9 +12,11 @@ try:
     import probatio as vol
 except ModuleNotFoundError:  # Home Assistant versions before the probatio migration
     import voluptuous as vol
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.translation import async_get_translations
 from homeassistant.helpers.selector import (
     EntitySelector,
     EntitySelectorConfig,
@@ -26,6 +28,7 @@ from homeassistant.helpers.selector import (
 )
 
 from ..const import (
+    DOMAIN,
     CONF_COOLDOWN_MINUTES,
     CONF_AUTO_COMFORT_TEMPERATURE,
     CONF_CO2_ENABLED,
@@ -123,15 +126,8 @@ from .limits import (
 
 NUMERIC_ENTITY_DOMAINS = ["sensor", "input_number"]
 SOURCE_OPTIONS = (OUTDOOR_SOURCE_FORECAST, OUTDOOR_SOURCE_OVERRIDE)
-ROOM_KIND_LABELS: dict[str, dict[str, str]] = {
-    "en": {"room": "Room"},
-    "es": {"room": "Habitación"},
-    "it": {"room": "Stanza"},
-    "ru": {"room": "Комната"},
-    "fr": {"room": "Pièce"},
-    "de": {"room": "Zimmer"},
-    "zh-hans": {"room": "房间"},
-}
+DEFAULT_ROOM_LABEL = "Room"  # only when no translation catalog is reachable
+ROOM_LABEL_TRANSLATION_KEY = f"component.{DOMAIN}.selector.room_selection.options.room"
 OUTDOOR_OVERRIDE_FIELDS: tuple[tuple[str, str, str], ...] = (
     (
         CONF_OUTDOOR_TEMPERATURE_OVERRIDE,
@@ -167,6 +163,17 @@ class ConfigValidationError(ValueError):
 
     field: str
     message: str = "invalid_input"
+
+
+async def async_room_label(hass) -> str:
+    """Return the word for "room" in the Home Assistant language, from the catalog."""
+
+    if not isinstance(hass, HomeAssistant):
+        return DEFAULT_ROOM_LABEL
+    translations = await async_get_translations(
+        hass, hass.config.language, "selector", [DOMAIN]
+    )
+    return translations.get(ROOM_LABEL_TRANSLATION_KEY) or DEFAULT_ROOM_LABEL
 
 
 def _notification_device_selector(hass) -> SelectSelector:
@@ -232,7 +239,7 @@ def _notification_device_options(hass) -> list[dict[str, str]]:
         options.append(
             {
                 "value": LAB_NOTIFICATION_ENTITY_ID,
-                "label": "VentWise Lab notification device",
+                "label": "VentWise Lab",
             }
         )
     return sorted(options, key=lambda option: option["label"].casefold())
@@ -315,7 +322,8 @@ def build_config_schema(defaults: Mapping[str, object], hass=None, *, include_un
                     options=[
                         DIAGNOSTIC_NOTIFICATION_LEVEL_ESSENTIAL,
                         DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC,
-                    ]
+                    ],
+                    translation_key=CONF_DIAGNOSTIC_NOTIFICATION_LEVEL,
                 )
             ),
             vol.Required(
@@ -382,33 +390,63 @@ def _detected_source_unit(hass, entity_id: object, measurement: str) -> str | No
         return None
 
 
-def _display_source_unit(unit: str | None) -> str:
-    """Return a user-facing source-unit label without hiding raw metadata."""
-    if unit == "ratio":
-        return "ratio (0–1)"
-    return unit or "missing or unsupported"
+NO_DETECTED_UNIT = "—"
+DETECTED_UNIT_PLACEHOLDERS = {
+    "temperature": "detected_temperature_unit",
+    "humidity": "detected_humidity_unit",
+    "co2": "detected_co2_unit",
+    "wind_speed": "detected_wind_speed_unit",
+}
 
 
-def source_unit_summary(
-    sources: tuple[tuple[str, object, str], ...], hass=None
-) -> str:
-    """Summarize detected source units for the unit-confirmation step."""
-    return "; ".join(
-        f"{label}: {_display_source_unit(_detected_source_unit(hass, entity_id, measurement))}"
-        for label, entity_id, measurement in sources
-        if entity_id
-    ) or "no sensors selected"
+def detected_unit_placeholders(
+    sources: tuple[tuple[object, str], ...], hass=None
+) -> dict[str, str]:
+    """Describe the unit each selected source declares, without any wording.
+
+    The result feeds ``description_placeholders``; the sentence around each
+    value lives in the translation catalog. Values are unit symbols, the
+    ``ratio`` keyword or a dash, so nothing here needs translating.
+    """
+
+    placeholders = dict.fromkeys(DETECTED_UNIT_PLACEHOLDERS.values(), NO_DETECTED_UNIT)
+    for entity_id, measurement in sources:
+        if entity_id:
+            placeholders[DETECTED_UNIT_PLACEHOLDERS[measurement]] = (
+                _detected_source_unit(hass, entity_id, measurement) or NO_DETECTED_UNIT
+            )
+    return placeholders
 
 
-def outdoor_source_unit_summary(defaults: Mapping[str, object], hass=None) -> str:
-    """Summarize the units of enabled manual outdoor sources."""
+def outdoor_detected_unit_placeholders(
+    defaults: Mapping[str, object], hass=None
+) -> dict[str, str]:
+    """Detected units of the enabled manual outdoor sources."""
+
     sources = (
-        ("temperature", defaults.get(CONF_OUTDOOR_TEMPERATURE_ENTITY_ID), "temperature", CONF_OUTDOOR_TEMPERATURE_OVERRIDE),
-        ("humidity", defaults.get(CONF_OUTDOOR_HUMIDITY_ENTITY_ID), "humidity", CONF_OUTDOOR_HUMIDITY_OVERRIDE),
-        ("wind speed", defaults.get(CONF_WIND_SPEED_ENTITY_ID), "wind_speed", CONF_WIND_SPEED_OVERRIDE),
+        (CONF_OUTDOOR_TEMPERATURE_OVERRIDE, CONF_OUTDOOR_TEMPERATURE_ENTITY_ID, "temperature"),
+        (CONF_OUTDOOR_HUMIDITY_OVERRIDE, CONF_OUTDOOR_HUMIDITY_ENTITY_ID, "humidity"),
+        (CONF_WIND_SPEED_OVERRIDE, CONF_WIND_SPEED_ENTITY_ID, "wind_speed"),
     )
-    return source_unit_summary(
-        tuple((label, entity_id, measurement) for label, entity_id, measurement, enabled in sources if defaults.get(enabled)),
+    return detected_unit_placeholders(
+        tuple(
+            (defaults.get(entity_field), measurement)
+            for enabled, entity_field, measurement in sources
+            if defaults.get(enabled)
+        ),
+        hass,
+    )
+
+
+def room_detected_unit_placeholders(room: Mapping[str, object], hass=None) -> dict[str, str]:
+    """Detected units of the sensors selected for one room."""
+
+    return detected_unit_placeholders(
+        (
+            (room.get(CONF_ROOM_TEMPERATURE_ENTITY_ID), "temperature"),
+            (room.get(CONF_ROOM_HUMIDITY_ENTITY_ID), "humidity"),
+            (room.get(CONF_ROOM_CO2_ENTITY_ID), "co2"),
+        ),
         hass,
     )
 
@@ -476,23 +514,6 @@ def build_outdoor_override_schema(defaults: Mapping[str, object], hass=None) -> 
     return vol.Schema(fields)
 
 
-def build_basic_options_schema(defaults: Mapping[str, object], hass=None) -> vol.Schema:
-    """Create the user-facing basic options schema."""
-
-    return vol.Schema(
-        {
-            vol.Required(
-                CONF_OUTDOOR_WEATHER_ENTITY_ID,
-                default=defaults.get(CONF_OUTDOOR_WEATHER_ENTITY_ID),
-            ): EntitySelector(EntitySelectorConfig(domain="weather")),
-            vol.Required(
-                CONF_NOTIFICATION_DEVICE_ID,
-                default=_notification_device_defaults(defaults, hass),
-            ): _notification_device_selector(hass),
-        }
-    )
-
-
 def build_advanced_options_schema(defaults: Mapping[str, object]) -> vol.Schema:
     """Create the advanced settings schema."""
 
@@ -523,23 +544,6 @@ def build_advanced_options_schema(defaults: Mapping[str, object]) -> vol.Schema:
             ): vol.All(vol.Coerce(int), vol.Range(min=MIN_DURATION_MINUTES, max=MAX_DURATION_MINUTES)),
         }
     )
-
-
-def build_settings_schema(defaults: Mapping[str, object], hass=None) -> vol.Schema:
-    """Create the single-screen schema for everyday VentWise settings."""
-
-    fields = dict(build_config_schema(defaults, hass, include_units=False).schema)
-    fields.update(build_advanced_options_schema(defaults).schema)
-    fields.update(build_outdoor_source_schema(defaults).schema)
-    for _, _, entity_field in OUTDOOR_OVERRIDE_FIELDS:
-        fields.update(
-            _optional_selector_field(
-                entity_field,
-                EntitySelector(EntitySelectorConfig(domain=NUMERIC_ENTITY_DOMAINS)),
-                defaults.get(entity_field),
-            )
-        )
-    return vol.Schema(fields)
 
 
 def _schema_field_name(key: object) -> str:
@@ -631,11 +635,11 @@ def build_room_schema(
     defaults: Mapping[str, object],
     room_number: int,
     room_kind: str,
-    language: str | None = None,
+    room_label: str = DEFAULT_ROOM_LABEL,
 ) -> vol.Schema:
-    """Create the schema for a room definition."""
+    """Create the schema for a room definition; names default to ``<room_label> <n>``."""
 
-    friendly_default = _localized_room_default(room_kind, room_number, language)
+    friendly_default = f"{room_label} {room_number + 1}"
     return vol.Schema(
         {
             vol.Required(
@@ -1382,20 +1386,6 @@ def _normalize_room_kind(value: object) -> str:
     if text != "room":
         raise ConfigValidationError(CONF_ROOM_KIND)
     return text
-
-
-def _localized_room_default(room_kind: str, room_number: int, language: str | None) -> str:
-    label = _localized_room_kind_label(room_kind, language)
-    return f"{label} {room_number + 1}"
-
-
-def _localized_room_kind_label(room_kind: str, language: str | None) -> str:
-    normalized_language = (language or "en").replace("_", "-").lower()
-    labels = ROOM_KIND_LABELS.get(normalized_language) or ROOM_KIND_LABELS.get(
-        normalized_language.split("-", 1)[0],
-        ROOM_KIND_LABELS["en"],
-    )
-    return labels.get(room_kind, room_kind.replace("_", " ").title())
 
 
 def _normalize_time_string(value: object, field: str) -> str:
