@@ -28,5 +28,6 @@ Breaking rebuild of the decision engine as an event-driven state model. See
 
 ## Verification
 
-Unit, integration and system layers pass in Docker. The Docker Lab and
-headless dashboard scripts were not re-run for this release.
+Unit, integration and system layers pass in Docker. The Docker Lab was updated
+for the new engine (new presets, Core Lab removed) but its startup and the
+headless dashboard check were not run for this release.

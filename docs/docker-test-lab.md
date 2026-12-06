@@ -8,15 +8,10 @@ built from the current checkout, so what you test is what users would install.
 > The Lab never reads or changes your real Home Assistant profile. It has its own
 > persistent profile on the local machine; `reset` deletes only that profile.
 
-> [!WARNING]
-> **Known gap in v0.20.0-beta.1.** The Lab provisioning and the headless
-> dashboard check (`scripts/ha-local-docker-test.py`,
-> `scripts/ha-headless-dashboard-test.py`) have not yet been updated for the
-> event-driven engine. They still reference removed entities such as
-> `sensor.camera_test_core_recommendation` and the `core_engine_room` entry, and
-> lack presets for `airing_complete` and forecast safety. Treat their results as
-> unreliable until they are aligned. The automated layers in
-> [Testing](testing.md) are the release gate.
+> [!NOTE]
+> Since v0.20.0-beta.1 the Lab provisioning and presets follow the event-driven
+> engine. The automated layers in [Testing](testing.md) remain the release gate;
+> the Lab is for manual and visual checks.
 
 ## Prerequisites
 
@@ -58,33 +53,80 @@ Use `VENTWISE_HEADLESS_PROFILE` only for an equivalent dedicated profile outside
 the repository. If `check` reports the profile in use, close the dedicated
 Chrome window completely and retry.
 
+With a valid session, run every preset or a selection against a running Lab:
+
+```powershell
+python scripts/ha-headless-dashboard-test.py
+python scripts/ha-headless-dashboard-test.py --preset open --preset forecast-close
+```
+
+For each preset it prints the expected and actual **active** recommendation of
+*Camera test*, the desired advice before the stabilizer, the reason, the window
+state and the airing state, and exits non-zero if any preset fails. The airing
+timeout after ten minutes is not part of the smoke check.
+
 ## What the Lab provides
 
-Adjustable helpers and a ready-made two-room VentWise entry:
+Adjustable helpers and two ready-made VentWise entries:
 
-- indoor temperature, humidity and CO₂ helpers for a bedroom and a living room;
-- outdoor temperature, humidity and wind helpers, and a weather-condition
-  selector (`sunny`, `rainy`, `thunderstorm`);
-- `weather.ventwise_test_weather`, which reads the outdoor helpers;
-- window contacts: one in the living room and two in the bedroom, as helpers
-  with derived binary sensors;
-- the **VentWise Test Lab** dashboard with presets, window toggles, controls and
-  per-room result cards, and a **VentWise Units Lab** entry that feeds Kelvin,
-  ratio and km/h sources to check unit conversion.
+- **VentWise Test Lab**: rooms *Camera test* (two window contacts) and *Living
+  room* (one contact), with notifications to an isolated Lab device.
+- **VentWise Units Lab**: Kelvin, ratio and km/h sources to check unit
+  conversion.
 
-Use the **Receive recommendation now** button after changing helpers to get an
-immediate persistent notification with the current result.
+Helpers: indoor temperature, humidity and CO₂ for both rooms; outdoor
+temperature, humidity, wind and gust; a **weather condition** and a separate
+**forecast condition** selector (`sunny`, `rainy`, `lightning-rainy`);
+`weather.ventwise_test_weather`, which reads them; and window contacts as helpers
+with derived binary sensors.
+
+The Test Lab dashboard has preset buttons, window toggles, controls, per-room
+result cards (recommendation, score, reason, window state, airing, desired
+advice before the stabilizer, active flag), a *Data health* card and an engine
+output block with scores, evidence issues and the decision trace.
+
+The Test Lab entry sets each room's action lockout and hold to 0 minutes so
+presets that follow each other within seconds are not held back. The
+stabilizer's real timing is covered by the unit tests; to see it, set the room's
+lockout and hold in the integration options.
+
+Press **Receive recommendation now** after a preset to get an immediate
+persistent notification with the current result.
+
+### Presets
+
+Each preset sets a complete scenario. Expected values are the **active**
+recommendation of *Camera test* (the headless check asserts them).
+
+| Preset | Scenario | Expected |
+|---|---|---|
+| Reset neutral | Everything at target, windows closed, sunny | `none` |
+| Open recommendation | Bedroom 28 °C / 55 %, outside 18 °C / 45 % | `ventilate` (brief airing beats a full opening) |
+| Humidity exchange | Rooms 24 °C / 75 %, outside 20 °C / 35 % | `open` or `ventilate` |
+| CO2 influence / threshold | Bedroom CO₂ 1800 / 1000 ppm | `ventilate` (`co2_ventilation`) |
+| Weather / wind / gust block | Thunderstorm, 15 m/s wind or gust; windows closed | `none` (`window_closed`); *Data health* `hazard` |
+| Urgent close | Thunderstorm, strong wind, bedroom window open | `close`, urgency `safety` |
+| Multi-room split | Bedroom 28 °C, living room 18 °C, outside 22 °C | independent advice per room |
+| Close recommendation | Bedroom 20 °C, outside 30 °C, window open | `close` (`comfort_close`) |
+| Ventilate recommendation | Bedroom 25 °C, outside 18 °C | `ventilate` |
+| Winter symmetry | Bedroom 16 °C, outside 22 °C | `open` |
+| Marginal benefit | Bedroom 22.3 °C, outside 22 °C | `none` (`insufficient_benefit`) |
+| Window already open | Open scenario with one contact open | `none`; window state `open` |
+| Multiple contacts | Open scenario with both contacts open | `none`; window state `open` |
+| Advised airing | Advises a brief ventilation, then opens the window | airing `advised`; after 10 minutes advice `close` (`airing_complete`) |
+| Forecast safety | Safe now, thunderstorm forecast, windows closed | `none`; *Data health* `hazard` (`forecast_weather`) |
+| Forecast urgent close | Safe now, thunderstorm forecast, window open | `close` (`forecast_weather`) |
+
+Because the forecast is read at most every 30 minutes, the two forecast presets
+reload the VentWise entry so the new forecast is read immediately.
 
 ### Scenarios worth running by hand
 
 | Scenario | Expected |
 |---|---|
-| Bedroom warmer than outside, windows closed | An opening or ventilation advice. |
-| Then open one bedroom contact | The room becomes `open` after about 5 s; no new opening advice; an `advised` airing session starts if the advice was open or ventilate. |
-| Leave a ventilation window open for 10 minutes | Advice becomes `close` (`airing_complete`). |
+| Open one bedroom contact after an advice | The room becomes `open` after about 5 s; an `advised` session starts if the advice was open or ventilate. |
 | Toggle a contact quickly | The window state follows real transitions only; a flip that reverts within 5 s is ignored. |
 | Both bedroom contacts open, close one | The room stays `open` until every contact is closed. |
-| Thunderstorm or strong wind with a window open | Immediate urgent close, regardless of hysteresis. |
 | Make a sensor unavailable | *Data health* turns `degraded` and the room's advice falls back towards `none`. |
 
 ## Commands
