@@ -11,7 +11,7 @@ import subprocess
 import time
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import websocket
 
@@ -30,22 +30,42 @@ CHROME_PATHS = (
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
     r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
 )
-PRESETS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "open": ("script.ventwise_test_open_recommendation", ("open", "ventilate")),
-    "ventilate": ("script.ventwise_test_ventilate", ("ventilate",)),
-    "close": ("script.ventwise_test_close_recommendation", ("close",)),
-    "none": ("script.ventwise_test_marginal_benefit", ("none",)),
-    "humidity": ("script.ventwise_test_humidity_exchange", ("open", "ventilate")),
-    "co2": ("script.ventwise_test_co2", ("ventilate",)),
-    "weather": ("script.ventwise_test_weather_block", ("none",)),
-    "wind": ("script.ventwise_test_wind_block", ("none",)),
-    "gust": ("script.ventwise_test_gust_block", ("none",)),
-    "urgent-close": ("script.ventwise_test_urgent_close", ("close",)),
-    "multi-room": ("script.ventwise_test_multi_room", ("open",)),
-    "winter": ("script.ventwise_test_winter_symmetry", ("open",)),
-    "co2-threshold": ("script.ventwise_test_co2_threshold", ("ventilate",)),
-    "window-open": ("script.ventwise_test_window_already_open", ("none",)),
-    "multiple-contacts": ("script.ventwise_test_multiple_windows", ("none",)),
+class Preset(NamedTuple):
+    """One Lab preset and what the bedroom must show after it settles."""
+
+    script: str
+    actions: tuple[str, ...]
+    airing: str | None = None
+    # Extra seconds for presets that act over time (delay, contact settle, reload).
+    extra_wait: int = 0
+
+
+# Expected values are the *active* recommendation of the Camera test room. The
+# Lab entry disables the stabilizer's lockout and hold, so presets that follow
+# each other within seconds are not held back.
+PRESETS: dict[str, Preset] = {
+    "open": Preset("script.ventwise_test_open_recommendation", ("open", "ventilate")),
+    "ventilate": Preset("script.ventwise_test_ventilate", ("ventilate",)),
+    "close": Preset("script.ventwise_test_close_recommendation", ("close",), extra_wait=7),
+    "none": Preset("script.ventwise_test_marginal_benefit", ("none",)),
+    "humidity": Preset("script.ventwise_test_humidity_exchange", ("open", "ventilate")),
+    "co2": Preset("script.ventwise_test_co2", ("ventilate",)),
+    "weather": Preset("script.ventwise_test_weather_block", ("none",)),
+    "wind": Preset("script.ventwise_test_wind_block", ("none",)),
+    "gust": Preset("script.ventwise_test_gust_block", ("none",)),
+    "urgent-close": Preset("script.ventwise_test_urgent_close", ("close",), extra_wait=7),
+    "multi-room": Preset("script.ventwise_test_multi_room", ("open",)),
+    "winter": Preset("script.ventwise_test_winter_symmetry", ("open",)),
+    "co2-threshold": Preset("script.ventwise_test_co2_threshold", ("ventilate",)),
+    # A window that is already open is never advised to open again.
+    "window-open": Preset("script.ventwise_test_window_already_open", ("none",), extra_wait=7),
+    "multiple-contacts": Preset("script.ventwise_test_multiple_windows", ("none",), extra_wait=7),
+    # Advice is followed: an advised airing starts. The close advice after ten
+    # minutes (airing_complete) is too slow for a smoke check.
+    "advised-airing": Preset("script.ventwise_test_advised_airing", ("none",), "advised", extra_wait=16),
+    # A forecast hazard blocks opening and closes a known-open window.
+    "forecast-safety": Preset("script.ventwise_test_forecast_safety", ("none",), extra_wait=8),
+    "forecast-close": Preset("script.ventwise_test_forecast_close", ("close",), extra_wait=8),
 }
 
 
@@ -118,7 +138,8 @@ def read_states(devtools: DevTools) -> dict[str, Any]:
       const wanted = new Set([
         'sensor.camera_test_recommendation',
         'sensor.living_room_recommendation',
-        'sensor.core_engine_room_recommendation',
+        'sensor.camera_test_airing',
+        'sensor.camera_test_core_recommendation',
         'sensor.camera_test_reason',
         'sensor.living_room_reason',
         'input_number.ventwise_test_bedroom_temperature',
@@ -128,11 +149,10 @@ def read_states(devtools: DevTools) -> dict[str, Any]:
       return {ok:true, states: states.filter((item) => wanted.has(item.entity_id) || item.entity_id.startsWith('sensor.camera_test_')).map((item) => ({
           entity_id:item.entity_id, state:item.state,
           attributes:{
-            core_action:item.attributes.core_action,
-            delivered_action:item.attributes.delivered_action,
-            reason_code:item.attributes.reason_code,
-            core_result:item.attributes.core_result,
-            recommendation:item.attributes.recommendation
+            desired:item.attributes.desired,
+            desired_reason:item.attributes.desired_reason,
+            reason:item.attributes.reason,
+            urgency:item.attributes.urgency
           }
         }))
       };
@@ -200,9 +220,9 @@ def run(url: str, profile: Path, selected: list[str], screenshot: Path | None) -
             screenshot.write_bytes(base64.b64decode(capture["result"]["data"]))
         results = []
         for key in selected:
-            script_entity, expected_actions = PRESETS[key]
-            call_service(devtools, "script", "turn_on", {"entity_id": script_entity})
-            time.sleep(5)
+            preset = PRESETS[key]
+            call_service(devtools, "script", "turn_on", {"entity_id": preset.script})
+            time.sleep(5 + preset.extra_wait)
             call_service(
                 devtools,
                 "button",
@@ -211,16 +231,19 @@ def run(url: str, profile: Path, selected: list[str], screenshot: Path | None) -
             )
             time.sleep(8)
             states = read_states(devtools)
-            bedroom = states.get("sensor.camera_test_core_recommendation", {})
+            bedroom = states.get("sensor.camera_test_recommendation", {})
             actual = bedroom.get("state")
-            passed = actual in expected_actions
+            airing = states.get("sensor.camera_test_airing", {}).get("state")
+            passed = actual in preset.actions and (preset.airing is None or airing == preset.airing)
             results.append({
                 "preset": key,
-                "expected": "|".join(expected_actions),
+                "expected": "|".join(preset.actions),
                 "actual": actual,
                 "passed": passed,
-                "delivery": states.get("sensor.camera_test_recommendation", {}).get("state"),
+                "desired": states.get("sensor.camera_test_core_recommendation", {}).get("state"),
+                "reason": bedroom.get("attributes", {}).get("reason"),
                 "window_state": states.get("sensor.camera_test_window_state", {}).get("state"),
+                "airing": airing,
             })
             print(json.dumps(results[-1], ensure_ascii=False))
         return 0 if all(result["passed"] for result in results) else 1

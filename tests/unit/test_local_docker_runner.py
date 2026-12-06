@@ -86,32 +86,45 @@ def test_ensure_config_provisions_the_complete_manual_lab(tmp_path: Path) -> Non
     assert "button.ventwise_test_lab_request_recommendation" in dashboard
     assert "switch.ventwise_test_lab_quiet_hours_enable" in dashboard
     assert "sensor.camera_test_recommendation" in dashboard
-    assert "Raw engine output" in dashboard
-    assert "core_result" in dashboard
+    assert "Engine output" in dashboard
+    assert "core_result" not in dashboard
+    assert "sensor.camera_test_airing" in dashboard
+    assert "sensor.ventwise_test_lab_data_health" in dashboard
+    assert "script.ventwise_test_advised_airing" in dashboard
+    assert "script.ventwise_test_forecast_safety" in dashboard
+    assert "script.ventwise_test_forecast_close" in dashboard
     assert "script.ventwise_test_open_recommendation" in dashboard
     assert "script.ventwise_test_urgent_close" in dashboard
     assert "script.ventwise_test_close_recommendation" in dashboard
     assert "script.ventwise_test_ventilate" in dashboard
     assert "script.ventwise_test_window_already_open" in dashboard
     assert "script.ventwise_test_gust_block" in dashboard
-    core_dashboard = (config_dir / "ventwise_core_dashboard.yaml").read_text(encoding="utf-8")
-    assert "button.ventwise_core_lab_request_recommendation" in core_dashboard
-    assert "sensor.core_engine_room_recommendation" in core_dashboard
+    assert not (config_dir / "ventwise_core_dashboard.yaml").exists()
     bootstrap = (config_dir / "custom_components" / "ventwise_lab_bootstrap" / "__init__.py").read_text(encoding="utf-8")
-    assert "ventwise_test_core_lab" in bootstrap
+    assert "ventwise_test_core_lab" not in bootstrap
+    assert "core_engine_room" not in bootstrap
     assert "ventwise_test_units_lab" in bootstrap
     notify_platform = (config_dir / "custom_components" / "ventwise_lab_bootstrap" / "notify.py").read_text(encoding="utf-8")
     assert "VentWise Lab notification device" in notify_platform
     assert "ventwise_lab_notifications" in notify_platform
     config_flow = (config_dir / "custom_components" / "ventwise_lab_bootstrap" / "config_flow.py").read_text(encoding="utf-8")
     assert "single_instance_allowed" in config_flow
-    assert "window_sensor_entity_ids" in bootstrap.split("CORE_DATA", 1)[0]
-    assert "window_sensor_entity_ids" not in bootstrap.split("CORE_DATA", 1)[1].split("ENTRIES", 1)[0]
+    full_entry = bootstrap.split("FULL_DATA", 1)[1].split("UNITS_DATA", 1)[0]
+    assert "window_sensor_entity_ids" in full_entry
+    assert '"action_lockout_minutes": 0' in full_entry
+    assert "start_entity_id" not in full_entry
+    assert "version=8" in bootstrap
+    assert "input_select.ventwise_test_forecast_condition" in bootstrap
     scripts = (config_dir / "ventwise_test_scripts.yaml").read_text(encoding="utf-8")
     assert "ventwise_test_reset:" in scripts
     assert "value: 1800" in scripts
     assert "option: lightning-rainy" in scripts
     assert scripts.count("service: script.ventwise_test_reset") == 13
+    assert "ventwise_test_advised_airing:" in scripts
+    assert "delay:" in scripts
+    assert "homeassistant.reload_config_entry" in scripts
+    assert "option: lightning-rainy" in scripts.split("ventwise_test_forecast_safety:", 1)[1]
+    assert "input_select.ventwise_test_forecast_condition" in scripts
     assert '"home_assistant_notification_enabled": True' in (
         config_dir / "custom_components" / "ventwise_lab_bootstrap" / "__init__.py"
     ).read_text(encoding="utf-8")
