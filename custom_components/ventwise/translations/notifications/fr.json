@@ -20,5 +20,8 @@
   "diagnostic_no_enabled_rooms_title": "VentWise nécessite une pièce activée",
   "diagnostic_no_enabled_rooms_message": "Aucune pièce activée n'est configurée.",
   "safety_close": "Fermez les fenêtres maintenant : conditions météo dangereuses à l'extérieur.",
-  "airing_complete": "La durée d'aération est écoulée : fermez la fenêtre."
+  "airing_complete": "La durée d'aération est écoulée : fermez la fenêtre.",
+  "air_co2": "Le CO₂ intérieur est élevé : aérez la pièce environ {minutes} minutes, puis refermez et vérifiez à nouveau.",
+  "air_humidity_high": "L’humidité intérieure est élevée et l’air extérieur est plus sec : aérez la pièce environ {minutes} minutes, puis refermez et vérifiez à nouveau.",
+  "air_humidity_surge": "L’humidité a augmenté rapidement (douche ou cuisine) et l’air extérieur est plus sec : aérez la pièce environ {minutes} minutes, puis refermez et vérifiez à nouveau."
 }

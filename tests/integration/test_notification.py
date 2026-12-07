@@ -380,3 +380,100 @@ def test_async_send_notification_reports_missing_targets(caplog: pytest.LogCaptu
     )
     assert any(record.exc_info for record in caplog.records)
     assert "device-1" not in caplog.text
+
+
+# --- air-quality section ---------------------------------------------------------
+
+
+def _with_air(reason, *, comfort=Action.NONE, air=Action.VENTILATE, score=0.8):
+    decision = _decision(comfort, "comfort_open" if comfort is not Action.NONE else "insufficient_benefit")
+    from dataclasses import replace
+
+    return replace(decision, air=Advice(air, reason, Urgency.COMFORT, score))
+
+
+@pytest.mark.parametrize(
+    ("language", "reason", "fragment"),
+    [
+        ("en", "co2_ventilation", "Indoor CO₂ is high"),
+        ("en", "humidity_high", "Indoor humidity is high"),
+        ("en", "humidity_surge", "Humidity rose quickly"),
+        ("it", "co2_ventilation", "La CO₂ in casa è alta"),
+        ("it", "humidity_surge", "doccia o cucina"),
+        ("es", "humidity_high", "humedad interior es alta"),
+        ("fr", "co2_ventilation", "Le CO₂ intérieur est élevé"),
+        ("de", "humidity_surge", "Duschen oder Kochen"),
+        ("ru", "co2_ventilation", "Уровень CO₂"),
+        ("zh-Hans", "humidity_high", "室内湿度偏高"),
+    ],
+)
+def test_air_reasons_are_localized_and_include_the_duration(language, reason, fragment) -> None:
+    decision = _with_air(reason)
+    message = build_advice_explanation(
+        decision, ventilate_minutes=10, language=language, advice=decision.air
+    )
+    assert fragment in message
+    assert "10" in message
+    assert "{" not in message
+
+
+def test_air_payload_describes_the_air_advice_not_the_comfort_one() -> None:
+    decision = _with_air("co2_ventilation", comfort=Action.OPEN)
+    title, message = build_room_notification_payload(
+        "Camera", decision, ventilate_minutes=10, language="en", advice=decision.air
+    )
+    assert title == "Ventilate briefly"
+    assert message.startswith("VentWise · Camera: Indoor CO₂ is high")
+    # The comfort advice of the same room is still its own, different message.
+    _, comfort_message = build_room_notification_payload("Camera", decision, ventilate_minutes=10, language="en")
+    assert "outside is more comfortable" in comfort_message.lower() or "closer to comfort" in comfort_message
+
+
+def test_air_section_notifies_independently_of_comfort() -> None:
+    from datetime import datetime, timezone
+
+    from custom_components.ventwise.application.coordinator import VentWiseCoordinator
+    from ventwise_core import HomeDecision
+
+    room = SimpleNamespace(room_id="r1", name="Camera")
+    coordinator = object.__new__(VentWiseCoordinator)
+    coordinator._markers = {}
+    coordinator._config = SimpleNamespace(
+        enabled=True, rooms=[room], notification_enabled=True, notification_device_ids=("d1",),
+        home_assistant_notification_enabled=False, cooldown_minutes=30, stability_minutes=0,
+        minimum_score=0.35, safety_bypass_quiet_hours=False,
+    )
+    now = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+    decision = HomeDecision(
+        now, {"r1": _with_air("co2_ventilation", comfort=Action.OPEN)}, "r1", "safe", None, None, (), "r1"
+    )
+    snapshot = SimpleNamespace(quiet_hours_active=False)
+
+    jobs = coordinator._plan_deliveries(decision, now, snapshot)
+    assert [job[3] for job in jobs] == ["comfort", "air"]
+    assert set(coordinator._markers) == {"r1", "r1:air"}
+    # Both are now reserved: the same decision does not notify twice.
+    assert coordinator._plan_deliveries(decision, now, snapshot) == []
+
+
+def test_snapshot_best_advice_picks_the_most_urgent_section() -> None:
+    from dataclasses import replace
+    from datetime import datetime, timezone
+
+    from custom_components.ventwise.application.runtime.snapshot import RuntimeSnapshot
+    from ventwise_core import HomeDecision
+
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+    def best(room):
+        decision = HomeDecision(now, {"r1": room}, "r1", "safe", None, None, (), "r1")
+        return RuntimeSnapshot(decision=decision).best_advice()
+
+    # The comfort advice scores 0.8: a stronger air need wins, a weaker one does not.
+    assert best(_with_air("co2_ventilation", comfort=Action.OPEN, score=0.9))[1].reason == "co2_ventilation"
+    assert best(_with_air("co2_ventilation", comfort=Action.OPEN, score=0.6))[1].reason == "comfort_open"
+    # A safety advice always outranks a higher-scoring air need.
+    safety = replace(_with_air("co2_ventilation", score=1.0), active=Advice(Action.CLOSE, "severe_weather", Urgency.SAFETY, 0.5))
+    assert best(safety)[1].reason == "severe_weather"
+    # Nothing to advise in either section.
+    assert best(_with_air("air_ok", air=Action.NONE)) is None

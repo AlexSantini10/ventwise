@@ -123,6 +123,14 @@ class Stabilizer:
 
 
 @dataclass(frozen=True, slots=True)
+class AirMemory:
+    """Air-quality needs that are currently latched (hysteresis memory)."""
+
+    needs: tuple[str, ...] = ()
+    since: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class RoomState:
     room_id: str
     readings: Mapping[Signal, Reading] = field(default_factory=dict)
@@ -131,6 +139,9 @@ class RoomState:
     session: AiringSession | None = None
     restored_session: AiringSession | None = None
     stabilizer: Stabilizer = field(default_factory=Stabilizer)
+    # Recent (time, indoor absolute humidity in g/m3) samples; not persisted.
+    humidity_samples: tuple[tuple[datetime, float], ...] = ()
+    air: AirMemory = field(default_factory=AirMemory)
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,6 +247,8 @@ class RoomDecision:
     metrics: RoomMetrics
     issues: tuple[str, ...] = ()
     trace: tuple[str, ...] = ()
+    # Air-quality section: CO2 and moisture needs, separate from comfort.
+    air: Advice = field(default_factory=Advice)
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,3 +260,4 @@ class HomeDecision:
     safety_reason: str | None
     next_deadline: datetime | None
     issues: tuple[str, ...] = ()
+    best_air_room_id: str | None = None

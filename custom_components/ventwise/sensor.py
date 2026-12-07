@@ -96,6 +96,8 @@ async def async_setup_entry(
                 RoomRecommendationScoreSensor(coordinator, room),
                 RoomVentilationScoreSensor(coordinator, room),
                 RoomRecommendationReasonSensor(coordinator, room),
+                RoomAirRecommendationSensor(coordinator, room),
+                RoomAirReasonSensor(coordinator, room),
                 RoomCalculatedRecommendationSensor(coordinator, room),
                 RoomWindowStateSensor(coordinator, room),
                 RoomAiringSensor(coordinator, room),
@@ -259,9 +261,16 @@ def build_aggregate_attributes(coordinator) -> dict:
         return {}
     return {
         "best_room": decision.best_room_id,
+        "best_air_room": decision.best_air_room_id,
         "safety": decision.safety,
         "rooms": {
-            rid: {"action": r.active.action.value, "reason": r.active.reason, "window": r.opening.state.value}
+            rid: {
+                "action": r.active.action.value,
+                "reason": r.active.reason,
+                "window": r.opening.state.value,
+                "air_action": r.air.action.value,
+                "air_reason": r.air.reason,
+            }
             for rid, r in decision.rooms.items()
         },
     }
@@ -277,8 +286,8 @@ class AggregateRecommendationSensor(VentWiseEntity, SensorEntity):
 
     @property
     def native_value(self) -> str:
-        best = self.coordinator.data.best()
-        return Action.NONE.value if best is None else best.active.action.value
+        best = self.coordinator.data.best_advice()
+        return Action.NONE.value if best is None else best[1].action.value
 
     @property
     def extra_state_attributes(self) -> dict:
@@ -295,8 +304,8 @@ class AggregateRecommendationScoreSensor(VentWiseEntity, SensorEntity):
 
     @property
     def native_value(self) -> float:
-        best = self.coordinator.data.best()
-        return 0.0 if best is None else round(best.active.score, 2)
+        best = self.coordinator.data.best_advice()
+        return 0.0 if best is None else round(best[1].score, 2)
 
 
 class AggregateRecommendationReasonSensor(VentWiseEntity, SensorEntity):
@@ -310,12 +319,14 @@ class AggregateRecommendationReasonSensor(VentWiseEntity, SensorEntity):
     @property
     def native_value(self) -> str:
         snapshot = self.coordinator.data
-        best = snapshot.best()
+        best = snapshot.best_advice()
         if best is not None:
+            decision, advice = best
             return build_advice_explanation(
-                best,
+                decision,
                 ventilate_minutes=DEFAULT_VENTILATION_DURATION_MINUTES,
                 language=self.hass.config.language,
+                advice=advice,
             )
         return build_recommendation_status(
             blocked_by=_blocked_by(snapshot), language=self.hass.config.language
@@ -644,6 +655,57 @@ class RoomRecommendationReasonSensor(VentWiseRoomEntity, SensorEntity):
             return build_recommendation_status(blocked_by=_blocked_by(snapshot, decision), language=language)
         return build_advice_explanation(
             decision, ventilate_minutes=DEFAULT_VENTILATION_DURATION_MINUTES, language=language
+        )
+
+
+class RoomAirRecommendationSensor(VentWiseRoomEntity, SensorEntity):
+    """Air-quality advice of a room (CO2 and moisture), separate from comfort."""
+
+    _attr_icon = "mdi:air-filter"
+
+    def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
+        super().__init__(coordinator, room, "air_recommendation", "air_recommendation")
+
+    @property
+    def native_value(self) -> str:
+        decision = self.coordinator.data.room(room_key(self.room))
+        return Action.NONE.value if decision is None else decision.air.action.value
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        decision = self.coordinator.data.room(room_key(self.room))
+        if decision is None:
+            return {}
+        air = decision.air
+        return {
+            "reason": air.reason,
+            "score": round(air.score, 2),
+            "since": air.since.isoformat() if air.since else None,
+        }
+
+
+class RoomAirReasonSensor(VentWiseRoomEntity, SensorEntity):
+    """Localized explanation of a room's air-quality advice."""
+
+    _attr_icon = "mdi:text-box-outline"
+
+    def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
+        super().__init__(coordinator, room, "air_reason", "air_reason")
+
+    @property
+    def native_value(self) -> str:
+        language = self.hass.config.language
+        if not self.room.enabled:
+            return build_recommendation_status(blocked_by="disabled", language=language)
+        snapshot = self.coordinator.data
+        decision = snapshot.room(room_key(self.room))
+        if decision is None or decision.air.action is Action.NONE:
+            return build_recommendation_status(blocked_by=None, language=language)
+        return build_advice_explanation(
+            decision,
+            ventilate_minutes=DEFAULT_VENTILATION_DURATION_MINUTES,
+            language=language,
+            advice=decision.air,
         )
 
 

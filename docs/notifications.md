@@ -89,6 +89,13 @@ it when the condition clears.
 
 ## Text
 
+Each room has two independent notification streams: **comfort** and **air
+quality** (CO₂ and moisture). They have their own duplicate, cooldown and
+stability tracking and their own persistent notice, so a CO₂ advice is not
+suppressed by a recent comfort advice, nor the other way round. The same
+delivery filters above apply to both.
+
 Notification text is localised from `translations/notifications/<language>.json`
 (`de`, `en`, `es`, `fr`, `it`, `ru`, `zh-hans`); English is the fallback.
-Every advice reason has a message, including `airing_complete`.
+Every advice reason has a message, including `airing_complete` and the
+air-quality reasons `co2_ventilation`, `humidity_high` and `humidity_surge`.

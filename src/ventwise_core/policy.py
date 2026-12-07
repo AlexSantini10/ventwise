@@ -48,6 +48,7 @@ def decide_room(
     outdoor: Mapping[Signal, Evidence],
     safety: safety_module.Safety,
     now: datetime,
+    air_extends: bool = False,
 ) -> RoomResult:
     indoor_t = evaluate(room.readings.get(Signal.INDOOR_TEMPERATURE), Signal.INDOOR_TEMPERATURE, now)
     indoor_h = evaluate(room.readings.get(Signal.INDOOR_HUMIDITY), Signal.INDOOR_HUMIDITY, now)
@@ -79,9 +80,16 @@ def decide_room(
         and session is not None
         and session.planned_end is not None
         and now >= session.planned_end
+        and not air_extends
     ):
         trace.append("airing.complete")
         return result(Desire(Action.CLOSE, "airing_complete", Urgency.COMFORT, 1.0, True), RoomMetrics(), *trace)
+
+    # 2b. A CO2 or moisture need keeps an open window open (bounded by the air
+    # section), so comfort must not ask to close it meanwhile.
+    if opening is Opening.OPEN and air_extends:
+        trace.append("air.need_pending")
+        return result(Desire(Action.NONE, "air_need_pending"), RoomMetrics(), *trace)
 
     # 3. Comfort needs both temperatures.
     outdoor_t = outdoor[Signal.OUTDOOR_TEMPERATURE]
@@ -94,7 +102,11 @@ def decide_room(
     elif opening is Opening.CLOSED:
         allowed = [Action.OPEN, Action.VENTILATE]
     elif room.opening.reason == "no_contacts":
-        allowed = list(ORDER)
+        # Without contacts the engine cannot know whether the window is open,
+        # and no airing session can ever start, so "close" would have nothing
+        # to end. Only advice that asks for an opening is meaningful; hazards
+        # still close the window above.
+        allowed = [Action.OPEN, Action.VENTILATE]
     else:
         allowed = []
 
@@ -126,9 +138,6 @@ def decide_room(
             indoor_humidity=ih,
             outdoor_humidity=oh,
             pressure_hpa=float(pressure.value) if pressure.ok else None,
-            co2_ppm=float(co2.value) if co2.ok else None,
-            co2_enabled=settings.co2_enabled,
-            co2_threshold_ppm=config.co2_threshold_ppm,
             wind_m_s=max(winds) if winds else None,
             band_c=config.comfort_band_c,
             wind_preference_m_s=config.wind_preference_m_s,
@@ -157,7 +166,4 @@ def decide_room(
         return result(Desire(Action.NONE, "insufficient_benefit"), metrics, *trace)
     if len(ranked) > 1 and best_benefit - assessment.benefits[ranked[1]] < config.winner_margin:
         return result(Desire(Action.NONE, "tied_benefit"), metrics, *trace)
-    reason = f"comfort_{best.value}"
-    if best is Action.VENTILATE and "objective.co2" in assessment.trace:
-        reason = "co2_ventilation"
-    return result(Desire(best, reason, Urgency.COMFORT, min(1.0, best_benefit)), metrics, *trace)
+    return result(Desire(best, f"comfort_{best.value}", Urgency.COMFORT, min(1.0, best_benefit)), metrics, *trace)

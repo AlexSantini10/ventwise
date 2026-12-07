@@ -93,6 +93,16 @@ STORAGE_VERSION = 1
 SAVE_DELAY_SECONDS = 30
 
 
+COMFORT_SECTION = "comfort"
+AIR_SECTION = "air"
+
+
+def _marker_key(room_id: str, section: str) -> str:
+    """Marker and notification key; the comfort section keeps the legacy key."""
+
+    return room_id if section == COMFORT_SECTION else f"{room_id}:{section}"
+
+
 @dataclass(frozen=True, slots=True)
 class Marker:
     """Last advice delivered for one room, kept to avoid duplicates."""
@@ -374,12 +384,8 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
         if not self._config.enabled:
             return []
         jobs: list[tuple] = []
-        for room in self._config.rooms:
-            key = room_key(room)
-            room_decision = decision.rooms.get(key)
-            if room_decision is None:
-                continue
-            advice = room_decision.active
+        for room, room_decision, advice, section in self._sections(decision):
+            key = _marker_key(room_key(room), section)
             if advice.action is Action.NONE:
                 continue
             severity = self._severity(advice.score)
@@ -420,14 +426,27 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
                 continue
             previous = marker
             self._markers[key] = Marker(advice.action.value, advice.reason, severity, now)
-            jobs.append((room, room_decision, previous))
+            jobs.append((room, room_decision, previous, section))
         return jobs
 
+    def _sections(self, decision: HomeDecision):
+        """Yield (room, decision, advice, section) for comfort and air-quality advice."""
+
+        for room in self._config.rooms:
+            room_decision = decision.rooms.get(room_key(room))
+            if room_decision is None:
+                continue
+            yield room, room_decision, room_decision.active, COMFORT_SECTION
+            yield room, room_decision, room_decision.air, AIR_SECTION
+
     async def _async_deliver(self, job: tuple) -> None:
-        room, room_decision, previous = job
-        key = room_key(room)
+        room, room_decision, previous, section = job
+        key = _marker_key(room_key(room), section)
         async with self._delivery_lock:
-            delivered = await self._async_send_room(room, room_decision, send_to_home_assistant=self._config.home_assistant_notification_enabled)
+            delivered = await self._async_send_room(
+                room, room_decision, send_to_home_assistant=self._config.home_assistant_notification_enabled,
+                section=section,
+            )
         if not delivered:
             # Roll the reservation back so the next step can retry.
             if previous is None:
@@ -435,7 +454,10 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             else:
                 self._markers[key] = previous
 
-    async def _async_send_room(self, room, room_decision, *, send_to_home_assistant: bool, forced: Action | None = None) -> bool:
+    async def _async_send_room(
+        self, room, room_decision, *, send_to_home_assistant: bool, forced: Action | None = None,
+        section: str = COMFORT_SECTION,
+    ) -> bool:
         language = getattr(getattr(self.hass, "config", None), "language", None)
         if forced is not None:
             room_decision = replace(
@@ -447,6 +469,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             room_decision,
             ventilate_minutes=DEFAULT_VENTILATION_DURATION_MINUTES,
             language=language,
+            advice=room_decision.air if section == AIR_SECTION else None,
         )
         entity_ids = (
             notification_entity_ids_for_device_ids(self.hass, self._config.notification_device_ids)
@@ -460,7 +483,9 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             message=message,
             device_ids=self._config.notification_device_ids,
             send_to_home_assistant=send_to_home_assistant,
-            home_assistant_notification_id=home_assistant_notification_id_for_room(room_key(room)),
+            home_assistant_notification_id=home_assistant_notification_id_for_room(
+                _marker_key(room_key(room), section).replace(":", "_")
+            ),
         )
 
     async def async_send_on_demand_recommendation(self) -> bool:
@@ -470,11 +495,9 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
         decision = snapshot.decision
         language = getattr(getattr(self.hass, "config", None), "language", None)
         actionable = [
-            (room, decision.rooms[room_key(room)])
-            for room in self._config.rooms
-            if room_key(room) in decision.rooms
-            and decision.rooms[room_key(room)].active.action is not Action.NONE
-            and decision.rooms[room_key(room)].active.score >= self._config.minimum_score
+            (room, room_decision, advice, section)
+            for room, room_decision, advice, section in self._sections(decision)
+            if advice.action is not Action.NONE and advice.score >= self._config.minimum_score
         ]
         if not actionable:
             title, message = build_on_demand_notification_payload(
@@ -493,11 +516,10 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
                 home_assistant_notification_id=home_assistant_on_demand_notification_id(),
             )
         delivered = False
-        for room, room_decision in actionable:
-            if await self._async_send_room(room, room_decision, send_to_home_assistant=True):
+        for room, room_decision, advice, section in actionable:
+            if await self._async_send_room(room, room_decision, send_to_home_assistant=True, section=section):
                 delivered = True
-                advice = room_decision.active
-                self._markers[room_key(room)] = Marker(
+                self._markers[_marker_key(room_key(room), section)] = Marker(
                     advice.action.value, advice.reason, self._severity(advice.score), dt_util.utcnow()
                 )
         return delivered

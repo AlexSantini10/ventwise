@@ -7,9 +7,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 try:
-    from ...ventwise_core import Action, HomeDecision, RoomDecision
+    from ...ventwise_core import Action, Advice, HomeDecision, RoomDecision, Urgency
 except ImportError:  # Local source-tree development uses the standalone package.
-    from ventwise_core import Action, HomeDecision, RoomDecision
+    from ventwise_core import Action, Advice, HomeDecision, RoomDecision, Urgency
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,6 +74,29 @@ class RuntimeSnapshot:
         if self.decision is None or self.decision.best_room_id is None:
             return None
         return self.decision.rooms.get(self.decision.best_room_id)
+
+    def best_air(self) -> RoomDecision | None:
+        """Room with the strongest air-quality need (CO2 or moisture)."""
+
+        if self.decision is None or self.decision.best_air_room_id is None:
+            return None
+        return self.decision.rooms.get(self.decision.best_air_room_id)
+
+    def best_advice(self) -> tuple[RoomDecision, Advice] | None:
+        """The most urgent advice across the comfort and air-quality sections."""
+
+        candidates: list[tuple[RoomDecision, Advice]] = []
+        comfort = self.best()
+        if comfort is not None:
+            candidates.append((comfort, comfort.active))
+        air = self.best_air()
+        if air is not None:
+            candidates.append((air, air.air))
+        candidates = [item for item in candidates if item[1].action is not Action.NONE]
+        if not candidates:
+            return None
+        candidates.sort(key=lambda item: (item[1].urgency is not Urgency.SAFETY, -item[1].score))
+        return candidates[0]
 
     def best_desired(self) -> RoomDecision | None:
         """Room whose pre-stabilizer desire is the most relevant."""

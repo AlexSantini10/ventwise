@@ -36,8 +36,13 @@ two pieces of advice:
 ```
 observations ─► physical state ─┐
 evidence ───────────────────────┼─► safety ─► airing ─► comfort ─► desired ─► stabilizer ─► active
-config ─────────────────────────┘
+config ─────────────────────────┘      │
+                                       └─► air quality (CO₂, moisture) ─► air advice
 ```
+
+Each room therefore has two sections of advice that never merge: **comfort**
+(`desired` / `active`) and **air quality** (`air`, described below). The air
+section only feeds back into comfort to keep an open window open.
 
 Actions:
 
@@ -205,7 +210,7 @@ If safety allows it, the policy compares candidate actions by **net benefit**.
 |---|---|
 | `closed` | `open`, `ventilate` |
 | `open` | `close` |
-| `unknown` with `no_contacts` | `open`, `ventilate`, `close` (cannot know; documented limitation) |
+| `unknown` with `no_contacts` | `open`, `ventilate` (the window state cannot be known and no airing session can start, so comfort never advises `close`; a safety hazard still closes) |
 | `unknown` for any other reason | none; reason `verify_window` |
 
 Advice that is already satisfied cannot be produced, because it is never a
@@ -250,21 +255,22 @@ For an exchange fraction `f`:
 - **Humidity gain** = `e(indoor RH) − e(RH after f)`, where
   `e(rh) = max(0, |rh − target_RH| − 10) / 10`. It is ignored when the absolute
   humidity difference is within 0.1 g/m³. The relative humidity after exchange
-  is recomputed from the mixed temperature and absolute humidity, so warming
-  air that dries it, or cooling air that saturates it, is accounted for.
+  is recomputed from the absolute humidity mixed as above, at the temperature
+  the room settles at: `max(mixed temperature, min(indoor, target))`. Heating
+  and the building mass bring the room back towards the comfort target (never
+  above where it started), and the cooling itself is already charged by the
+  thermal gain, so it is not counted a second time. Cold, dry outdoor air
+  therefore dries a humid room instead of looking humidifying, and moister
+  or equally moist air outdoors still does not.
 - **Net gain(f)** = thermal gain + humidity gain.
-- **CO₂ gain** (only when the room's CO₂ is enabled, fresh, and ≥ the
-  threshold, default 1000 ppm) = `(0.35 + min(0.65, excess)) · 2`, with
-  `excess = (ppm − threshold) / threshold`. Air quality dominates a marginal
-  thermal cost.
 
 Benefits per action:
 
 | Action | Benefit |
 |---|---|
 | `open` | `net(1.0)`, scaled by wind when positive |
-| `ventilate` | `net(0.25) + co2_gain` |
-| `close` | `−(net(open_factor) + co2_gain)` — what is forfeited by closing |
+| `ventilate` | `net(0.25)` |
+| `close` | `−net(open_factor)` — what is forfeited by closing |
 
 **Wind modifier** on `open`: up to 4 m/s the benefit is multiplied by
 `1 + 0.02 · wind` (a breeze helps); between 4 and 12 m/s it is multiplied by
@@ -276,14 +282,13 @@ wind and gust.
 1. Rank candidates by benefit (ties broken in the order open, ventilate, close).
 2. If the best benefit is below **0.35** → `none` / `insufficient_benefit`.
 3. If the runner-up is within **0.05** of the best → `none` / `tied_benefit`.
-4. Otherwise the best candidate wins. Its reason is `comfort_<action>`, or
-   `co2_ventilation` when a CO₂ objective drove a ventilation. The advice
+4. Otherwise the best candidate wins. Its reason is `comfort_<action>`. The advice
    *score* is `min(1, benefit)`.
 
 ### Worked example
 
 Bedroom 28 °C / 55 % RH, outside 18 °C / 45 % RH, wind 2 m/s, target
-22 °C / 50 %, window closed, no CO₂:
+22 °C / 50 %, window closed:
 
 | Candidate | Benefit |
 |---|---|
@@ -296,6 +301,58 @@ exchange wins by more than the 0.05 margin: advice `ventilate`, reason
 `comfort_ventilate`, score 1.0. If the user opens the window, an `advised`
 session starts with a planned end 10 minutes later; at that instant the advice
 becomes `close` / `airing_complete`.
+
+Humid winter room, brief ventilation (room without contacts): 22.1 °C / 68 %
+indoors (13.3 g/m³), 3.3 °C / 88 % outdoors (5.3 g/m³), target 20 °C / 50 %.
+The thermal gain of `ventilate` is +0.31, the humidity gain +0.29 (68 % → 65 %
+at the settled 20 °C), net 0.58: advice `ventilate`. Opening fully is
+−14.5, so it is never advised, and without contacts `close` is not a
+candidate.
+
+## Air quality
+
+CO₂ and moisture are judged apart from comfort. The section answers "does this
+room need fresh air?" with its own advice (`air`: `ventilate` or `none`), reason
+and score, independent of whether outside is more comfortable. Comfort keeps its
+own humidity objective above; CO₂ is not part of comfort.
+
+The safety verdict applies first: with a hazard or unverified weather evidence
+the section never advises opening (the need is kept and resumes when the weather
+allows). An unknown window state other than "no contacts" gives `verify_window`.
+
+### Needs
+
+A need is *latched* with hysteresis so it does not flap around its limit.
+
+| Reason | Starts when | Ends when |
+|---|---|---|
+| `co2_ventilation` | The room's CO₂ is enabled, fresh and ≥ the threshold (default 1000 ppm). Needs no temperature evidence. | CO₂ < 90 % of the threshold. |
+| `humidity_surge` | Indoor RH ≥ 55 % and the indoor absolute humidity rose ≥ 2 g/m³ within 15 minutes, while the outdoor air is drier. | Indoor RH < 55 % or the outdoor air is no longer drier. |
+| `humidity_high` | Indoor RH ≥ 65 %, while the outdoor air is drier. | Indoor RH < 60 % or the outdoor air is no longer drier. |
+
+"Outdoor air is drier" means the outdoor absolute humidity is at least 1 g/m³
+below the indoor one, so moisture is only advised out into drier air. The rise
+uses the absolute humidity (not RH) because a shower also raises the
+temperature. The engine keeps the last 30 minutes of samples per room; they are
+not persisted and rebuild within minutes after a restart.
+
+When several needs are active the first of `co2_ventilation`, `humidity_surge`,
+`humidity_high` names the advice. The score runs from 0.5 just over the limit to
+1.0 far over it (CO₂: +100 % of the threshold; humidity: +20 points of RH; surge:
++4 g/m³ beyond the limit).
+
+### Open window
+
+While the window is open and a need persists, the airing is extended: comfort
+does not advise `close` (reason `air_need_pending`) and an advised airing does
+not end with `airing_complete`. The extension is bounded to 30 minutes from
+when the window opened; after that the air section reports
+`air_extension_limit` and the normal close advice resumes. If the need ends
+earlier, normal closing resumes at once.
+
+A room without contacts can receive air advice (the window state is unknown, so
+the extension rules do not apply). The home reports the room with the strongest
+need as `best_air_room_id`.
 
 ## Stabilizer
 
@@ -332,17 +389,21 @@ safety urgency, then the highest score, then the room id for determinism.
 Per room, `RoomDecision` contains: committed opening (`state`, `since`,
 `reason`), the airing session, `desired` and `active` advice, metrics
 (perceived temperatures, suggested temperature, moisture delta, per-action
-scores), evidence `issues`, and a human-readable `trace`.
+scores), evidence `issues`, a human-readable `trace`, and the `air` advice of
+the air-quality section.
 
-For the home: the safety verdict and reason, the best room, `next_deadline` and
-home-wide `issues`.
+For the home: the safety verdict and reason, the best room, the room with the
+strongest air-quality need, `next_deadline` and home-wide `issues`.
 
 ## Reason codes
 
 | Reason | Meaning |
 |---|---|
 | `comfort_open`, `comfort_ventilate`, `comfort_close` | Comfort benefit selected that action. |
-| `co2_ventilation` | Ventilation selected because CO₂ is above the threshold. |
+| `co2_ventilation`, `humidity_high`, `humidity_surge` | Air-quality need that selected `ventilate` (air section only). |
+| `air_ok` | No air-quality need (air section). |
+| `air_need_pending` | Comfort holds back `close` because an air-quality need keeps the open window open. |
+| `air_extension_limit` | The 30 minute extension of an open window is over (air section). |
 | `airing_complete` | An advised ventilation reached its planned end. |
 | `severe_weather`, `unsafe_wind` | Current hazard. |
 | `forecast_weather`, `forecast_precipitation`, `forecast_wind` | Forecast hazard within 2 h. |

@@ -60,7 +60,8 @@ def run(script: dict[str, Any]) -> list[dict[str, Any]]:
                 rid: {"opening": d.opening.state.value, "desired": d.desired.action.value,
                       "active": d.active.action.value, "reason": d.active.reason or d.desired.reason,
                       "desired_reason": d.desired.reason,
-                      "session": d.session.origin.value if d.session else None}
+                      "session": d.session.origin.value if d.session else None,
+                      "air": d.air.action.value, "air_reason": d.air.reason}
                 for rid, d in sorted(decision.rooms.items())
             },
         })

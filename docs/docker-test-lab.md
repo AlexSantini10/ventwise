@@ -103,7 +103,7 @@ recommendation of *Camera test* (the headless check asserts them).
 | Reset neutral | Everything at target, windows closed, sunny | `none` |
 | Open recommendation | Bedroom 28 °C / 55 %, outside 18 °C / 45 % | `ventilate` (brief airing beats a full opening) |
 | Humidity exchange | Rooms 24 °C / 75 %, outside 20 °C / 35 % | `open` or `ventilate` |
-| CO2 influence / threshold | Bedroom CO₂ 1800 / 1000 ppm | `ventilate` (`co2_ventilation`) |
+| CO2 influence / threshold | Bedroom CO₂ 1800 / 1000 ppm | air-quality advice `ventilate` (`co2_ventilation`); the comfort advice is unaffected |
 | Weather / wind / gust block | Thunderstorm, 15 m/s wind or gust; windows closed | `none` (`window_closed`); *Data health* `hazard` |
 | Urgent close | Thunderstorm, strong wind, bedroom window open | `close`, urgency `safety` |
 | Multi-room split | Bedroom 28 °C, living room 18 °C, outside 22 °C | independent advice per room |

@@ -209,3 +209,35 @@ def test_disabling_debug_mode_removes_only_debug_button_registry_entries(
     _remove_debug_button_registry_entries(SimpleNamespace(), "entry-1")
 
     assert removed == ["button.camera_open", "button.camera_close"]
+
+
+def test_air_section_sensors_report_the_room_air_advice_and_have_stable_ids() -> None:
+    from datetime import datetime, timezone
+
+    from custom_components.ventwise.sensor import RoomAirReasonSensor, RoomAirRecommendationSensor
+    from ventwise_core import Action, Advice, HomeDecision, OpeningStatus, RoomDecision, RoomMetrics, Urgency
+
+    coordinator = _coordinator()
+    room = _room()
+    room.enabled = True
+    coordinator.config.rooms = [room]
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    advice = Advice(Action.VENTILATE, "humidity_surge", Urgency.COMFORT, 0.7, now)
+    room_decision = RoomDecision(
+        "Camera", OpeningStatus(), None, Advice(), Advice(), RoomMetrics(), air=advice
+    )
+    coordinator.data = RuntimeSnapshot(
+        decision=HomeDecision(now, {"Camera": room_decision}, None, "safe", None, None, (), "Camera")
+    )
+
+    recommendation = RoomAirRecommendationSensor(coordinator, room)
+    reason = RoomAirReasonSensor(coordinator, room)
+    reason.hass = coordinator.hass
+
+    assert recommendation.unique_id == "entry-1_Camera_air_recommendation"
+    assert reason.unique_id == "entry-1_Camera_air_reason"
+    assert recommendation.native_value == "ventilate"
+    assert recommendation.extra_state_attributes == {
+        "reason": "humidity_surge", "score": 0.7, "since": now.isoformat(),
+    }
+    assert "Humidity rose quickly" in reason.native_value

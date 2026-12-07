@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from typing import Iterable, Mapping
 
 from . import constants as c
+from .calculations.psychrometrics import absolute_humidity_g_m3
 from .config import EngineConfig
 from .model import (
     Action,
@@ -75,7 +76,10 @@ def _apply(state: HomeState, event: Event, config: EngineConfig) -> HomeState:
         readings = {k: v for k, v in room.readings.items() if k is not event.signal}
         if not clear:
             readings[event.signal] = reading
-        return _with_room(state, replace(room, readings=readings))
+        room = replace(room, readings=readings)
+        if event.signal in (Signal.INDOOR_TEMPERATURE, Signal.INDOOR_HUMIDITY):
+            room = _sample_humidity(room, aware(event.at))
+        return _with_room(state, room)
     if isinstance(event, ContactUpdated):
         room = _room(state, event.room_id)
         if event.contact_id not in room.contacts:
@@ -88,6 +92,22 @@ def _apply(state: HomeState, event: Event, config: EngineConfig) -> HomeState:
     if isinstance(event, Tick):
         return state
     raise TypeError(f"unsupported event {event!r}")
+
+
+def _sample_humidity(room: RoomState, at: datetime) -> RoomState:
+    """Record the indoor absolute humidity so a rapid rise can be recognised."""
+
+    temperature = room.readings.get(Signal.INDOOR_TEMPERATURE)
+    humidity = room.readings.get(Signal.INDOOR_HUMIDITY)
+    if temperature is None or humidity is None or not temperature.available or not humidity.available:
+        return room
+    try:
+        absolute = absolute_humidity_g_m3(float(temperature.value), float(humidity.value))
+    except (TypeError, ValueError):
+        return room
+    horizon = at - c.HUMIDITY_HISTORY
+    kept = tuple(s for s in room.humidity_samples if s[0] >= horizon and s[0] < at)
+    return replace(room, humidity_samples=(*kept, (at, absolute)))
 
 
 def _room(state: HomeState, room_id: str) -> RoomState:

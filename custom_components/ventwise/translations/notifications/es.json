@@ -20,5 +20,8 @@
   "diagnostic_no_enabled_rooms_title": "VentWise necesita una habitación activa",
   "diagnostic_no_enabled_rooms_message": "No hay habitaciones activas configuradas.",
   "safety_close": "Cierra las ventanas ahora: el tiempo exterior es peligroso.",
-  "airing_complete": "Se acabó el tiempo de ventilación: cierra la ventana."
+  "airing_complete": "Se acabó el tiempo de ventilación: cierra la ventana.",
+  "air_co2": "El CO₂ interior es alto: ventila la estancia unos {minutes} minutos, luego cierra y vuelve a comprobar.",
+  "air_humidity_high": "La humedad interior es alta y el aire exterior es más seco: ventila la estancia unos {minutes} minutos, luego cierra y vuelve a comprobar.",
+  "air_humidity_surge": "La humedad ha subido rápidamente (ducha o cocina) y el aire exterior es más seco: ventila la estancia unos {minutes} minutos, luego cierra y vuelve a comprobar."
 }

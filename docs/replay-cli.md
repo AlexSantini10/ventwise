@@ -57,7 +57,8 @@ One JSON line, an array with an entry per step:
 {"at": "...", "safety": "safe", "best_room": "bed", "next_deadline": "...",
  "rooms": {"bed": {"opening": "closed", "desired": "ventilate", "active": "ventilate",
                    "reason": "comfort_ventilate", "desired_reason": "comfort_ventilate",
-                   "session": null}}}
+                   "session": null,
+                   "air": "none", "air_reason": "air_ok"}}}
 ```
 
 Keys are sorted, so output is stable and diff-friendly. `session` is `advised`,

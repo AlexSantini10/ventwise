@@ -12,9 +12,9 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 try:
-    from ...ventwise_core import Action, RoomDecision
+    from ...ventwise_core import Action, Advice, RoomDecision
 except ImportError:  # Local source-tree development uses the standalone package.
-    from ventwise_core import Action, RoomDecision
+    from ventwise_core import Action, Advice, RoomDecision
 from ...const import LAB_NOTIFICATION_ENTITY_ID
 
 _LOGGER = logging.getLogger(__name__)
@@ -23,6 +23,11 @@ _PERSISTENT_ON_DEMAND_RECOMMENDATION_ID = "ventwise_on_demand_recommendation"
 _PERSISTENT_DELIVERY_FAILURE_ID = "ventwise_notification_delivery_failure"
 _PERSISTENT_DIAGNOSTIC_ID = "ventwise_diagnostic"
 _LANGUAGE_PREFIXES: tuple[str, ...] = ("en", "it", "es", "fr", "de", "ru", "zh-hans")
+_AIR_REASON_TEXTS = {
+    "co2_ventilation": "air_co2",
+    "humidity_high": "air_humidity_high",
+    "humidity_surge": "air_humidity_surge",
+}
 _NOTIFICATION_CATALOG_DIR = Path(__file__).parents[2] / "translations" / "notifications"
 _NOTIFICATION_CATALOG: dict[str, dict[str, str]] = {
     path.stem.lower(): json.loads(path.read_text(encoding="utf-8"))
@@ -122,10 +127,15 @@ def build_room_notification_payload(
     *,
     ventilate_minutes: int,
     language: str | None = None,
+    advice: Advice | None = None,
 ) -> tuple[str, str]:
-    """Build a notification title and body for one room's active advice."""
+    """Build a notification title and body for one room's advice.
 
-    advice = decision.active
+    ``advice`` selects the section: the active comfort advice by default, or
+    the air-quality advice when the caller passes ``decision.air``.
+    """
+
+    advice = advice or decision.active
     return (
         _notification_action_title(advice.action.value, language),
         build_advice_explanation(
@@ -133,6 +143,7 @@ def build_room_notification_payload(
             ventilate_minutes=ventilate_minutes,
             language=language,
             room_name=room_name,
+            advice=advice,
         ),
     )
 
@@ -161,11 +172,12 @@ def build_advice_explanation(
     ventilate_minutes: int,
     language: str | None = None,
     room_name: str | None = None,
+    advice: Advice | None = None,
 ) -> str:
-    """Explain the active advice of one room in the user's language."""
+    """Explain one advice of a room in the user's language (comfort by default)."""
 
     texts = _notification_texts(language)
-    advice = decision.active
+    advice = advice or decision.active
     prefix = f"VentWise · {room_name}: " if room_name else ""
     reason = advice.reason
     if advice.action is Action.NONE:
@@ -176,6 +188,9 @@ def build_advice_explanation(
         return f"{prefix}{texts['safety_close']}"
     if reason.startswith("forecast_"):
         return f"{prefix}{texts['forecast_reason']}"
+    air_key = _AIR_REASON_TEXTS.get(reason)
+    if air_key is not None:
+        return f"{prefix}{texts[air_key].format(minutes=ventilate_minutes)}"
     if advice.action is Action.VENTILATE:
         return f"{prefix}{_ventilation_reason(language, ventilate_minutes)}"
     metrics = decision.metrics

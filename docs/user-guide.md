@@ -77,6 +77,9 @@ VentWise treats the room as open when any selected contact is open, and only
 asks you to open or close windows when that action has not already happened.
 The room's **Window state** entity shows whether the contacts are open, closed,
 unavailable, or not configured.
+A room without contacts cannot know whether its window is open, so it only ever
+advises opening or briefly ventilating, never closing; closing is advised for
+safety hazards only.
 
 VentWise reads each source sensor's Home Assistant `unit_of_measurement` and
 converts supported units to its canonical calculation units. After selecting
@@ -99,12 +102,34 @@ sensors themselves are different: those are delivered through the coordinator's
 normal Home Assistant state-event refresh path.
 
 To use indoor CO₂ for a room, select its optional CO₂ sensor and enable **Use
-CO₂ for this room**. The room's CO₂ entity is then shown in ppm and contributes
-to recommendations when it reaches the configured global threshold. Clear the
+CO₂ for this room**. The room's CO₂ entity is then shown in ppm and, when it
+reaches the configured global threshold, the room's **air-quality
+recommendation** advises ventilating (see below). Clear the
 sensor selector to remove the source; VentWise keeps the room's derived CO₂
 entity but clears its source binding. It then reports the entity as unconfigured
 until a new source is selected, without deleting the original Home Assistant
 sensor. The same rule applies to optional humidity and window-contact entities.
+
+## Air-quality recommendations
+
+Besides the comfort recommendation, each room has an **Air quality -
+Recommendation** and **Air quality - Reason**. They do not depend on whether
+outside is more comfortable; they answer whether the room needs fresh air:
+
+- **CO₂** reaches the threshold (default 1000 ppm), when the room's CO₂ is
+  enabled. The need ends below 90 % of the threshold.
+- **High humidity**: indoor relative humidity is at least 65 % *and* the outside
+  air holds clearly less moisture (at least 1 g/m³ less). It ends below 60 %.
+- **Rapid humidity rise**, for example a shower or cooking: the indoor absolute
+  humidity rose by at least 2 g/m³ within 15 minutes and relative humidity is at
+  least 55 %, while the outside air is drier. It ends below 55 %.
+
+The advice is `ventilate` (briefly) or `none`. It never advises opening while
+the weather is unsafe or the safety evidence is missing. While the window is
+open and a need persists, the comfort recommendation does not ask to close it,
+for at most 30 minutes from when it was opened. The room's notifications
+for this section are separate from the comfort ones. The global recommendation
+shows the most urgent advice across both sections.
 
 ## Everyday Use
 

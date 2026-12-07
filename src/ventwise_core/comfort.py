@@ -1,4 +1,6 @@
-"""Comfort objectives: thermal, moisture and CO2, evaluated per candidate action.
+"""Comfort objectives: thermal and moisture, evaluated per candidate action.
+
+CO2 is not part of comfort; ``air`` judges it, together with moisture needs.
 
 Benefits are non-negative numbers comparable across actions. Exchange effects
 are directional estimates (uniform mixing), not forecasts.
@@ -26,9 +28,6 @@ class ComfortInput:
     indoor_humidity: float | None = None
     outdoor_humidity: float | None = None
     pressure_hpa: float | None = None
-    co2_ppm: float | None = None
-    co2_enabled: bool = False
-    co2_threshold_ppm: float = c.DEFAULT_CO2_THRESHOLD_PPM
     wind_m_s: float | None = None
     band_c: float = c.DEFAULT_COMFORT_BAND_C
     wind_preference_m_s: float = c.DEFAULT_WIND_PREFERENCE_M_S
@@ -64,8 +63,7 @@ def assess(data: ComfortInput, *, open_factor: float = 1.0) -> Assessment:
     """Score OPEN, VENTILATE and CLOSE for one room.
 
     Every action is scored as the *net* change it causes: thermal gain plus
-    moisture gain (each negative when the action makes things worse) plus the
-    air-quality gain. ``open_factor`` is the exchange fraction assumed while an
+    moisture gain (each negative when the action makes things worse). ``open_factor`` is the exchange fraction assumed while an
     already open window stays open; it is below one after an advised short
     ventilation. CLOSE is the mirror image: what is avoided by not staying open.
     """
@@ -86,13 +84,6 @@ def assess(data: ComfortInput, *, open_factor: float = 1.0) -> Assessment:
     def net_gain(factor: float) -> float:
         return thermal_gain(factor) + humidity.gain(factor)
 
-    co2_gain = 0.0
-    if data.co2_enabled and data.co2_ppm is not None and data.co2_ppm >= data.co2_threshold_ppm:
-        excess = (data.co2_ppm - data.co2_threshold_ppm) / max(data.co2_threshold_ppm, 1.0)
-        # Air quality is dominant: it outweighs a marginal thermal cost.
-        co2_gain = (c.DEFAULT_MEANINGFUL_BENEFIT + min(0.65, excess)) * c.CO2_WEIGHT
-        trace.append("objective.co2")
-
     open_gain = net_gain(1.0)
     if data.wind_m_s is not None and open_gain > 0.0:
         if data.wind_m_s <= data.wind_preference_m_s:
@@ -104,9 +95,9 @@ def assess(data: ComfortInput, *, open_factor: float = 1.0) -> Assessment:
 
     benefits = {
         Action.OPEN: open_gain,
-        Action.VENTILATE: net_gain(c.VENTILATE_EXCHANGE_FACTOR) + co2_gain,
+        Action.VENTILATE: net_gain(c.VENTILATE_EXCHANGE_FACTOR),
         # Closing forfeits whatever staying open would still deliver.
-        Action.CLOSE: -(net_gain(open_factor) + co2_gain),
+        Action.CLOSE: -net_gain(open_factor),
     }
     trace.extend(humidity.trace)
     return Assessment(benefits, ip, op, tp, humidity.delta_g_m3, tuple(trace))
@@ -114,7 +105,7 @@ def assess(data: ComfortInput, *, open_factor: float = 1.0) -> Assessment:
 
 @dataclass(frozen=True, slots=True)
 class _Humidity:
-    """Relative humidity the occupants would feel after an exchange."""
+    """Relative humidity the occupants would feel once the room settles after an exchange."""
 
     delta_g_m3: float | None = None
     indoor_c: float = 0.0
@@ -123,6 +114,7 @@ class _Humidity:
     outdoor_abs: float = 0.0
     indoor_rh: float = 0.0
     target_rh: float = 0.0
+    target_c: float = 0.0
     trace: tuple[str, ...] = ()
 
     @property
@@ -135,9 +127,16 @@ class _Humidity:
     def gain(self, factor: float) -> float:
         if not self.known or abs(self.delta_g_m3) <= c.MOISTURE_DEADBAND_G_M3:
             return 0.0
-        temperature = self.indoor_c + (self.outdoor_c - self.indoor_c) * factor
+        mixed = self.indoor_c + (self.outdoor_c - self.indoor_c) * factor
         absolute = self.indoor_abs + (self.outdoor_abs - self.indoor_abs) * factor
-        after = relative_humidity_percent_from_absolute(temperature, absolute)
+        # The room does not stay at the mixed temperature: heating and the
+        # building mass bring it back towards the comfort target (never above
+        # where it started). Judging the humidity at the mixed temperature
+        # would count the cooling a second time, because the thermal objective
+        # already charges for it, and would make cold, dry outdoor air look
+        # humidifying.
+        settled = max(mixed, min(self.indoor_c, self.target_c))
+        after = relative_humidity_percent_from_absolute(settled, absolute)
         return self._error(self.indoor_rh) - self._error(after)
 
 
@@ -151,5 +150,5 @@ def _humidity(data: ComfortInput) -> _Humidity:
         trace = ("quality.pressure_estimated",)
     return _Humidity(
         outdoor_abs - indoor_abs, data.indoor_c, data.outdoor_c, indoor_abs, outdoor_abs,
-        data.indoor_humidity, data.target_humidity, trace,
+        data.indoor_humidity, data.target_humidity, data.target_c, trace,
     )

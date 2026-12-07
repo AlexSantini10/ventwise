@@ -620,6 +620,16 @@
       "recommendation_reason": {
         "name": "Рекомендация - Причина"
       },
+      "air_recommendation": {
+        "name": "Качество воздуха - Рекомендация",
+        "state": {
+          "ventilate": "Ненадолго проветрить",
+          "none": "Нет рекомендации"
+        }
+      },
+      "air_reason": {
+        "name": "Качество воздуха - Причина"
+      },
       "perceived_indoor_temperature": {
         "name": "Температура - Ощущаемая в помещении"
       },

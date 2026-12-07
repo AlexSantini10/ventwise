@@ -20,5 +20,8 @@
   "diagnostic_no_enabled_rooms_title": "VentWise 需要启用的房间",
   "diagnostic_no_enabled_rooms_message": "未配置启用的房间。",
   "safety_close": "请立即关闭窗户：室外天气存在危险。",
-  "airing_complete": "通风时间已到：请关闭窗户。"
+  "airing_complete": "通风时间已到：请关闭窗户。",
+  "air_co2": "室内二氧化碳偏高：请通风约 {minutes} 分钟，然后关窗并再次检查。",
+  "air_humidity_high": "室内湿度偏高，且室外空气更干燥：请通风约 {minutes} 分钟，然后关窗并再次检查。",
+  "air_humidity_surge": "湿度上升很快（淋浴或烹饪），且室外空气更干燥：请通风约 {minutes} 分钟，然后关窗并再次检查。"
 }

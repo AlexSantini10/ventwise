@@ -72,7 +72,8 @@ caller owns the clock and the persistence.
 | `reducer.py` | **Physical state**: ingests events, aggregates contacts, commits opening transitions after the settle window, starts and ends airing sessions. Makes no recommendation. |
 | `evidence.py` | Turns a raw `Reading` into a trusted value or a named failure (`missing`, `unavailable`, `stale`, `future`, `invalid`) and reports when it will expire. |
 | `safety.py` | Hard veto from severe weather, wind, gusts and the short-term forecast: `safe`, `unverified` or `hazard`. |
-| `comfort.py` | Net-benefit objectives for OPEN, VENTILATE and CLOSE: thermal, humidity-after-exchange, CO₂, wind. |
+| `comfort.py` | Net-benefit objectives for OPEN, VENTILATE and CLOSE: thermal, humidity-after-exchange, wind. |
+| `air.py` | The separate air-quality section: CO₂ and moisture needs (high humidity, rapid rise) with hysteresis; produces its own advice per room and tells the policy when a need keeps an open window open. |
 | `policy.py` | Per-room **desire**: safety, then airing, then comfort, from the observed baseline. |
 | `stabilizer.py` | Per-room hysteresis between *desired* and *active* advice. |
 | `engine.py` | Orchestrates one step and computes `next_deadline`. |

@@ -21,6 +21,7 @@ from custom_components.ventwise.const import (
     CONF_ROOM_HUMIDITY_ENTITY_ID,
     CONF_ROOM_NAME,
     CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE,
+    CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS,
     CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED,
     CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C,
     CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED,
@@ -317,7 +318,19 @@ def test_setup_to_user_facing_open_and_close_recommendations() -> None:
     )
     states["input_number.ventwise_test_bedroom_temperature"] = SimpleNamespace(state="19")
 
-    close_room = _evaluate(options, states)
+    # Without a window contact the engine cannot know that a window is open,
+    # so it never advises closing for comfort.
+    assert _evaluate(options, states).active.action is not Action.CLOSE
+
+    # With an open window contact, the same weather asks to close it.
+    options_with_window = {
+        **options,
+        CONF_ROOMS: [
+            {**options[CONF_ROOMS][0], CONF_ROOM_WINDOW_SENSOR_ENTITY_IDS: ["binary_sensor.ventwise_test_window"]}
+        ],
+    }
+    states["binary_sensor.ventwise_test_window"] = SimpleNamespace(state="on")
+    close_room = _evaluate(options_with_window, states)
 
     assert close_room.active.action is Action.CLOSE
     assert build_advice_explanation(close_room, ventilate_minutes=10, language="it") == (

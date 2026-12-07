@@ -38,6 +38,9 @@ class Preset(NamedTuple):
     airing: str | None = None
     # Extra seconds for presets that act over time (delay, contact settle, reload).
     extra_wait: int = 0
+    # Which of the room's advice sensors to read: the comfort section or the
+    # separate air-quality section (CO2 and moisture).
+    entity: str = "recommendation"
 
 
 # Expected values are the *active* recommendation of the Camera test room. The
@@ -49,14 +52,14 @@ PRESETS: dict[str, Preset] = {
     "close": Preset("script.ventwise_test_close_recommendation", ("close",), extra_wait=9),
     "none": Preset("script.ventwise_test_marginal_benefit", ("none",)),
     "humidity": Preset("script.ventwise_test_humidity_exchange", ("open", "ventilate")),
-    "co2": Preset("script.ventwise_test_co2", ("ventilate",)),
+    "co2": Preset("script.ventwise_test_co2", ("ventilate",), entity="air_recommendation"),
     "weather": Preset("script.ventwise_test_weather_block", ("none",)),
     "wind": Preset("script.ventwise_test_wind_block", ("none",)),
     "gust": Preset("script.ventwise_test_gust_block", ("none",)),
     "urgent-close": Preset("script.ventwise_test_urgent_close", ("close",), extra_wait=7),
     "multi-room": Preset("script.ventwise_test_multi_room", ("open",)),
     "winter": Preset("script.ventwise_test_winter_symmetry", ("open",)),
-    "co2-threshold": Preset("script.ventwise_test_co2_threshold", ("ventilate",)),
+    "co2-threshold": Preset("script.ventwise_test_co2_threshold", ("ventilate",), entity="air_recommendation"),
     # A window that is already open is never advised to open again.
     "window-open": Preset("script.ventwise_test_window_already_open", ("none",), extra_wait=7),
     "multiple-contacts": Preset("script.ventwise_test_multiple_windows", ("none",), extra_wait=7),
@@ -231,7 +234,7 @@ def run(url: str, profile: Path, selected: list[str], screenshot: Path | None) -
             )
             time.sleep(8)
             states = read_states(devtools)
-            bedroom = states.get("sensor.camera_test_recommendation", {})
+            bedroom = states.get(f"sensor.camera_test_{preset.entity}", {})
             actual = bedroom.get("state")
             airing = states.get("sensor.camera_test_airing", {}).get("state")
             passed = actual in preset.actions and (preset.airing is None or airing == preset.airing)

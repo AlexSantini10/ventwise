@@ -620,6 +620,16 @@
       "recommendation_reason": {
         "name": "Recommandation - Motif"
       },
+      "air_recommendation": {
+        "name": "Qualité de l’air - Recommandation",
+        "state": {
+          "ventilate": "Aérer brièvement",
+          "none": "Aucune recommandation"
+        }
+      },
+      "air_reason": {
+        "name": "Qualité de l’air - Motif"
+      },
       "perceived_indoor_temperature": {
         "name": "Température - Intérieure perçue"
       },

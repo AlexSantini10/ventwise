@@ -251,38 +251,80 @@ def test_stale_weather_evidence_fails_closed_for_new_openings():
 
 
 
-def test_opposite_advice_inside_lockout_is_suppressed_for_unknown_baseline():
-    from ventwise_core import EngineConfig, RoomSettings
-    cfg = EngineConfig(rooms={ROOM: RoomSettings(ROOM, "L", hold_seconds=300, lockout_seconds=1800)})
-    scn = Scenario(cfg)
-    scn.step(*scn.env(indoor=26.0, outdoor=18.0))
-    assert scn.room.active.action in (Action.OPEN, Action.VENTILATE)
-    scn.step(*scn.env(indoor=22.0, outdoor=38.0), seconds=60)
-    assert scn.room.desired.action is Action.CLOSE
-    assert scn.room.active.action is Action.NONE
-    assert scn.room.active.reason == "action_lockout"
-    scn.step(*scn.env(indoor=22.0, outdoor=38.0), seconds=1801)
-    assert scn.room.active.reason == "action_hold"
-    scn.step(*scn.env(indoor=22.0, outdoor=38.0), seconds=1801 + 299)
-    assert scn.room.active.reason == "action_hold"
-    scn.step(*scn.env(indoor=22.0, outdoor=38.0), seconds=1801 + 300)
-    assert scn.room.active.action is Action.CLOSE
+def _stabilizer_after(first, then, *, at, hold=300, lockout=1800):
+    from ventwise_core import RoomSettings
+    from ventwise_core.model import Stabilizer
+    from ventwise_core.stabilizer import apply
+
+    settings = RoomSettings(ROOM, "L", hold_seconds=hold, lockout_seconds=lockout)
+    stab, _, _ = apply(Stabilizer(), first, "r", Urgency.COMFORT, 1.0, False, settings, T0)
+    return apply(stab, then, "r", Urgency.COMFORT, 1.0, False, settings, T0 + timedelta(seconds=at))
+
+
+def test_opposite_advice_inside_lockout_is_suppressed():
+    _, advice, _ = _stabilizer_after(Action.VENTILATE, Action.CLOSE, at=60)
+    assert advice.action is Action.NONE
+    assert advice.reason == "action_lockout"
+
+
+def test_opposite_advice_needs_the_hold_after_the_lockout():
+    from ventwise_core import RoomSettings
+    from ventwise_core.model import Stabilizer
+    from ventwise_core.stabilizer import apply
+
+    settings = RoomSettings(ROOM, "L", hold_seconds=300, lockout_seconds=1800)
+    stab, _, _ = apply(Stabilizer(), Action.VENTILATE, "r", Urgency.COMFORT, 1.0, False, settings, T0)
+
+    def at(seconds):
+        nonlocal stab
+        stab, advice, _ = apply(
+            stab, Action.CLOSE, "r", Urgency.COMFORT, 1.0, False, settings, T0 + timedelta(seconds=seconds)
+        )
+        return advice
+
+    assert at(1801).reason == "action_hold"
+    assert at(1801 + 299).reason == "action_hold"
+    assert at(1801 + 300).action is Action.CLOSE
 
 
 def test_none_clears_a_pending_reversal():
-    from ventwise_core import EngineConfig, RoomSettings
-    cfg = EngineConfig(rooms={ROOM: RoomSettings(ROOM, "L", hold_seconds=300, lockout_seconds=0)})
-    scn = Scenario(cfg)
-    scn.step(*scn.env(indoor=26.0, outdoor=18.0))
-    scn.step(*scn.env(indoor=22.0, outdoor=38.0), seconds=10)
-    assert scn.room.active.reason == "action_hold"
-    scn.step(*scn.env(indoor=22.0, outdoor=22.0), seconds=100)
-    assert scn.room.desired.action is Action.NONE
-    scn.step(*scn.env(indoor=22.0, outdoor=38.0), seconds=290)
-    # pending restarted at 290, so it cannot be accepted yet at 310
-    scn.step(*scn.env(indoor=22.0, outdoor=38.0), seconds=310)
-    assert scn.room.active.action is Action.NONE
+    from ventwise_core import RoomSettings
+    from ventwise_core.model import Stabilizer
+    from ventwise_core.stabilizer import apply
 
+    settings = RoomSettings(ROOM, "L", hold_seconds=300, lockout_seconds=0)
+    stab, _, _ = apply(Stabilizer(), Action.VENTILATE, "r", Urgency.COMFORT, 1.0, False, settings, T0)
+
+    def at(action, seconds):
+        nonlocal stab
+        stab, advice, _ = apply(
+            stab, action, "r", Urgency.COMFORT, 1.0, False, settings, T0 + timedelta(seconds=seconds)
+        )
+        return advice
+
+    assert at(Action.CLOSE, 10).reason == "action_hold"
+    at(Action.NONE, 100)
+    at(Action.CLOSE, 290)  # the pending reversal restarted at 290 ...
+    assert at(Action.CLOSE, 310).action is Action.NONE  # ... so it cannot be accepted at 310
+
+
+def test_unknown_baseline_without_contacts_never_advises_closing_for_comfort():
+    from ventwise_core import EngineConfig, RoomSettings
+
+    scn = Scenario(EngineConfig(rooms={ROOM: RoomSettings(ROOM, "L")}))
+    scn.step(*scn.env(indoor=22.0, outdoor=2.0))
+    assert scn.room.opening.reason == "no_contacts"
+    assert scn.room.desired.action is Action.NONE
+    assert scn.room.desired.reason == "insufficient_benefit"
+
+
+def test_storm_without_contacts_still_closes_for_safety():
+    from ventwise_core import EngineConfig, RoomSettings
+
+    scn = Scenario(EngineConfig(rooms={ROOM: RoomSettings(ROOM, "L")}))
+    scn.step(*scn.env(weather="storm"))
+    assert scn.room.desired.action is Action.CLOSE
+    assert scn.room.desired.urgency is Urgency.SAFETY
 
 
 def test_safety_close_bypasses_lockout():
@@ -295,17 +337,6 @@ def test_safety_close_bypasses_lockout():
 
 
 # --- comfort objectives -----------------------------------------------------
-
-
-def test_co2_at_threshold_triggers_ventilation_even_when_temperature_is_comfortable():
-    cfg = config(room=dict(co2_enabled=True))
-    scn = Scenario(cfg)
-    scn.step(*scn.env(indoor=22.0, outdoor=22.0, co2=1000.0), scn.contact(False))
-    assert scn.room.active.action is Action.VENTILATE
-    assert scn.room.active.reason == "co2_ventilation"
-    scn2 = Scenario(cfg)
-    scn2.step(*scn2.env(indoor=22.0, outdoor=22.0, co2=999.0), scn2.contact(False))
-    assert scn2.room.active.action is Action.NONE
 
 
 def test_co2_does_not_override_safety():
@@ -326,6 +357,48 @@ def test_humidity_that_worsens_the_target_does_not_trigger_ventilation():
     scn = Scenario()
     scn.step(*scn.env(indoor=22.0, outdoor=21.5, ih=50.0, oh=95.0), scn.contact(False))
     assert scn.room.active.action is Action.NONE
+
+
+def test_cold_dry_outdoor_air_can_dry_a_humid_room_even_though_it_cools_it():
+    # Regression: judged at the cooled temperature the exchanged air looked
+    # more humid (68 % -> ~77 %) and ventilating was refused, although the
+    # outdoor air holds a third of the moisture (5.3 against 13.3 g/m3).
+    from ventwise_core import EngineConfig, RoomSettings
+
+    cfg = EngineConfig(
+        settle_seconds=5,
+        rooms={ROOM: RoomSettings(
+            ROOM, "L", contact_ids=("c1",), target_temperature_c=20.0, target_humidity_percent=50.0
+        )},
+    )
+    scn = Scenario(cfg)
+    scn.step(*scn.env(indoor=22.1, outdoor=3.3, ih=68.4, oh=88.0, wind=2.1, gust=2.1), scn.contact(False))
+    assert scn.room.metrics.scores["ventilate"] > 0.35
+    assert scn.room.desired.action is Action.VENTILATE
+    assert scn.room.desired.reason == "comfort_ventilate"
+
+
+def test_same_situation_in_a_room_without_contacts_advises_ventilation_not_closing():
+    from ventwise_core import EngineConfig, RoomSettings
+
+    cfg = EngineConfig(rooms={ROOM: RoomSettings(ROOM, "L", target_temperature_c=20.0, target_humidity_percent=50.0)})
+    scn = Scenario(cfg)
+    scn.step(*scn.env(indoor=22.1, outdoor=3.3, ih=68.4, oh=88.0, wind=2.1, gust=2.1))
+    assert scn.room.opening.reason == "no_contacts"
+    assert scn.room.desired.action is Action.VENTILATE
+
+
+def test_cold_outdoor_air_does_not_ventilate_an_already_dry_heated_room():
+    scn = Scenario()
+    scn.step(*scn.env(indoor=22.0, outdoor=0.0, ih=35.0, oh=85.0), scn.contact(False))
+    assert scn.room.metrics.scores["ventilate"] < 0.0
+    assert scn.room.active.action is Action.NONE
+
+
+def test_humid_air_outdoors_does_not_ventilate_a_hot_room_in_summer():
+    scn = Scenario()
+    scn.step(*scn.env(indoor=24.0, outdoor=30.0, ih=50.0, oh=75.0), scn.contact(False))
+    assert scn.room.metrics.scores["ventilate"] < 0.0
 
 
 def test_missing_humidity_is_never_assumed():

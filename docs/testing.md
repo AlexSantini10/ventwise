@@ -39,7 +39,8 @@ Scenarios that must stay covered:
   without closing a window;
 - stabilizer: reversal held by lockout then hold, same-direction change
   immediate, `none` clears pending, physical transition clears the lockout;
-- CO₂, directional humidity, wind and tie/benefit thresholds;
+- directional humidity at the settled temperature, wind and tie/benefit thresholds;
+- the air-quality section: CO₂ and humidity needs, rapid rise, hysteresis, safety block, bounded extension of an open window, rooms without contacts;
 - restart: persisted memory round-trips; a stale persisted session is dropped.
 
 Adapter tests separately prove that delivery filters suppress notifications

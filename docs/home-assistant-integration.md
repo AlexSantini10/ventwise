@@ -13,7 +13,7 @@ in the [architecture](ARCHITECTURE.md) and the [decision model](decision-model.m
 | A `weather` entity (required) | Outdoor temperature, humidity, pressure, wind, gust and condition; hourly forecast through `weather.get_forecasts`. |
 | Per-room temperature and humidity sensors | Indoor state. |
 | Per-room window or door contacts (optional, several allowed) | The observed opening state. Each contact can be inverted. |
-| Per-room CO₂ sensor, or one global CO₂ sensor (optional) | Air-quality objective. A room's own sensor wins over the global one. |
+| Per-room CO₂ sensor, or one global CO₂ sensor (optional) | Air-quality section. A room's own sensor wins over the global one. |
 | Outdoor overrides (optional) | Independent sensors for outdoor temperature, humidity and wind instead of the weather entity. |
 
 Units are read from each entity's `unit_of_measurement` and converted. Missing or
@@ -47,7 +47,7 @@ runtime state that used to be stored in the entry.
 | Comfort temperature / humidity | Global target; rooms can override each. |
 | Climate-adaptive comfort | Shifts the target with outdoor conditions (±2 °C, 18–26 °C). |
 | Minimum score | Smallest benefit that justifies advice (default 0.35). |
-| CO₂ threshold | Level at which CO₂ becomes an objective (default 1000 ppm). |
+| CO₂ threshold | Level at which the air-quality section advises ventilating (default 1000 ppm). |
 | Room action hold / lockout | Per-room stabilizer timing (defaults 5 / 30 min). |
 | Stability window, cooldown, quiet hours, safety during quiet hours | Notification delivery only; see [notifications](notifications.md). |
 
@@ -63,6 +63,7 @@ Assistant language.
 |---|---|
 | Recommendation | The **active** advice: `open`, `ventilate`, `close` or `none`. Attributes carry reason, score, urgency, opening state and evidence. |
 | Recommendation score / reason | Strength (0–1) and a localised explanation. |
+| Air quality - Recommendation / Reason | The separate air-quality advice (`ventilate` or `none`, driven by CO₂ and moisture; see the [decision model](decision-model.md#air-quality)) and its localised explanation. Attributes: reason, score, since. |
 | Ventilation score | Benefit of a short ventilation. |
 | Calculated recommendation (diagnostic) | The **desired** advice before the stabilizer; useful to see a held change. |
 | Window state | `open`, `closed`, `unknown` or `not_configured`. Attributes: `since`, `reason`, `pending`. |
@@ -75,7 +76,7 @@ Assistant language.
 
 | Entity | Meaning |
 |---|---|
-| Recommendation, score, reason | Advice of the best room: safety first, then highest score. |
+| Recommendation, score, reason | The most urgent advice across the comfort and air-quality sections of all rooms: safety first, then highest score. |
 | Calculated recommendation (diagnostic) | Desired advice of the best room. |
 | Data health (diagnostic) | `ok`, `degraded`, `hazard` or `unknown`. Attributes list the safety verdict, evidence issues per signal, and the next engine deadline. |
 | Outdoor and weather sensors | Weather condition, forecast temperature, pressure, wind, gust and the calculated moisture values. |

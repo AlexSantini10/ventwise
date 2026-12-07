@@ -620,6 +620,16 @@
       "recommendation_reason": {
         "name": "建议 - 原因"
       },
+      "air_recommendation": {
+        "name": "空气质量 - 建议",
+        "state": {
+          "ventilate": "短暂通风",
+          "none": "无建议"
+        }
+      },
+      "air_reason": {
+        "name": "空气质量 - 原因"
+      },
       "perceived_indoor_temperature": {
         "name": "温度 - 感知室内"
       },
