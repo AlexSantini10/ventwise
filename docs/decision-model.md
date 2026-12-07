@@ -344,8 +344,8 @@ A need is *latched* with hysteresis so it does not flap around its limit.
 
 "Outdoor air is drier" means the outdoor absolute humidity is at least 1 g/m³
 below the indoor one, so moisture is only advised out into drier air. The rise
-uses the absolute humidity (not RH) because a shower also raises the
-temperature. The engine keeps the last 30 minutes of samples per room; they are
+uses the absolute humidity (not RH) because a rapid moisture source
+also raises the temperature. The cause (shower, cooking, ...) is never assumed. The engine keeps the last 30 minutes of samples per room; they are
 not persisted and rebuild within minutes after a restart.
 
 When several needs are active the first of `co2_ventilation`, `humidity_surge`,

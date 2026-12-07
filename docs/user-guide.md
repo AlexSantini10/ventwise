@@ -120,7 +120,7 @@ outside is more comfortable; they answer whether the room needs fresh air:
   enabled. The need ends below 90 % of the threshold.
 - **High humidity**: indoor relative humidity is at least 65 % *and* the outside
   air holds clearly less moisture (at least 1 g/m³ less). It ends below 60 %.
-- **Rapid humidity rise**, for example a shower or cooking: the indoor absolute
+- **Rapid humidity rise**: the indoor absolute
   humidity rose by at least 2 g/m³ within 15 minutes and relative humidity is at
   least 55 %, while the outside air is drier. It ends below 55 %.
 

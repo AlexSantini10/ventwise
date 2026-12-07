@@ -46,7 +46,7 @@ VentWise helps users decide when opening or closing windows is likely to improve
 
 - Event-driven decision engine: observed window state, airing sessions, safety veto
 - Comfort-based recommendations (temperature, humidity, wind)
-- A separate air-quality recommendation per room: CO₂ above the limit, high humidity, or a rapid humidity rise such as after a shower
+- A separate air-quality recommendation per room: CO₂ above the limit, high humidity, or a rapid humidity rise
 - Multi-room support
 - Room management from the Home Assistant UI
 - Summer and winter behavior

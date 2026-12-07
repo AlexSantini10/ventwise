@@ -399,10 +399,10 @@ def _with_air(reason, *, comfort=Action.NONE, air=Action.VENTILATE, score=0.8):
         ("en", "humidity_high", "Indoor humidity is high"),
         ("en", "humidity_surge", "Humidity rose quickly"),
         ("it", "co2_ventilation", "La CO₂ in casa è alta"),
-        ("it", "humidity_surge", "doccia o cucina"),
+        ("it", "humidity_surge", "salita rapidamente"),
         ("es", "humidity_high", "humedad interior es alta"),
         ("fr", "co2_ventilation", "Le CO₂ intérieur est élevé"),
-        ("de", "humidity_surge", "Duschen oder Kochen"),
+        ("de", "humidity_surge", "schnell gestiegen"),
         ("ru", "co2_ventilation", "Уровень CO₂"),
         ("zh-Hans", "humidity_high", "室内湿度偏高"),
     ],
@@ -477,3 +477,52 @@ def test_snapshot_best_advice_picks_the_most_urgent_section() -> None:
     assert best(safety)[1].reason == "severe_weather"
     # Nothing to advise in either section.
     assert best(_with_air("air_ok", air=Action.NONE)) is None
+
+
+def _coordinator_for_merge():
+    from datetime import datetime, timezone
+
+    from custom_components.ventwise.application.coordinator import VentWiseCoordinator
+    from ventwise_core import HomeDecision
+
+    room = SimpleNamespace(room_id="r1", name="Bagno")
+    coordinator = object.__new__(VentWiseCoordinator)
+    coordinator._markers = {}
+    coordinator._config = SimpleNamespace(
+        enabled=True, rooms=[room], notification_enabled=True, notification_device_ids=("d1",),
+        home_assistant_notification_enabled=False, cooldown_minutes=30, stability_minutes=0,
+        minimum_score=0.35, safety_bypass_quiet_hours=False,
+    )
+    now = datetime(2026, 1, 1, 12, tzinfo=timezone.utc)
+    comfort = _decision(Action.VENTILATE, "comfort_ventilate")
+    from dataclasses import replace
+
+    decision = replace(comfort, air=Advice(Action.VENTILATE, "humidity_surge", Urgency.COMFORT, 0.8))
+    home = HomeDecision(now, {"r1": decision}, "r1", "safe", None, None, (), "r1")
+    return coordinator, home, now, SimpleNamespace(quiet_hours_active=False)
+
+
+def test_same_action_in_both_sections_sends_one_air_notice() -> None:
+    coordinator, home, now, snapshot = _coordinator_for_merge()
+
+    jobs = coordinator._plan_deliveries(home, now, snapshot)
+
+    assert [job[3] for job in jobs] == ["air"]
+    assert set(coordinator._markers) == {"r1", "r1:air"}
+    assert coordinator._plan_deliveries(home, now, snapshot) == []
+
+
+def test_failed_merged_delivery_restores_both_markers() -> None:
+    import asyncio
+
+    coordinator, home, now, snapshot = _coordinator_for_merge()
+    job = coordinator._plan_deliveries(home, now, snapshot)[0]
+
+    async def failing_send(*args, **kwargs):
+        return False
+
+    coordinator._delivery_lock = asyncio.Lock()
+    coordinator._async_send_room = failing_send
+    asyncio.run(coordinator._async_deliver(job))
+
+    assert coordinator._markers == {}

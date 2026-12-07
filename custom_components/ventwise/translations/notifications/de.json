@@ -23,5 +23,5 @@
   "airing_complete": "Die Lüftungszeit ist vorbei: Fenster schließen.",
   "air_co2": "Das CO₂ im Raum ist hoch: Lüfte etwa {minutes} Minuten, schließe dann das Fenster und prüfe erneut.",
   "air_humidity_high": "Die Luftfeuchtigkeit im Raum ist hoch und die Außenluft ist trockener: Lüfte etwa {minutes} Minuten, schließe dann das Fenster und prüfe erneut.",
-  "air_humidity_surge": "Die Luftfeuchtigkeit ist schnell gestiegen (Duschen oder Kochen) und die Außenluft ist trockener: Lüfte etwa {minutes} Minuten, schließe dann das Fenster und prüfe erneut."
+  "air_humidity_surge": "Die Luftfeuchtigkeit ist schnell gestiegen und die Außenluft ist trockener: Lüfte etwa {minutes} Minuten, schließe dann das Fenster und prüfe erneut."
 }

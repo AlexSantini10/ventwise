@@ -384,6 +384,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
         if not self._config.enabled:
             return []
         jobs: list[tuple] = []
+        pending_comfort: dict[str, tuple] = {}
         for room, room_decision, advice, section in self._sections(decision):
             key = _marker_key(room_key(room), section)
             if advice.action is Action.NONE:
@@ -426,7 +427,23 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
                 continue
             previous = marker
             self._markers[key] = Marker(advice.action.value, advice.reason, severity, now)
-            jobs.append((room, room_decision, previous, section))
+            comfort_job = pending_comfort.get(room_key(room))
+            if (
+                section == AIR_SECTION
+                and comfort_job is not None
+                and room_decision.active.action is advice.action
+            ):
+                # Both sections advise the same action: send one notice with the
+                # more specific air reason. The comfort marker stays reserved (so it
+                # does not fire on the next step) and is restored if delivery fails.
+                jobs.remove(comfort_job)
+                absorbed = ((_marker_key(room_key(room), COMFORT_SECTION), comfort_job[2]),)
+                jobs.append((room, room_decision, previous, section, absorbed))
+                continue
+            job = (room, room_decision, previous, section, ())
+            if section == COMFORT_SECTION:
+                pending_comfort[room_key(room)] = job
+            jobs.append(job)
         return jobs
 
     def _sections(self, decision: HomeDecision):
@@ -440,7 +457,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             yield room, room_decision, room_decision.air, AIR_SECTION
 
     async def _async_deliver(self, job: tuple) -> None:
-        room, room_decision, previous, section = job
+        room, room_decision, previous, section, absorbed = job
         key = _marker_key(room_key(room), section)
         async with self._delivery_lock:
             delivered = await self._async_send_room(
@@ -448,11 +465,12 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
                 section=section,
             )
         if not delivered:
-            # Roll the reservation back so the next step can retry.
-            if previous is None:
-                self._markers.pop(key, None)
-            else:
-                self._markers[key] = previous
+            # Roll the reservations back so the next step can retry.
+            for marker_key, marker_before in ((key, previous), *absorbed):
+                if marker_before is None:
+                    self._markers.pop(marker_key, None)
+                else:
+                    self._markers[marker_key] = marker_before
 
     async def _async_send_room(
         self, room, room_decision, *, send_to_home_assistant: bool, forced: Action | None = None,
@@ -498,6 +516,12 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             (room, room_decision, advice, section)
             for room, room_decision, advice, section in self._sections(decision)
             if advice.action is not Action.NONE and advice.score >= self._config.minimum_score
+        ]
+        # One notice per room when comfort and air advise the same action: keep the air one.
+        air_actions = {room_key(room): advice.action for room, _, advice, section in actionable if section == AIR_SECTION}
+        actionable = [
+            item for item in actionable
+            if not (item[3] == COMFORT_SECTION and air_actions.get(room_key(item[0])) is item[2].action)
         ]
         if not actionable:
             title, message = build_on_demand_notification_payload(

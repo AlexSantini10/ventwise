@@ -23,5 +23,5 @@
   "airing_complete": "Il tempo di aerazione è finito: chiudi la finestra.",
   "air_co2": "La CO₂ in casa è alta: arieggia per circa {minutes} minuti, poi richiudi e ricontrolla.",
   "air_humidity_high": "L'umidità interna è alta e fuori l'aria è più secca: arieggia per circa {minutes} minuti, poi richiudi e ricontrolla.",
-  "air_humidity_surge": "L'umidità è salita rapidamente (doccia o cucina) e fuori l'aria è più secca: arieggia per circa {minutes} minuti, poi richiudi e ricontrolla."
+  "air_humidity_surge": "L'umidità è salita rapidamente e fuori l'aria è più secca: arieggia per circa {minutes} minuti, poi richiudi e ricontrolla."
 }

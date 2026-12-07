@@ -95,6 +95,12 @@ stability tracking and their own persistent notice, so a CO₂ advice is not
 suppressed by a recent comfort advice, nor the other way round. The same
 delivery filters above apply to both.
 
+When both streams of a room pass the filters with the **same action** in the
+same step (for example both `ventilate`), only one notice is sent, with the more
+specific air-quality text. Both markers are reserved and both are rolled back if
+the send fails. Different actions (for example comfort `open`, air `ventilate`)
+stay two notices.
+
 Notification text is localised from `translations/notifications/<language>.json`
 (`de`, `en`, `es`, `fr`, `it`, `ru`, `zh-hans`); English is the fallback.
 Every advice reason has a message, including `airing_complete` and the

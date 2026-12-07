@@ -23,5 +23,5 @@
   "airing_complete": "Se acabó el tiempo de ventilación: cierra la ventana.",
   "air_co2": "El CO₂ interior es alto: ventila la estancia unos {minutes} minutos, luego cierra y vuelve a comprobar.",
   "air_humidity_high": "La humedad interior es alta y el aire exterior es más seco: ventila la estancia unos {minutes} minutos, luego cierra y vuelve a comprobar.",
-  "air_humidity_surge": "La humedad ha subido rápidamente (ducha o cocina) y el aire exterior es más seco: ventila la estancia unos {minutes} minutos, luego cierra y vuelve a comprobar."
+  "air_humidity_surge": "La humedad ha subido rápidamente y el aire exterior es más seco: ventila la estancia unos {minutes} minutos, luego cierra y vuelve a comprobar."
 }

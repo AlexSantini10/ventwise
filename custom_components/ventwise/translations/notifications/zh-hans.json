@@ -23,5 +23,5 @@
   "airing_complete": "通风时间已到：请关闭窗户。",
   "air_co2": "室内二氧化碳偏高：请通风约 {minutes} 分钟，然后关窗并再次检查。",
   "air_humidity_high": "室内湿度偏高，且室外空气更干燥：请通风约 {minutes} 分钟，然后关窗并再次检查。",
-  "air_humidity_surge": "湿度上升很快（淋浴或烹饪），且室外空气更干燥：请通风约 {minutes} 分钟，然后关窗并再次检查。"
+  "air_humidity_surge": "湿度上升很快，且室外空气更干燥：请通风约 {minutes} 分钟，然后关窗并再次检查。"
 }
