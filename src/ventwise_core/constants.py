@@ -25,6 +25,10 @@ FORECAST_ENTRY_SPAN = timedelta(hours=1)
 FUTURE_SKEW = timedelta(seconds=60)
 
 VENTILATE_EXCHANGE_FACTOR = 0.25
+# Weight of the thermal distance left on the opposite side of the target after
+# an exchange, and the moisture gain at which that extra weight has fully faded.
+OVERSHOOT_WEIGHT = 2.0
+OVERSHOOT_RELIEF_HUMIDITY_GAIN = 0.25
 HUMIDITY_BAND_PERCENT = 10.0
 HUMIDITY_SCALE_PERCENT = 10.0
 MOISTURE_DEADBAND_G_M3 = 0.1

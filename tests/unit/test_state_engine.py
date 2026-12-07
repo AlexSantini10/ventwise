@@ -378,6 +378,43 @@ def test_cold_dry_outdoor_air_can_dry_a_humid_room_even_though_it_cools_it():
     assert scn.room.desired.reason == "comfort_ventilate"
 
 
+def _room_scenario(target_c: float) -> Scenario:
+    from ventwise_core import EngineConfig, RoomSettings
+
+    return Scenario(EngineConfig(
+        settle_seconds=5,
+        rooms={ROOM: RoomSettings(
+            ROOM, "L", contact_ids=("c1",), target_temperature_c=target_c, target_humidity_percent=50.0
+        )},
+    ))
+
+
+def test_freezing_air_is_not_advised_to_cool_a_slightly_warm_room_with_comfortable_humidity():
+    # Regression: 22.8 C against a 20 C target with 3.1 C outside used to score
+    # 0.95, because the brief exchange left the room 1 degree below the band,
+    # which is still closer than the 2 degrees above it it started from.
+    scn = _room_scenario(20.0)
+    scn.step(*scn.env(indoor=22.8, outdoor=3.1, ih=51.8, oh=86.0), scn.contact(False))
+    assert scn.room.metrics.scores["ventilate"] <= 0.0
+    assert scn.room.desired.action is Action.NONE
+    assert scn.room.desired.reason == "insufficient_benefit"
+
+
+def test_cool_air_still_cools_a_hot_room_when_the_exchange_stays_in_comfort():
+    scn = _room_scenario(22.0)
+    scn.step(*scn.env(indoor=28.0, outdoor=12.0, ih=50.0, oh=60.0), scn.contact(False))
+    assert scn.room.metrics.scores["ventilate"] > 0.35
+    assert scn.room.desired.action is Action.VENTILATE
+
+
+def test_hot_air_is_not_advised_to_warm_a_slightly_cool_room_with_comfortable_humidity():
+    # Mirror of the winter case: the logic is bidirectional.
+    scn = _room_scenario(22.0)
+    scn.step(*scn.env(indoor=19.5, outdoor=38.0, ih=50.0, oh=40.0), scn.contact(False))
+    assert scn.room.metrics.scores["ventilate"] <= 0.0
+    assert scn.room.desired.action is Action.NONE
+
+
 def test_same_situation_in_a_room_without_contacts_advises_ventilation_not_closing():
     from ventwise_core import EngineConfig, RoomSettings
 

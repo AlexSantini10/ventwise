@@ -76,13 +76,27 @@ def assess(data: ComfortInput, *, open_factor: float = 1.0) -> Assessment:
     def thermal_distance(value: float) -> float:
         return max(0.0, abs(value - tp) - data.band_c)
 
-    def thermal_gain(factor: float) -> float:
-        return thermal_distance(ip) - thermal_distance(ip + (op - ip) * factor)
-
     humidity = _humidity(data)
 
+    def thermal_gain(factor: float, humidity_gain: float) -> float:
+        before = thermal_distance(ip)
+        after_value = ip + (op - ip) * factor
+        after = thermal_distance(after_value)
+        # Crossing the target and ending outside the band on the opposite side
+        # (a cold room after "cooling", a hot one after "warming") is charged
+        # more than the same distance on the starting side. Without this, a
+        # room 3 degrees too warm would still gain from 10 minutes of freezing
+        # air because it ends up merely 2 degrees too cold. The extra charge
+        # fades out when the exchange has a real moisture benefit, which is
+        # then the actual reason to ventilate.
+        if before > 0.0 and (after_value - tp) * (ip - tp) < 0.0:
+            relief = max(0.0, min(1.0, humidity_gain / c.OVERSHOOT_RELIEF_HUMIDITY_GAIN))
+            after *= 1.0 + (c.OVERSHOOT_WEIGHT - 1.0) * (1.0 - relief)
+        return before - after
+
     def net_gain(factor: float) -> float:
-        return thermal_gain(factor) + humidity.gain(factor)
+        moisture = humidity.gain(factor)
+        return thermal_gain(factor, moisture) + moisture
 
     open_gain = net_gain(1.0)
     if data.wind_m_s is not None and open_gain > 0.0:

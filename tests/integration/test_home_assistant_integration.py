@@ -98,14 +98,14 @@ def _seed_states(hass: HomeAssistant) -> None:
         "weather.test_lab",
         "sunny",
         {
-            "temperature": 20.0,
+            "temperature": 24.0,
             "humidity": 45.0,
             "wind_speed": 1.0,
             "forecast": [
                 {
                     "datetime": forecast_at,
                     "condition": "sunny",
-                    "temperature": 20.0,
+                    "temperature": 24.0,
                     "humidity": 45.0,
                     "wind_speed": 1.0,
                     "wind_gust_speed": 2.0,
@@ -123,7 +123,7 @@ def _seed_states(hass: HomeAssistant) -> None:
                     {
                         "datetime": (now + timedelta(minutes=30)).isoformat(),
                         "condition": "sunny",
-                        "temperature": 20.0,
+                        "temperature": 24.0,
                         "humidity": 45.0,
                         "wind_speed": 1.0,
                         "wind_gust_speed": 2.0,

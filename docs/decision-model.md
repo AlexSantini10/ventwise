@@ -250,8 +250,14 @@ For an exchange fraction `f`:
 
 - **Thermal gain** = `d(indoor) − d(after f)`, where
   `d(x) = max(0, |x − target_perceived| − band)` and `band` is the comfort band
-  (default 1 °C). Overshooting past the band is penalised, which is why a brief
-  ventilation can beat fully opening.
+  (default 1 °C). When the room starts outside the band and the exchange would
+  carry it across the target to the *opposite* side, that remaining distance
+  is weighted ×2 (overshoot penalty), so a brief ventilation can beat fully
+  opening, and freezing air no longer "cools" a room that is only a little too
+  warm (or hot air "warms" one that is a little too cool). The extra weight
+  fades linearly to ×1 as the exchange's humidity gain approaches 0.25, since
+  moisture is then the real reason to ventilate. There is no absolute outdoor
+  temperature limit.
 - **Humidity gain** = `e(indoor RH) − e(RH after f)`, where
   `e(rh) = max(0, |rh − target_RH| − 10) / 10`. It is ignored when the absolute
   humidity difference is within 0.1 g/m³. The relative humidity after exchange
@@ -292,7 +298,7 @@ Bedroom 28 °C / 55 % RH, outside 18 °C / 45 % RH, wind 2 m/s, target
 
 | Candidate | Benefit |
 |---|---|
-| `open` | 2.38 |
+| `open` | −1.46 |
 | `ventilate` | 2.73 |
 
 Perceived temperatures are 28.6 °C indoors, 17.7 °C outdoors, 22.0 °C target.
@@ -302,11 +308,17 @@ exchange wins by more than the 0.05 margin: advice `ventilate`, reason
 session starts with a planned end 10 minutes later; at that instant the advice
 becomes `close` / `airing_complete`.
 
+Slightly warm room in winter: 22.8 °C / 51.8 % indoors, 3.1 °C / 86 %
+outdoors, target 20 °C / 50 %. Indoors is 2.0 °C beyond the band; a brief
+exchange would leave it 1.1 °C beyond the band on the cold side, charged ×2,
+and the humidity gain is about 0. `ventilate` scores −0.12, so the advice is
+`none` / `insufficient_benefit` (before the overshoot penalty it scored 0.95).
+
 Humid winter room, brief ventilation (room without contacts): 22.1 °C / 68 %
 indoors (13.3 g/m³), 3.3 °C / 88 % outdoors (5.3 g/m³), target 20 °C / 50 %.
 The thermal gain of `ventilate` is +0.31, the humidity gain +0.29 (68 % → 65 %
 at the settled 20 °C), net 0.58: advice `ventilate`. Opening fully is
-−14.5, so it is never advised, and without contacts `close` is not a
+−30.6, so it is never advised, and without contacts `close` is not a
 candidate.
 
 ## Air quality

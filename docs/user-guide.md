@@ -153,6 +153,10 @@ can recommend **brief ventilation** instead of leaving a window open. In that
 case, air the room for about 10 minutes, close the window, and check the sensor
 again. The duration is a conservative reminder rather than a calculation of
 your home's heat-transfer rate; VentWise does not control or verify the window.
+Ventilation is not recommended just to cool or warm a room when the outdoor air
+would push it past your comfort target to the other side (for example, very
+cold air for a room that is only a little too warm). It is still recommended
+when humidity is the real reason.
 When you open a window after a brief-ventilation recommendation, VentWise
 notices (from your window contacts) and starts a timer; when the ten minutes are
 over and the window is still open it tells you to close it. The automatic
