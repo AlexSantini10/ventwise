@@ -526,3 +526,39 @@ def test_failed_merged_delivery_restores_both_markers() -> None:
     asyncio.run(coordinator._async_deliver(job))
 
     assert coordinator._markers == {}
+
+
+def _staggered_homes(first: str):
+    """Decisions where one section advises ventilate first and the other joins a step later."""
+    from dataclasses import replace
+    from datetime import timedelta
+
+    from ventwise_core import HomeDecision
+
+    coordinator, _, now, snapshot = _coordinator_for_merge()
+    base = _decision(Action.VENTILATE, "comfort_ventilate")
+    idle = Advice(Action.NONE, "air_ok", Urgency.COMFORT, 0.0)
+    surge = Advice(Action.VENTILATE, "humidity_surge", Urgency.COMFORT, 0.8)
+    comfort_idle = replace(base, active=Advice(Action.NONE, "comfort_ok", Urgency.COMFORT, 0.0))
+    if first == "comfort":
+        early, late = replace(base, air=idle), replace(base, air=surge)
+    else:
+        early, late = replace(comfort_idle, air=surge), replace(base, air=surge)
+
+    def home(room, at):
+        return HomeDecision(at, {"r1": room}, "r1", "safe", None, None, (), "r1")
+
+    return coordinator, snapshot, home(early, now), home(late, now + timedelta(minutes=1)), now, home(late, now + timedelta(minutes=45))
+
+
+@pytest.mark.parametrize("first", ["comfort", "air"])
+def test_second_section_with_the_same_action_does_not_notify_a_step_later(first) -> None:
+    coordinator, snapshot, early, late, now, much_later = _staggered_homes(first)
+    from datetime import timedelta
+
+    assert len(coordinator._plan_deliveries(early, now, snapshot)) == 1
+    # The other section becomes eligible a minute later: it must stay silent...
+    assert coordinator._plan_deliveries(late, now + timedelta(minutes=1), snapshot) == []
+    # ...and also once the cooldown has expired (its marker was recorded silently).
+    assert coordinator._plan_deliveries(much_later, now + timedelta(minutes=45), snapshot) == []
+    assert set(coordinator._markers) == {"r1", "r1:air"}

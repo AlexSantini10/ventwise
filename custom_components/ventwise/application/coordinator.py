@@ -385,6 +385,7 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             return []
         jobs: list[tuple] = []
         pending_comfort: dict[str, tuple] = {}
+        reserved_now: set[str] = set()
         for room, room_decision, advice, section in self._sections(decision):
             key = _marker_key(room_key(room), section)
             if advice.action is Action.NONE:
@@ -406,6 +407,18 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
             stable_for = (
                 int((now - advice.since).total_seconds()) if advice.since is not None else 0
             )
+            # The other section already told the user this action in an earlier step.
+            other_section = COMFORT_SECTION if section == AIR_SECTION else AIR_SECTION
+            other_key = _marker_key(room_key(room), other_section)
+            other_marker = self._markers.get(other_key)
+            other_advice = room_decision.active if other_section == COMFORT_SECTION else room_decision.air
+            covered = (
+                other_key not in reserved_now
+                and other_marker is not None
+                and other_marker.action == advice.action.value
+                and other_advice.action is advice.action
+                and now - other_marker.at < timedelta(minutes=self._config.cooldown_minutes)
+            )
             outcome = evaluate_delivery(
                 DeliveryRequest(
                     action=advice.action,
@@ -421,12 +434,19 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
                     is_safety=is_safety,
                     safety_bypasses_quiet_hours=self._config.safety_bypass_quiet_hours,
                     immediate=advice.immediate,
+                    covered_by_other_section=covered,
                 )
             )
+            if outcome.suppressed_by == "covered":
+                # Mark it as told, silently: otherwise this section would notify
+                # the same action once the other section's cooldown expires.
+                self._markers[key] = Marker(advice.action.value, advice.reason, severity, now)
+                continue
             if not outcome.should_notify:
                 continue
             previous = marker
             self._markers[key] = Marker(advice.action.value, advice.reason, severity, now)
+            reserved_now.add(key)
             comfort_job = pending_comfort.get(room_key(room))
             if (
                 section == AIR_SECTION

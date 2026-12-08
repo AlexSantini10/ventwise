@@ -54,3 +54,13 @@ def test_duplicate_safety_is_still_suppressed():
 def test_immediate_advice_skips_stability_and_cooldown_but_respects_quiet_hours():
     assert evaluate_delivery(request(immediate=True, stable_for_seconds=0, cooldown_active=True)).should_notify
     assert evaluate_delivery(request(immediate=True, quiet_hours_active=True)).suppressed_by == "quiet_hours"
+
+
+def test_advice_already_notified_by_the_other_section_is_covered():
+    outcome = evaluate_delivery(request(covered_by_other_section=True))
+    assert not outcome.should_notify and outcome.suppressed_by == "covered"
+
+
+def test_safety_and_immediate_advice_are_never_covered():
+    assert evaluate_delivery(request(covered_by_other_section=True, is_safety=True)).should_notify
+    assert evaluate_delivery(request(covered_by_other_section=True, immediate=True)).should_notify

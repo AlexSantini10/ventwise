@@ -34,6 +34,9 @@ class DeliveryRequest:
     safety_bypasses_quiet_hours: bool = False
     # Time-driven advice (airing finished) skips stability and cooldown.
     immediate: bool = False
+    # The room's other section (comfort / air) already notified this same action
+    # recently, so a second notice would only repeat it.
+    covered_by_other_section: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +56,8 @@ def evaluate_delivery(request: DeliveryRequest) -> DeliveryDecision:
         return DeliveryDecision(False, "notification_channel")
     if request.duplicate:
         return DeliveryDecision(False, "duplicate")
+    if request.covered_by_other_section and not request.is_safety and not request.immediate:
+        return DeliveryDecision(False, "covered")
     if request.quiet_hours_active:
         if not (request.is_safety and request.safety_bypasses_quiet_hours):
             return DeliveryDecision(False, "quiet_hours")

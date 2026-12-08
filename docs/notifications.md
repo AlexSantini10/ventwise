@@ -19,12 +19,13 @@ suppresses delivery:
 | 1 | Active advice is `none` | `no_recommendation` |
 | 2 | Notifications disabled, or no channel configured | `notification_channel` |
 | 3 | Same action, reason and severity as the last delivered | `duplicate` |
-| 4 | Quiet hours active (safety may bypass, see below) | `quiet_hours` |
-| 5 | Advice stable for less than the stability window | `stability` |
-| 6 | Cooldown active | `cooldown` |
-| 7 | Advice score below the minimum score | `minimum_score` |
+| 4 | The room's other stream (comfort/air) already notified this action within the cooldown (safety and immediate bypass) | `covered` |
+| 5 | Quiet hours active (safety may bypass, see below) | `quiet_hours` |
+| 6 | Advice stable for less than the stability window | `stability` |
+| 7 | Cooldown active | `cooldown` |
+| 8 | Advice score below the minimum score | `minimum_score` |
 
-Rules 5 and 6 do not apply to **safety** advice or to **immediate** advice
+Rules 6 and 7 do not apply to **safety** advice or to **immediate** advice
 (`airing_complete`): those are delivered as soon as they appear.
 
 ## Markers and duplicates
@@ -98,7 +99,11 @@ delivery filters above apply to both.
 When both streams of a room pass the filters with the **same action** in the
 same step (for example both `ventilate`), only one notice is sent, with the more
 specific air-quality text. Both markers are reserved and both are rolled back if
-the send fails. Different actions (for example comfort `open`, air `ventilate`)
+the send fails. The two streams can become eligible in different steps, so the
+rule is not limited to one step: once one stream has notified an action, the
+other stream stays silent for that same action (it records its marker without
+sending, so it does not fire either when the cooldown expires) until the action
+changes. Different actions (for example comfort `open`, air `ventilate`)
 stay two notices.
 
 Notification text is localised from `translations/notifications/<language>.json`
