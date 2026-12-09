@@ -26,11 +26,19 @@ FUTURE_SKEW = timedelta(seconds=60)
 
 VENTILATE_EXCHANGE_FACTOR = 0.25
 # Weight of the thermal distance left on the opposite side of the target after
-# an exchange, and the moisture gain at which that extra weight has fully faded.
+# an exchange, and the moisture gain between which that extra weight fades out
+# (nothing below the start, fully gone at the end).
 OVERSHOOT_WEIGHT = 2.0
-OVERSHOOT_RELIEF_HUMIDITY_GAIN = 0.25
+OVERSHOOT_RELIEF_START = 0.10
+OVERSHOOT_RELIEF_FULL = 0.30
 HUMIDITY_BAND_PERCENT = 10.0
 HUMIDITY_SCALE_PERCENT = 10.0
+# Moisture is judged asymmetrically. Air that is merely dry is a comfort matter
+# and counts for less; humid air counts in full and, above the mould threshold,
+# counts several times more because it endangers the building, not just comfort.
+HUMIDITY_DRY_WEIGHT = 0.5
+HUMIDITY_MOULD_RISK_PERCENT = 65.0
+HUMIDITY_MOULD_RISK_WEIGHT = 2.0
 MOISTURE_DEADBAND_G_M3 = 0.1
 WIND_OPEN_BONUS_PER_M_S = 0.02
 SESSION_RESTORE_TOLERANCE = timedelta(minutes=2)

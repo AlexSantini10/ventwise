@@ -400,6 +400,36 @@ def test_freezing_air_is_not_advised_to_cool_a_slightly_warm_room_with_comfortab
     assert scn.room.desired.reason == "insufficient_benefit"
 
 
+def test_a_merely_dry_room_gets_only_a_weak_ventilation_advice():
+    # Regression: 22.7 C / 38 % against a 20 C / 50 % target with 5.9 C / 84 %
+    # outside scored 0.99. Dryness is a comfort matter: its small humidity gain
+    # used to cancel most of the overshoot penalty. Now the advice is weak.
+    scn = _room_scenario(20.0)
+    scn.step(*scn.env(indoor=22.7, outdoor=5.9, ih=38.1, oh=84.0, wind=1.5), scn.contact(False))
+    assert scn.room.metrics.scores["ventilate"] < 0.5
+
+
+def test_a_drier_room_is_not_advised_to_ventilate_for_its_dryness():
+    scn = _room_scenario(20.0)
+    scn.step(*scn.env(indoor=22.7, outdoor=5.9, ih=30.0, oh=84.0, wind=1.5), scn.contact(False))
+    assert scn.room.desired.action is Action.NONE
+
+
+def test_mould_risk_humidity_counts_more_than_comfort_humidity():
+    # The same 5-point humidity excess is worth far more above the mould
+    # threshold (65 %) than below it.
+    from ventwise_core.comfort import ComfortInput, assess
+
+    def ventilate_benefit(indoor_rh: float) -> float:
+        data = ComfortInput(
+            indoor_c=21.0, outdoor_c=5.0, target_c=20.0, target_humidity=50.0,
+            indoor_humidity=indoor_rh, outdoor_humidity=70.0,
+        )
+        return assess(data).benefits[Action.VENTILATE]
+
+    assert ventilate_benefit(75.0) > ventilate_benefit(62.0) + 0.5
+
+
 def test_cool_air_still_cools_a_hot_room_when_the_exchange_stays_in_comfort():
     scn = _room_scenario(22.0)
     scn.step(*scn.env(indoor=28.0, outdoor=12.0, ih=50.0, oh=60.0), scn.contact(False))

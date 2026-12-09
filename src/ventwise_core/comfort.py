@@ -90,7 +90,7 @@ def assess(data: ComfortInput, *, open_factor: float = 1.0) -> Assessment:
         # fades out when the exchange has a real moisture benefit, which is
         # then the actual reason to ventilate.
         if before > 0.0 and (after_value - tp) * (ip - tp) < 0.0:
-            relief = max(0.0, min(1.0, humidity_gain / c.OVERSHOOT_RELIEF_HUMIDITY_GAIN))
+            relief = smoothstep(humidity_gain, c.OVERSHOOT_RELIEF_START, c.OVERSHOOT_RELIEF_FULL)
             after *= 1.0 + (c.OVERSHOOT_WEIGHT - 1.0) * (1.0 - relief)
         return before - after
 
@@ -136,7 +136,14 @@ class _Humidity:
         return self.delta_g_m3 is not None
 
     def _error(self, rh: float) -> float:
-        return max(0.0, abs(rh - self.target_rh) - c.HUMIDITY_BAND_PERCENT) / c.HUMIDITY_SCALE_PERCENT
+        """Moisture shortfall: dry air is light, humid air full, mould-risk air heavy."""
+
+        if rh < self.target_rh:
+            dry = max(0.0, self.target_rh - rh - c.HUMIDITY_BAND_PERCENT)
+            return c.HUMIDITY_DRY_WEIGHT * dry / c.HUMIDITY_SCALE_PERCENT
+        humid = max(0.0, rh - self.target_rh - c.HUMIDITY_BAND_PERCENT)
+        mould = max(0.0, rh - c.HUMIDITY_MOULD_RISK_PERCENT)
+        return (humid + c.HUMIDITY_MOULD_RISK_WEIGHT * mould) / c.HUMIDITY_SCALE_PERCENT
 
     def gain(self, factor: float) -> float:
         if not self.known or abs(self.delta_g_m3) <= c.MOISTURE_DEADBAND_G_M3:

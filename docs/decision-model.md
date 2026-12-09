@@ -255,11 +255,16 @@ For an exchange fraction `f`:
   is weighted ×2 (overshoot penalty), so a brief ventilation can beat fully
   opening, and freezing air no longer "cools" a room that is only a little too
   warm (or hot air "warms" one that is a little too cool). The extra weight
-  fades linearly to ×1 as the exchange's humidity gain approaches 0.25, since
-  moisture is then the real reason to ventilate. There is no absolute outdoor
+  fades out smoothly as the exchange's humidity gain grows from 0.10 (no
+  relief) to 0.30 (full relief), since a substantial moisture benefit is then
+  the real reason to ventilate; a marginal one does not excuse the overshoot. There is no absolute outdoor
   temperature limit.
-- **Humidity gain** = `e(indoor RH) − e(RH after f)`, where
-  `e(rh) = max(0, |rh − target_RH| − 10) / 10`. It is ignored when the absolute
+- **Humidity gain** = `e(indoor RH) − e(RH after f)`. The error `e` is
+  asymmetric: below the target it is `0.5 · max(0, target_RH − rh − 10) / 10`
+  (dry air is a comfort matter and counts half); above it is
+  `(max(0, rh − target_RH − 10) + 2 · max(0, rh − 65)) / 10`, so humid air
+  counts in full and, above the 65 % mould-risk threshold, three times as much.
+  The gain is ignored when the absolute
   humidity difference is within 0.1 g/m³. The relative humidity after exchange
   is recomputed from the absolute humidity mixed as above, at the temperature
   the room settles at: `max(mixed temperature, min(indoor, target))`. Heating
@@ -314,10 +319,18 @@ exchange would leave it 1.1 °C beyond the band on the cold side, charged ×2,
 and the humidity gain is about 0. `ventilate` scores −0.12, so the advice is
 `none` / `insufficient_benefit` (before the overshoot penalty it scored 0.95).
 
+Merely dry room: 22.7 °C / 38 % indoors, 5.9 °C / 84 % outdoors, target
+20 °C / 50 %. The brief exchange leaves the room 0.65 °C beyond the band on the
+cold side, charged ×2. Its humidity gain is only +0.10 (dryness counts half and
+the room settles at 20 °C), too small to relieve the penalty, so `ventilate`
+scores +0.41 (it used to score 0.99): a weak advice, just above the 0.35
+minimum. At 30 % indoors the advice is `none`.
+
 Humid winter room, brief ventilation (room without contacts): 22.1 °C / 68 %
 indoors (13.3 g/m³), 3.3 °C / 88 % outdoors (5.3 g/m³), target 20 °C / 50 %.
-The thermal gain of `ventilate` is +0.31, the humidity gain +0.29 (68 % → 65 %
-at the settled 20 °C), net 0.58: advice `ventilate`. Opening fully is
+The thermal gain of `ventilate` is +0.31, the humidity gain +0.78 (68 % → 65 %
+at the settled 20 °C, with the part above the 65 % mould threshold counted
+triple), net 1.09: advice `ventilate`. Opening fully is
 −30.6, so it is never advised, and without contacts `close` is not a
 candidate.
 
