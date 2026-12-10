@@ -21,3 +21,7 @@ AGENTS.local.md
 temp/
 /.codex
 /.headless-browser/
+
+# Claude Code
+.claude/
+CLAUDE.local.md

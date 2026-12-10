@@ -1,110 +1,120 @@
-"""Data update coordinator for the integration runtime."""
+"""Event-driven runtime: feeds Home Assistant events into the core engine.
+
+The coordinator owns no decision logic. It turns state changes into engine
+events, processes them synchronously and in order, publishes the resulting
+snapshot, and delivers notifications *after* the state is committed.
+"""
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from math import fsum
-from dataclasses import dataclass, replace
 from collections.abc import Callable
-from datetime import datetime, time, timedelta
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.event import async_track_point_in_time, async_track_state_change_event
-from homeassistant.helpers.update_coordinator import (
-    DataUpdateCoordinator,
-    UpdateFailed,
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.helpers.event import (
+    async_track_point_in_utc_time,
+    async_track_state_change_event,
+    async_track_time_interval,
 )
+from homeassistant.helpers.storage import Store
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 try:
     from ..ventwise_core import (
-        DecisionEngine,
-        ForecastObservation,
-        perceived_temperature_c,
-        RecommendationAction,
-        RecommendationSummary,
-    )
-    from ..ventwise_core.domain.constants import (
-        COMFORT_TEMPERATURE_ADJUSTMENT_LIMIT_C,
-        COMFORT_TEMPERATURE_OUTDOOR_REFERENCE_C,
-        MAX_COMFORT_TEMPERATURE_C,
-        MIN_COMFORT_TEMPERATURE_C,
+        Action, Advice, Engine, ForecastUpdated, HomeDecision, Signal, Tick, Urgency,
+        export_runtime, restore_runtime,
     )
 except ImportError:  # Local source-tree development uses the standalone package.
     from ventwise_core import (
-        DecisionEngine,
-        ForecastObservation,
-        perceived_temperature_c,
-        RecommendationAction,
-        RecommendationSummary,
-    )
-    from ventwise_core.domain.constants import (
-        COMFORT_TEMPERATURE_ADJUSTMENT_LIMIT_C,
-        COMFORT_TEMPERATURE_OUTDOOR_REFERENCE_C,
-        MAX_COMFORT_TEMPERATURE_C,
-        MIN_COMFORT_TEMPERATURE_C,
+        Action, Advice, Engine, ForecastUpdated, HomeDecision, Signal, Tick, Urgency,
+        export_runtime, restore_runtime,
     )
 
-from .runtime.integration_runtime import (
-    IntegrationConfig,
-    NotificationMarker,
-    RoomActionGuard,
-    RuntimeSnapshot,
-    RuntimeState,
-    build_integration_config,
-    build_decision_config,
-    build_decision_snapshot,
-    build_delivered_result,
-    decision_to_summary,
-    build_room_profiles,
-    dump_runtime_state,
-    load_runtime_state,
-    is_quiet_hours_active,
-    room_window_states,
+from ..const import (
+    CONF_AUTO_COMFORT_TEMPERATURE,
+    CONF_NOTIFICATION_ENABLED,
+    CONF_QUIET_HOURS_ENABLED,
+    CONF_QUIET_HOURS_END,
+    CONF_QUIET_HOURS_START,
+    CONF_ROOM_ENABLED,
+    CONF_ROOM_ID,
+    CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE,
+    CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED,
+    CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C,
+    CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED,
+    CONF_ROOMS,
+    CONF_STABILITY_MINUTES,
+    CONF_TARGET_HUMIDITY_PERCENT,
+    CONF_TARGET_TEMPERATURE_C,
+    DEFAULT_TEMPERATURE_UNIT,
+    DEFAULT_WIND_SPEED_UNIT,
+    DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC,
 )
+from ..units import state_unit
+from .constants import DEFAULT_VENTILATION_DURATION_MINUTES
 from .notifications.constants import ELEVATED_RECOMMENDATION_SCORE, URGENT_RECOMMENDATION_SCORE
 from .notifications.policy import DeliveryRequest, evaluate_delivery
 from .notifications.service import (
-    async_dismiss_persistent_notification,
     async_create_persistent_notification,
+    async_dismiss_persistent_notification,
     async_send_notification,
     build_diagnostic_notification_payload,
-    build_notification_payload,
+    build_on_demand_notification_payload,
     build_room_notification_payload,
     home_assistant_diagnostic_notification_id,
     home_assistant_notification_id_for_room,
     home_assistant_on_demand_notification_id,
     notification_entity_ids_for_device_ids,
 )
-from .constants import DEFAULT_FORECAST_FRESHNESS_MINUTES, DEFAULT_FORECAST_LOOKAHEAD_HOURS
-from ..const import (
-    CONF_AUTO_COMFORT_TEMPERATURE,
-    CONF_ROOM_ENABLED,
-    CONF_ROOM_ID,
-    CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE_ENABLED,
-    CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE,
-    CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_ENABLED,
-    CONF_ROOM_TARGET_TEMPERATURE_OVERRIDE_C,
-    CONF_ROOMS,
-    CONF_QUIET_HOURS_ENABLED,
-    CONF_QUIET_HOURS_END,
-    CONF_QUIET_HOURS_START,
-    CONF_STABILITY_MINUTES,
-    CONF_TARGET_HUMIDITY_PERCENT,
-    CONF_TARGET_TEMPERATURE_C,
-    OUTDOOR_SOURCE_OVERRIDE,
+from .runtime.engine_config import build_engine_config
+from .runtime.forecast import first_temperature_c, parse_forecast
+from .runtime.integration_runtime import (
+    IntegrationConfig,
+    build_integration_config,
+    is_quiet_hours_active,
+    room_key,
+    state_to_float,
 )
-from ..const import CONF_NOTIFICATION_ENABLED
-from ..const import DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC
-from ..const import DEFAULT_TEMPERATURE_UNIT, DEFAULT_WIND_SPEED_UNIT
-from ..units import state_unit, temperature_to_celsius, wind_speed_to_m_s
+from .runtime.snapshot import OutdoorValues, RoomValues, RuntimeSnapshot
+from .runtime.sources import build_bindings, event_for
 
 _LOGGER = logging.getLogger(__name__)
 
+HEARTBEAT = timedelta(seconds=60)
+FORECAST_REFRESH = timedelta(minutes=30)
+FORECAST_TIMEOUT_SECONDS = 15
+STORAGE_VERSION = 1
+SAVE_DELAY_SECONDS = 30
+
+
+COMFORT_SECTION = "comfort"
+AIR_SECTION = "air"
+
+
+def _marker_key(room_id: str, section: str) -> str:
+    """Marker and notification key; the comfort section keeps the legacy key."""
+
+    return room_id if section == COMFORT_SECTION else f"{room_id}:{section}"
+
+
+@dataclass(frozen=True, slots=True)
+class Marker:
+    """Last advice delivered for one room, kept to avoid duplicates."""
+
+    action: str
+    reason: str
+    severity: str
+    at: datetime
+
+
 class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
-    """Coordinate state across all VentWise entities."""
+    """Owns the engine state and publishes a snapshot after every step."""
 
     def __init__(
         self,
@@ -114,21 +124,21 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
     ) -> None:
         self._config_entry = config_entry
         self._config = build_integration_config(config_entry_data)
-        self._decision_engine = DecisionEngine(build_decision_config(self._config))
-        self._runtime_state = self._load_runtime_state()
-        self._last_action_signature = self._runtime_state.last_action_signature
-        self._last_action_started_at = self._runtime_state.last_action_started_at or dt_util.utcnow()
-        self._notification_markers = dict(self._runtime_state.notification_markers)
-        self._room_action_guards = dict(self._runtime_state.room_action_guards)
-        self._forecast: ForecastObservation | None = None
+        self._engine = Engine(build_engine_config(self._config))
+        self._engine_state = self._engine.initial_state()
+        self._bindings = build_bindings(self._config)
+        self._store: Store = Store(hass, STORAGE_VERSION, f"ventwise.{config_entry.entry_id}")
+        self._markers: dict[str, Marker] = {}
+        self._unsubs: list[CALLBACK_TYPE] = []
+        self._deadline_unsub: CALLBACK_TYPE | None = None
+        self._forecast_task: asyncio.Task | None = None
         self._forecast_fetched_at: datetime | None = None
-        self._diagnostic_issue = self._runtime_state.diagnostic_issue
-        self._last_diagnostic_log_issue: str | None = None
-        self._state_listener_unsubs: list[Callable[[], None]] = []
-        self._time_listener_unsubs: list[Callable[[], None]] = []
-        self._listeners_initialized = False
-        self._suppress_automatic_notifications = False
-        config_entry.async_on_unload(self._async_remove_listeners)
+        self._forecast_temperature_c: float | None = None
+        self._delivery_lock = asyncio.Lock()
+        self._diagnostic_issue: str | None = None
+        self._last_decision: HomeDecision | None = None
+        self._started = False
+        config_entry.async_on_unload(self._async_stop)
         super().__init__(
             hass,
             config_entry=config_entry,
@@ -139,619 +149,502 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
 
     @property
     def config(self) -> IntegrationConfig:
-        """Return the normalized integration config."""
-
         return self._config
 
+    # -- lifecycle ---------------------------------------------------------
+
     async def async_config_entry_first_refresh(self) -> None:
-        """Refresh initial data and start event listeners."""
+        """Restore memory, read the physical state once, then start listening."""
 
+        await self._async_restore()
+        await self._async_fetch_forecast(dt_util.utcnow())
+        self._ingest_all(dt_util.utcnow())
+        self._started = True
+        self._unsubs.append(
+            async_track_state_change_event(
+                self.hass, list(self._bindings), self._async_source_changed
+            )
+        )
+        self._unsubs.append(async_track_time_interval(self.hass, self._async_heartbeat, HEARTBEAT))
         await super().async_config_entry_first_refresh()
-        self._refresh_state_listeners()
-        self._listeners_initialized = True
-        self._refresh_time_listener(self.data.last_updated, self.data)
-
-    async def async_send_on_demand_recommendation(self) -> bool:
-        """Send the current recommendations as immediate, manual notifications."""
-
-        self._forecast_fetched_at = None
-        self._suppress_automatic_notifications = True
-        try:
-            # State changes from a contact, template, or helper can still be
-            # queued when the user immediately requests advice. A manual answer
-            # must evaluate the same settled state that HA exposes in the UI.
-            await self.hass.async_block_till_done()
-            await self.async_request_refresh()
-        finally:
-            self._suppress_automatic_notifications = False
-
-        snapshot = self.data
-        if snapshot is None:
-            _LOGGER.warning("VentWise could not refresh an on-demand recommendation")
-            return False
-
-        notification_entity_ids = (
-            notification_entity_ids_for_device_ids(
-                self.hass,
-                self._config.notification_device_ids,
-            )
-            if self._config.notification_device_ids
-            else ()
-        )
-        language = getattr(getattr(self.hass, "config", None), "language", None)
-        actionable_recommendations = tuple(
-            recommendation
-            for recommendation in snapshot.summary.room_recommendations
-            if (
-                recommendation.action != RecommendationAction.NONE
-                and recommendation.score >= self._config.minimum_score
-            )
-        )
-        if not actionable_recommendations:
-            title, message = build_notification_payload(snapshot.summary, language=language)
-            return await async_send_notification(
-                self.hass,
-                notification_entity_ids,
-                title=title,
-                message=message,
-                device_ids=self._config.notification_device_ids,
-                # A user explicitly requested this result, so always surface
-                # it in HA even when automatic notifications are disabled.
-                send_to_home_assistant=True,
-                home_assistant_notification_id=home_assistant_on_demand_notification_id(),
-            )
-
-        delivered = False
-        for recommendation in actionable_recommendations:
-            title, message = build_room_notification_payload(recommendation, language=language)
-            sent = await async_send_notification(
-                self.hass,
-                notification_entity_ids,
-                title=title,
-                message=message,
-                device_ids=self._config.notification_device_ids,
-                send_to_home_assistant=True,
-                home_assistant_notification_id=home_assistant_notification_id_for_room(
-                    recommendation
-                ),
-            )
-            if sent:
-                delivered = True
-                self._notification_markers[recommendation.room_name] = NotificationMarker(
-                    self._notification_identity(recommendation),
-                    dt_util.now(),
-                    recommendation.reason_code,
-                    self._notification_severity(recommendation.score),
-                    title,
-                    message,
-                )
-        if delivered:
-            self._persist_runtime_state()
-        return delivered
-
-    async def async_send_debug_room_notification(
-        self,
-        room,
-        action: RecommendationAction,
-    ) -> bool:
-        """Send a forced operational room notification for debug mode."""
-
-        if action not in {RecommendationAction.OPEN, RecommendationAction.CLOSE}:
-            return False
-        self._forecast_fetched_at = None
-        self._suppress_automatic_notifications = True
-        try:
-            await self.async_request_refresh()
-        finally:
-            self._suppress_automatic_notifications = False
-
-        snapshot = self.data
-        if snapshot is None:
-            _LOGGER.warning("VentWise could not refresh a debug room notification")
-            return False
-        recommendation = next(
-            (
-                candidate
-                for candidate in snapshot.summary.room_recommendations
-                if (candidate.room_id or candidate.room_name) == (room.room_id or room.name)
-            ),
-            None,
-        )
-        if recommendation is None:
-            _LOGGER.warning(
-                "VentWise could not find a current recommendation for debug room=%s",
-                room.name,
-            )
-            return False
-
-        forced_recommendation = replace(recommendation, action=action)
-        notification_entity_ids = (
-            notification_entity_ids_for_device_ids(
-                self.hass,
-                self._config.notification_device_ids,
-            )
-            if self._config.notification_device_ids
-            else ()
-        )
-        language = getattr(getattr(self.hass, "config", None), "language", None)
-        title, message = build_room_notification_payload(
-            forced_recommendation,
-            language=language,
-        )
-        delivered = await async_send_notification(
-            self.hass,
-            notification_entity_ids,
-            title=title,
-            message=message,
-            device_ids=self._config.notification_device_ids,
-            send_to_home_assistant=self._config.home_assistant_notification_enabled,
-            home_assistant_notification_id=home_assistant_notification_id_for_room(
-                forced_recommendation
-            ),
-        )
-        return delivered
+        # First decision with delivery enabled: a startup advice must not wait for the heartbeat.
+        self._step([Tick(dt_util.utcnow())])
 
     async def _async_update_data(self) -> RuntimeSnapshot:
-        """Refresh recommendation state from Home Assistant entity states."""
+        """A manual refresh is just a tick of the engine clock."""
 
-        self._config = build_integration_config(
-            {**self._config_entry.data, **self._config_entry.options}
+        return self._step([Tick(dt_util.utcnow())], publish=False, deliver=False)
+
+    @callback
+    def _async_stop(self) -> None:
+        for unsub in self._unsubs:
+            unsub()
+        self._unsubs.clear()
+        if self._deadline_unsub is not None:
+            self._deadline_unsub()
+            self._deadline_unsub = None
+        if self._forecast_task is not None:
+            self._forecast_task.cancel()
+        self.hass.async_create_task(self._store.async_save(self._storage_payload()))
+
+    # -- event ingestion -----------------------------------------------------
+
+    def _ingest_all(self, now: datetime) -> None:
+        events = []
+        for entity_id, bindings in self._bindings.items():
+            state = self.hass.states.get(entity_id)
+            for binding in bindings:
+                event = event_for(binding, state, now)
+                if event is not None:
+                    events.append(event)
+        self._step(events, publish=False, deliver=False)
+
+    @callback
+    def _async_source_changed(self, event: Any) -> None:
+        entity_id = event.data["entity_id"]
+        state = event.data.get("new_state")
+        now = dt_util.utcnow()
+        events = [
+            built
+            for binding in self._bindings.get(entity_id, ())
+            if (built := event_for(binding, state, now)) is not None
+        ]
+        if events:
+            self._step(events)
+        if state is not None and entity_id == self._config.outdoor_weather_entity_id:
+            self._schedule_forecast_refresh()
+
+    @callback
+    def _async_heartbeat(self, now: datetime) -> None:
+        self._step([Tick(dt_util.utcnow())])
+        self._schedule_forecast_refresh()
+
+    @callback
+    def _async_deadline(self, now: datetime) -> None:
+        self._deadline_unsub = None
+        self._step([Tick(dt_util.utcnow())])
+
+    # -- the single processing path ----------------------------------------------
+
+    def _step(self, events: list, *, publish: bool = True, deliver: bool = True) -> RuntimeSnapshot:
+        now = dt_util.utcnow()
+        self._engine_state, decision = self._engine.step(self._engine_state, events, now)
+        if not self._config.enabled:
+            decision = _silence(decision)
+        self._last_decision = decision
+        snapshot = self._build_snapshot(decision, now)
+        self._arm_deadline(decision.next_deadline)
+        self._store.async_delay_save(self._storage_payload, SAVE_DELAY_SECONDS)
+        jobs = self._plan_deliveries(decision, now, snapshot) if deliver and self._started else []
+        if publish:
+            self.async_set_updated_data(snapshot)
+        for job in jobs:
+            self.hass.async_create_background_task(self._async_deliver(job), name="ventwise_delivery")
+        if self._started:
+            self.hass.async_create_task(self._async_sync_diagnostics(decision))
+        return snapshot
+
+    def _arm_deadline(self, deadline: datetime | None) -> None:
+        if self._deadline_unsub is not None:
+            self._deadline_unsub()
+            self._deadline_unsub = None
+        if deadline is not None:
+            self._deadline_unsub = async_track_point_in_utc_time(
+                self.hass, self._async_deadline, deadline
+            )
+
+    def _build_snapshot(self, decision: HomeDecision, now: datetime) -> RuntimeSnapshot:
+        outdoor = self._engine_state.outdoor
+        values = OutdoorValues(
+            temperature_c=_number(outdoor.get(Signal.OUTDOOR_TEMPERATURE)),
+            humidity_percent=_number(outdoor.get(Signal.OUTDOOR_HUMIDITY)),
+            pressure_hpa=_number(outdoor.get(Signal.OUTDOOR_PRESSURE)),
+            wind_speed_m_s=_number(outdoor.get(Signal.WIND)),
+            wind_gust_m_s=_number(outdoor.get(Signal.GUST)),
+            weather_condition=_text(outdoor.get(Signal.WEATHER)),
         )
-        self._decision_engine = DecisionEngine(build_decision_config(self._config))
+        rooms: dict[str, RoomValues] = {}
+        for room in self._config.rooms:
+            key = room_key(room)
+            state = self._engine_state.rooms.get(key)
+            readings = state.readings if state is not None else {}
+            co2 = _number(readings.get(Signal.CO2))
+            if not room.co2_enabled:
+                co2_status = "disabled"
+            elif not room.co2_entity_id:
+                co2_status = "not_configured"
+            else:
+                co2_status = "available" if co2 is not None else "unavailable"
+            rooms[key] = RoomValues(
+                _number(readings.get(Signal.INDOOR_TEMPERATURE)),
+                _number(readings.get(Signal.INDOOR_HUMIDITY)),
+                co2,
+                co2_status,
+            )
+        metrics = [r.metrics for r in decision.rooms.values()]
+        perceived = [m.indoor_perceived_c for m in metrics if m.indoor_perceived_c is not None]
+        local_now = dt_util.as_local(now)
+        quiet = self._config.quiet_hours_enabled and is_quiet_hours_active(
+            local_now, self._config.quiet_hours_start, self._config.quiet_hours_end
+        )
+        cooldown = timedelta(minutes=self._config.cooldown_minutes)
+        return RuntimeSnapshot(
+            decision=decision,
+            outdoor=values,
+            rooms=rooms,
+            forecast_temperature_c=self._forecast_temperature_c,
+            target_perceived_c=next((m.target_perceived_c for m in metrics if m.target_perceived_c is not None), None),
+            suggested_comfort_temperature_c=next(
+                (m.suggested_temperature_c for m in metrics if m.suggested_temperature_c is not None), None
+            ),
+            outdoor_perceived_c=next((m.outdoor_perceived_c for m in metrics if m.outdoor_perceived_c is not None), None),
+            active_indoor_perceived_c=(sum(perceived) / len(perceived)) if perceived else None,
+            notification_allowed=self._config.enabled
+            and self._config.notification_enabled
+            and not quiet
+            and self._channel_available(),
+            quiet_hours_active=quiet,
+            cooldown_active=any(now - m.at < cooldown for m in self._markers.values()),
+            enabled=self._config.enabled,
+            last_updated=now,
+        )
+
+    # -- forecast ------------------------------------------------------------------
+
+    def _schedule_forecast_refresh(self) -> None:
+        now = dt_util.utcnow()
+        if self._forecast_task is not None and not self._forecast_task.done():
+            return
+        if self._forecast_fetched_at is not None and now - self._forecast_fetched_at < FORECAST_REFRESH:
+            return
+        self._forecast_task = self.hass.async_create_task(self._async_fetch_forecast(now))
+
+    async def _async_fetch_forecast(self, now: datetime) -> None:
+        weather_entity_id = self._config.outdoor_weather_entity_id
+        if weather_entity_id is None:
+            return
+        items = None
+        try:
+            async with asyncio.timeout(FORECAST_TIMEOUT_SECONDS):
+                response = await self.hass.services.async_call(
+                    "weather",
+                    "get_forecasts",
+                    {"entity_id": weather_entity_id, "type": "hourly"},
+                    blocking=True,
+                    return_response=True,
+                )
+            payload = response.get(weather_entity_id) if isinstance(response, dict) else None
+            items = payload.get("forecast") if isinstance(payload, dict) else None
+        except Exception:  # A provider may not expose hourly forecasts.
+            _LOGGER.debug("VentWise short-term forecast request failed", exc_info=True)
+        weather_state = self.hass.states.get(weather_entity_id)
+        if not isinstance(items, list) and weather_state is not None:
+            attributes = getattr(weather_state, "attributes", {}) or {}
+            items = attributes.get("forecast")
+        forecast = parse_forecast(
+            items,
+            dt_util.utcnow(),
+            wind_speed_unit=state_unit(weather_state, DEFAULT_WIND_SPEED_UNIT, "wind_speed"),
+        )
+        if forecast is not None:
+            # Only a usable forecast starts the 30-minute throttle: a failed
+            # fetch (for example while the weather entity is still starting)
+            # is retried by the next heartbeat or weather change.
+            self._forecast_fetched_at = now
+        self._forecast_temperature_c = first_temperature_c(
+            items, dt_util.utcnow(), state_unit(weather_state, DEFAULT_TEMPERATURE_UNIT, "temperature")
+        )
+        if self._started:
+            self._step([ForecastUpdated(dt_util.utcnow(), forecast)])
+        else:
+            self._engine_state = replace(self._engine_state, forecast=forecast)
+
+    # -- notifications ---------------------------------------------------------------
+
+    def _channel_available(self) -> bool:
+        return self._config.notification_enabled and (
+            bool(self._config.notification_device_ids) or self._config.home_assistant_notification_enabled
+        )
+
+    @staticmethod
+    def _severity(score: float) -> str:
+        if score >= URGENT_RECOMMENDATION_SCORE:
+            return "urgent"
+        if score >= ELEVATED_RECOMMENDATION_SCORE:
+            return "elevated"
+        return "normal"
+
+    def _plan_deliveries(self, decision: HomeDecision, now: datetime, snapshot: RuntimeSnapshot) -> list[tuple]:
+        """Decide synchronously who to notify and reserve their marker.
+
+        Reserving before the (slow) send makes delivery idempotent even when
+        several engine steps happen while a notifier is still working.
+        """
 
         if not self._config.enabled:
-            await self._set_diagnostic_issue(None)
-            snapshot = RuntimeSnapshot(
-                summary=RecommendationSummary(
-                    action=RecommendationAction.NONE,
-                    score=0.0,
-                    reason="The integration is disabled.",
-                    suggested_comfort_temperature_c=None,
-                    blocked_by="disabled",
-                ),
-                weather_condition=None,
-                target_perceived_c=None,
-                suggested_comfort_temperature_c=None,
-                outdoor_perceived_c=None,
-                active_indoor_perceived_c=None,
-                outdoor_temperature_c=None,
-                forecast_temperature_c=None,
-                outdoor_humidity_percent=None,
-                outdoor_pressure_hpa=None,
-                wind_speed_m_s=None,
-                wind_gust_m_s=None,
-                notification_allowed=False,
-                quiet_hours_active=False,
-                cooldown_active=False,
-                enabled=False,
-                stable_for_seconds=0,
-                last_updated=dt_util.utcnow(),
+            return []
+        jobs: list[tuple] = []
+        pending_comfort: dict[str, tuple] = {}
+        reserved_now: set[str] = set()
+        for room, room_decision, advice, section in self._sections(decision):
+            key = _marker_key(room_key(room), section)
+            if advice.action is Action.NONE:
+                continue
+            severity = self._severity(advice.score)
+            marker = self._markers.get(key)
+            is_safety = advice.urgency is Urgency.SAFETY
+            duplicate = (
+                marker is not None
+                and (marker.action, marker.reason, marker.severity)
+                == (advice.action.value, advice.reason, severity)
             )
-            self._refresh_time_listener(snapshot.last_updated, snapshot)
-            return snapshot
-
-        forecast = await self._async_forecast(now=dt_util.now())
-        rooms, outdoor = build_room_profiles(
-            self._config,
-            self.hass.states.get,
-            forecast=forecast,
-        )
-        window_states = room_window_states(self._config, self.hass.states.get)
-        notification_entity_ids = (
-            notification_entity_ids_for_device_ids(
-                self.hass,
-                self._config.notification_device_ids,
+            bypass = marker is None or marker.action != advice.action.value or is_safety or advice.immediate
+            cooldown_active = (
+                marker is not None
+                and now - marker.at < timedelta(minutes=self._config.cooldown_minutes)
+                and not bypass
             )
-            if self._config.notification_device_ids
-            else ()
-        )
-        if outdoor is None:
-            await self._set_diagnostic_issue("unavailable_data")
-            snapshot = RuntimeSnapshot(
-                summary=RecommendationSummary(
-                    action=RecommendationAction.NONE,
-                    score=0.0,
-                    reason="Outdoor or room sensor data is not available yet.",
-                    suggested_comfort_temperature_c=None,
-                    blocked_by="unavailable",
-                ),
-                weather_condition=_weather_condition(
-                    self._config.outdoor_weather_entity_id,
-                    self.hass.states.get,
-                ),
-                target_perceived_c=None,
-                suggested_comfort_temperature_c=None,
-                outdoor_perceived_c=None,
-                active_indoor_perceived_c=None,
-                outdoor_temperature_c=None,
-                forecast_temperature_c=forecast.temperature_c if forecast else None,
-                outdoor_humidity_percent=None,
-                outdoor_pressure_hpa=None,
-                wind_speed_m_s=None,
-                wind_gust_m_s=None,
-                notification_allowed=False,
-                quiet_hours_active=False,
-                cooldown_active=False,
-                enabled=True,
-                stable_for_seconds=0,
-                last_updated=dt_util.utcnow(),
+            stable_for = (
+                int((now - advice.since).total_seconds()) if advice.since is not None else 0
             )
-            self._refresh_time_listener(snapshot.last_updated, snapshot)
-            return snapshot
-
-        if not rooms:
-            await self._set_diagnostic_issue("no_enabled_rooms")
-            snapshot = RuntimeSnapshot(
-                summary=RecommendationSummary(
-                    action=RecommendationAction.NONE,
-                    score=0.0,
-                    reason="No enabled rooms configured.",
-                ),
-                weather_condition=_weather_condition(
-                    self._config.outdoor_weather_entity_id,
-                    self.hass.states.get,
-                ),
-                target_perceived_c=self._config.target_temperature_c,
-                suggested_comfort_temperature_c=None,
-                outdoor_perceived_c=perceived_temperature_c(
-                    outdoor.temperature_c,
-                    outdoor.humidity_percent,
-                    self._config.target_temperature_c,
-                    self._config.target_humidity_percent,
-                ),
-                active_indoor_perceived_c=None,
-                outdoor_temperature_c=outdoor.temperature_c,
-                forecast_temperature_c=forecast.temperature_c if forecast else None,
-                outdoor_humidity_percent=outdoor.humidity_percent,
-                outdoor_pressure_hpa=outdoor.pressure_hpa,
-                wind_speed_m_s=outdoor.wind_speed_m_s,
-                wind_gust_m_s=outdoor.wind_gust_m_s,
-                notification_allowed=False,
-                quiet_hours_active=False,
-                cooldown_active=False,
-                enabled=True,
-                stable_for_seconds=0,
-                last_updated=dt_util.utcnow(),
+            # The other section already told the user this action in an earlier step.
+            other_section = COMFORT_SECTION if section == AIR_SECTION else AIR_SECTION
+            other_key = _marker_key(room_key(room), other_section)
+            other_marker = self._markers.get(other_key)
+            other_advice = room_decision.active if other_section == COMFORT_SECTION else room_decision.air
+            covered = (
+                other_key not in reserved_now
+                and other_marker is not None
+                and other_marker.action == advice.action.value
+                and other_advice.action is advice.action
+                and now - other_marker.at < timedelta(minutes=self._config.cooldown_minutes)
             )
-            self._refresh_time_listener(snapshot.last_updated, snapshot)
-            return snapshot
-
-        await self._set_diagnostic_issue(None)
-
-        now = dt_util.now()
-        outdoor_perceived_c = perceived_temperature_c(
-            outdoor.temperature_c,
-            outdoor.humidity_percent,
-            self._config.target_temperature_c,
-            self._config.target_humidity_percent,
-        )
-        suggested_target = round(
-            max(MIN_COMFORT_TEMPERATURE_C, min(MAX_COMFORT_TEMPERATURE_C, self._config.target_temperature_c + max(-COMFORT_TEMPERATURE_ADJUSTMENT_LIMIT_C, min(COMFORT_TEMPERATURE_ADJUSTMENT_LIMIT_C, (outdoor_perceived_c - COMFORT_TEMPERATURE_OUTDOOR_REFERENCE_C) * 0.25)))),
-            1,
-        )
-        effective_target_temperature_c = suggested_target if self._config.auto_comfort_temperature_enabled else self._config.target_temperature_c
-        self._decision_engine = DecisionEngine(
-            build_decision_config(replace(self._config, target_temperature_c=effective_target_temperature_c))
-        )
-        decision_snapshot = build_decision_snapshot(
-            rooms,
-            outdoor,
-            now,
-            window_states=window_states,
-            room_action_guards=self._room_action_guards,
-        )
-        calculated_snapshot = build_decision_snapshot(
-            rooms,
-            outdoor,
-            now,
-            window_states=window_states,
-            room_action_guards={},
-        )
-        calculated_result = self._decision_engine.evaluate(calculated_snapshot)
-        core_result = self._decision_engine.evaluate(decision_snapshot)
-        self._update_room_action_guards_from_core(core_result)
-        core_result_by_room = {
-            room_result.room_id: room_result for room_result in core_result.room_results
-        }
-        summary = decision_to_summary(
-            self._decision_engine,
-            decision_snapshot,
-            result=core_result,
-        )
-        summary = _with_suggested_comfort_temperature(summary, suggested_target)
-        signature = self._signature(summary)
-        if signature != self._last_action_signature:
-            self._last_action_signature = signature
-            self._last_action_started_at = now
-
-        stable_for_seconds = int((now - self._last_action_started_at).total_seconds())
-        quiet_hours_active = self._config.quiet_hours_enabled and is_quiet_hours_active(
-            now,
-            self._config.quiet_hours_start,
-            self._config.quiet_hours_end,
-        )
-        best_recommendation = next(
-            (
-                recommendation
-                for recommendation in summary.room_recommendations
-                if recommendation.room_name == summary.best_room
-            ),
-            None,
-        )
-        best_room_result = (
-            core_result_by_room.get(best_recommendation.room_id or "")
-            if best_recommendation is not None
-            else None
-        )
-        notification_marker = self._notification_markers.get(summary.best_room or "")
-        cooldown_active = (
-            notification_marker is not None
-            and best_recommendation is not None
-            and (now - notification_marker.notified_at)
-            < timedelta(minutes=self._config.cooldown_minutes)
-            and not self._should_bypass_notification_cooldown(
-                notification_marker,
-                best_recommendation,
-                is_safety=bool(best_room_result and best_room_result.urgent),
-            )
-        )
-
-        notification_channel_available = (
-            self._config.notification_enabled
-            and (
-                bool(notification_entity_ids)
-                or self._config.home_assistant_notification_enabled
-            )
-        )
-        if self._suppress_automatic_notifications:
-            notification_channel_available = False
-        delivery_suppressed_by: dict[str, str] = {}
-        notification_allowed = False
-        for recommendation in summary.room_recommendations:
-            room_signature = self._notification_identity(recommendation)
-            room_result = core_result_by_room.get(recommendation.room_id or "")
-            is_safety = bool(room_result and room_result.urgent)
-            room_marker = self._notification_markers.get(recommendation.room_name)
-            matches_marker = room_marker is not None and self._matches_notification_marker(
-                room_marker,
-                recommendation,
-            )
-            bypasses_cooldown = room_marker is not None and self._should_bypass_notification_cooldown(
-                room_marker,
-                recommendation,
-                is_safety=is_safety,
-            )
-            room_cooldown_active = (
-                room_marker is not None
-                and (now - room_marker.notified_at)
-                < timedelta(minutes=self._config.cooldown_minutes)
-                and not bypasses_cooldown
-            )
-            delivery_decision = evaluate_delivery(
+            outcome = evaluate_delivery(
                 DeliveryRequest(
-                    action=recommendation.action,
-                    score=recommendation.score,
+                    action=advice.action,
+                    score=advice.score,
                     notification_enabled=self._config.notification_enabled,
-                    channel_available=notification_channel_available,
-                    quiet_hours_active=quiet_hours_active,
-                    cooldown_active=room_cooldown_active,
-                    stable_for_seconds=stable_for_seconds,
+                    channel_available=self._channel_available(),
+                    quiet_hours_active=snapshot.quiet_hours_active,
+                    cooldown_active=cooldown_active,
+                    stable_for_seconds=stable_for,
                     stability_seconds_required=self._config.stability_minutes * 60,
-                    duplicate=matches_marker,
+                    duplicate=duplicate,
                     minimum_score=self._config.minimum_score,
                     is_safety=is_safety,
                     safety_bypasses_quiet_hours=self._config.safety_bypass_quiet_hours,
+                    immediate=advice.immediate,
+                    covered_by_other_section=covered,
                 )
             )
-            room_notification_allowed = delivery_decision.should_notify
-            if not room_notification_allowed:
-                if recommendation.action is not RecommendationAction.NONE:
-                    delivery_suppressed_by.setdefault(
-                        recommendation.room_id or recommendation.room_name,
-                        delivery_decision.suppressed_by or "notification_channel",
-                    )
-                if matches_marker:
-                    _LOGGER.debug(
-                        "VentWise notification suppressed: equivalent recommendation "
-                        "for room=%s action=%s reason_code=%s severity=%s",
-                        recommendation.room_name,
-                        recommendation.action.value,
-                        recommendation.reason_code,
-                        self._notification_severity(recommendation.score),
-                    )
-                elif room_cooldown_active:
-                    _LOGGER.debug(
-                        "VentWise notification suppressed: non-urgent update "
-                        "for room=%s action=%s reason_code=%s severity=%s "
-                        "cooldown_remaining_seconds=%d",
-                        recommendation.room_name,
-                        recommendation.action.value,
-                        recommendation.reason_code,
-                        self._notification_severity(recommendation.score),
-                        int(
-                            (
-                                timedelta(minutes=self._config.cooldown_minutes)
-                                - (now - room_marker.notified_at)
-                            ).total_seconds()
-                        ),
-                    )
+            if outcome.suppressed_by == "covered":
+                # Mark it as told, silently: otherwise this section would notify
+                # the same action once the other section's cooldown expires.
+                self._markers[key] = Marker(advice.action.value, advice.reason, severity, now)
                 continue
+            if not outcome.should_notify:
+                continue
+            previous = marker
+            self._markers[key] = Marker(advice.action.value, advice.reason, severity, now)
+            reserved_now.add(key)
+            comfort_job = pending_comfort.get(room_key(room))
+            if (
+                section == AIR_SECTION
+                and comfort_job is not None
+                and room_decision.active.action is advice.action
+            ):
+                # Both sections advise the same action: send one notice with the
+                # more specific air reason. The comfort marker stays reserved (so it
+                # does not fire on the next step) and is restored if delivery fails.
+                jobs.remove(comfort_job)
+                absorbed = ((_marker_key(room_key(room), COMFORT_SECTION), comfort_job[2]),)
+                jobs.append((room, room_decision, previous, section, absorbed))
+                continue
+            job = (room, room_decision, previous, section, ())
+            if section == COMFORT_SECTION:
+                pending_comfort[room_key(room)] = job
+            jobs.append(job)
+        return jobs
 
-            if room_marker is not None and bypasses_cooldown:
-                bypass_reason = (
-                    "action changed"
-                    if room_marker.signature != room_signature
-                    else "urgent escalation"
-                )
-                _LOGGER.debug(
-                    "VentWise notification cooldown bypassed: %s for room=%s "
-                    "previous_action=%s previous_reason_code=%s previous_severity=%s "
-                    "action=%s reason_code=%s severity=%s",
-                    bypass_reason,
-                    recommendation.room_name,
-                    room_marker.signature[0],
-                    room_marker.reason,
-                    room_marker.severity,
-                    recommendation.action.value,
-                    recommendation.reason_code,
-                    self._notification_severity(recommendation.score),
-                )
+    def _sections(self, decision: HomeDecision):
+        """Yield (room, decision, advice, section) for comfort and air-quality advice."""
 
-            title, message = build_room_notification_payload(
-                recommendation,
-                language=getattr(getattr(self.hass, "config", None), "language", None),
+        for room in self._config.rooms:
+            room_decision = decision.rooms.get(room_key(room))
+            if room_decision is None:
+                continue
+            yield room, room_decision, room_decision.active, COMFORT_SECTION
+            yield room, room_decision, room_decision.air, AIR_SECTION
+
+    async def _async_deliver(self, job: tuple) -> None:
+        room, room_decision, previous, section, absorbed = job
+        key = _marker_key(room_key(room), section)
+        async with self._delivery_lock:
+            delivered = await self._async_send_room(
+                room, room_decision, send_to_home_assistant=self._config.home_assistant_notification_enabled,
+                section=section,
             )
-            delivered = await async_send_notification(
-                self.hass,
-                notification_entity_ids,
-                title=title,
-                message=message,
-                device_ids=self._config.notification_device_ids,
-                send_to_home_assistant=self._config.home_assistant_notification_enabled,
-                home_assistant_notification_id=home_assistant_notification_id_for_room(
-                    recommendation
-                ),
-            )
-            if delivered:
-                self._notification_markers[recommendation.room_name] = NotificationMarker(
-                    room_signature,
-                    now,
-                    recommendation.reason_code,
-                    self._notification_severity(recommendation.score),
-                    title,
-                    message,
-                )
-                notification_allowed = True
+        if not delivered:
+            # Roll the reservations back so the next step can retry.
+            for marker_key, marker_before in ((key, previous), *absorbed):
+                if marker_before is None:
+                    self._markers.pop(marker_key, None)
+                else:
+                    self._markers[marker_key] = marker_before
 
-        delivered_result = build_delivered_result(
-            core_result,
-            summary,
-            delivery_suppressed_by,
+    async def _async_send_room(
+        self, room, room_decision, *, send_to_home_assistant: bool, forced: Action | None = None,
+        section: str = COMFORT_SECTION,
+    ) -> bool:
+        language = getattr(getattr(self.hass, "config", None), "language", None)
+        if forced is not None:
+            room_decision = replace(
+                room_decision,
+                active=Advice(forced, "manual", Urgency.COMFORT, room_decision.active.score, room_decision.active.since),
+            )
+        title, message = build_room_notification_payload(
+            room.name,
+            room_decision,
+            ventilate_minutes=DEFAULT_VENTILATION_DURATION_MINUTES,
+            language=language,
+            advice=room_decision.air if section == AIR_SECTION else None,
         )
-        target_perceived_c = effective_target_temperature_c
-        active_indoor_perceived_c = _average_room_indoor_perceived_temperature(summary)
-
-        snapshot = RuntimeSnapshot(
-            summary=summary,
-            weather_condition=_weather_condition(
-                self._config.outdoor_weather_entity_id,
-                self.hass.states.get,
+        entity_ids = (
+            notification_entity_ids_for_device_ids(self.hass, self._config.notification_device_ids)
+            if self._config.notification_device_ids
+            else ()
+        )
+        return await async_send_notification(
+            self.hass,
+            entity_ids,
+            title=title,
+            message=message,
+            device_ids=self._config.notification_device_ids,
+            send_to_home_assistant=send_to_home_assistant,
+            home_assistant_notification_id=home_assistant_notification_id_for_room(
+                _marker_key(room_key(room), section).replace(":", "_")
             ),
-            target_perceived_c=target_perceived_c,
-            suggested_comfort_temperature_c=suggested_target,
-            outdoor_perceived_c=outdoor_perceived_c,
-            active_indoor_perceived_c=active_indoor_perceived_c,
-            outdoor_temperature_c=outdoor.temperature_c,
-            forecast_temperature_c=forecast.temperature_c if forecast else None,
-            outdoor_humidity_percent=outdoor.humidity_percent,
-            outdoor_pressure_hpa=outdoor.pressure_hpa,
-            wind_speed_m_s=outdoor.wind_speed_m_s,
-            wind_gust_m_s=outdoor.wind_gust_m_s,
-            notification_allowed=notification_allowed,
-            quiet_hours_active=quiet_hours_active,
-            cooldown_active=cooldown_active,
-            enabled=True,
-            stable_for_seconds=stable_for_seconds,
-            last_updated=now,
-            window_states=window_states,
-            core_snapshot=decision_snapshot,
-            core_result=core_result,
-            calculated_result=calculated_result,
-            delivered_result=delivered_result,
         )
-        self._persist_runtime_state()
-        self._refresh_time_listener(now, snapshot)
-        return snapshot
 
+    async def async_send_on_demand_recommendation(self) -> bool:
+        """Evaluate the current state now and send it as an informational notice."""
+
+        snapshot = self._step([Tick(dt_util.utcnow())], deliver=False)
+        decision = snapshot.decision
+        language = getattr(getattr(self.hass, "config", None), "language", None)
+        actionable = [
+            (room, room_decision, advice, section)
+            for room, room_decision, advice, section in self._sections(decision)
+            if advice.action is not Action.NONE and advice.score >= self._config.minimum_score
+        ]
+        # One notice per room when comfort and air advise the same action: keep the air one.
+        air_actions = {room_key(room): advice.action for room, _, advice, section in actionable if section == AIR_SECTION}
+        actionable = [
+            item for item in actionable
+            if not (item[3] == COMFORT_SECTION and air_actions.get(room_key(item[0])) is item[2].action)
+        ]
+        if not actionable:
+            title, message = build_on_demand_notification_payload(
+                None, ventilate_minutes=DEFAULT_VENTILATION_DURATION_MINUTES,
+                blocked_by="disabled" if not self._config.enabled else None, language=language,
+            )
+            entity_ids = (
+                notification_entity_ids_for_device_ids(self.hass, self._config.notification_device_ids)
+                if self._config.notification_device_ids else ()
+            )
+            return await async_send_notification(
+                self.hass, entity_ids, title=title, message=message,
+                device_ids=self._config.notification_device_ids,
+                # An explicit request is always shown in Home Assistant.
+                send_to_home_assistant=True,
+                home_assistant_notification_id=home_assistant_on_demand_notification_id(),
+            )
+        delivered = False
+        for room, room_decision, advice, section in actionable:
+            if await self._async_send_room(room, room_decision, send_to_home_assistant=True, section=section):
+                delivered = True
+                self._markers[_marker_key(room_key(room), section)] = Marker(
+                    advice.action.value, advice.reason, self._severity(advice.score), dt_util.utcnow()
+                )
+        return delivered
+
+    async def async_send_debug_room_notification(self, room, action: Action) -> bool:
+        """Send a forced open/close notice for one room (debug mode)."""
+
+        if action not in {Action.OPEN, Action.CLOSE}:
+            return False
+        room_decision = (self._last_decision.rooms.get(room_key(room)) if self._last_decision else None)
+        if room_decision is None:
+            _LOGGER.warning("VentWise has no current decision for debug room=%s", room.name)
+            return False
+        return await self._async_send_room(
+            room, room_decision,
+            send_to_home_assistant=self._config.home_assistant_notification_enabled,
+            forced=action,
+        )
+
+    async def _async_sync_diagnostics(self, decision: HomeDecision) -> None:
+        issue: str | None = None
+        if not decision.rooms:
+            issue = "no_enabled_rooms"
+        elif any(i.startswith("outdoor.temperature:") for i in decision.issues) or all(
+            room.desired.reason == "insufficient_evidence" for room in decision.rooms.values()
+        ):
+            issue = "unavailable_data"
+        if self._config.diagnostic_notification_level != DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC:
+            issue = None
+        if issue == self._diagnostic_issue:
+            return
+        previous, self._diagnostic_issue = self._diagnostic_issue, issue
+        if previous is not None:
+            await async_dismiss_persistent_notification(
+                self.hass, home_assistant_diagnostic_notification_id(previous)
+            )
+        if issue is not None:
+            _LOGGER.warning("VentWise diagnostic issue: %s", issue)
+            title, message = build_diagnostic_notification_payload(
+                issue, language=getattr(getattr(self.hass, "config", None), "language", None)
+            )
+            await async_create_persistent_notification(
+                self.hass, title=title, message=message,
+                notification_id=home_assistant_diagnostic_notification_id(issue),
+            )
+
+    # -- persistence -----------------------------------------------------------------
+
+    def _storage_payload(self) -> dict[str, Any]:
+        return {
+            "engine": export_runtime(self._engine_state),
+            "markers": {
+                key: {"action": m.action, "reason": m.reason, "severity": m.severity, "at": m.at.isoformat()}
+                for key, m in self._markers.items()
+            },
+        }
+
+    async def _async_restore(self) -> None:
+        try:
+            saved = await self._store.async_load()
+        except Exception:
+            _LOGGER.warning("VentWise could not read its runtime state; starting clean", exc_info=True)
+            return
+        if not saved:
+            return
+        try:
+            self._engine_state = restore_runtime(self._engine_state, saved.get("engine", {}))
+            self._markers = {
+                key: Marker(item["action"], item["reason"], item["severity"], datetime.fromisoformat(item["at"]))
+                for key, item in saved.get("markers", {}).items()
+            }
+        except (KeyError, TypeError, ValueError):
+            _LOGGER.warning("VentWise runtime state is malformed; starting clean", exc_info=True)
+            self._markers = {}
+            self._engine_state = self._engine.initial_state()
+
+    # -- configuration writers ----------------------------------------------------
     async def async_set_enabled(self, enabled: bool) -> None:
         """Persist the master enable flag in config entry options."""
 
         await self._async_apply_options({"enabled": enabled})
-
-    async def _async_forecast(self, now: datetime) -> ForecastObservation | None:
-        """Return the most relevant hourly forecast within the next two hours."""
-
-        weather_entity_id = self._config.outdoor_weather_entity_id
-        if weather_entity_id is None:
-            return None
-        if (
-            self._forecast_fetched_at is not None
-            and now - self._forecast_fetched_at < timedelta(minutes=DEFAULT_FORECAST_FRESHNESS_MINUTES)
-        ):
-            return self._forecast
-
-        self._forecast_fetched_at = now
-        forecasts = None
-        try:
-            response = await self.hass.services.async_call(
-                "weather",
-                "get_forecasts",
-                {"entity_id": weather_entity_id, "type": "hourly"},
-                blocking=True,
-                return_response=True,
-            )
-            if isinstance(response, dict):
-                payload = response.get(weather_entity_id)
-                if isinstance(payload, dict):
-                    forecasts = payload.get("forecast")
-        except Exception:  # A provider may not expose hourly forecasts.
-            _LOGGER.debug("VentWise short-term forecast request is unavailable", exc_info=True)
-
-        if not isinstance(forecasts, list):
-            state = self.hass.states.get(weather_entity_id)
-            attributes = getattr(state, "attributes", {}) if state is not None else {}
-            forecasts = attributes.get("forecast") if isinstance(attributes, dict) else None
-        weather_state = self.hass.states.get(weather_entity_id)
-        self._forecast = _near_term_forecast(
-            forecasts,
-            now,
-            temperature_source_unit=state_unit(weather_state, DEFAULT_TEMPERATURE_UNIT, "temperature"),
-            wind_speed_source_unit=state_unit(weather_state, DEFAULT_WIND_SPEED_UNIT, "wind_speed"),
-        )
-        return self._forecast
-
-    async def _set_diagnostic_issue(self, issue: str | None) -> None:
-        """Synchronise the optional persistent diagnostic notification."""
-
-        reported_issue = issue
-        if reported_issue != self._last_diagnostic_log_issue:
-            previous_logged_issue = self._last_diagnostic_log_issue
-            self._last_diagnostic_log_issue = reported_issue
-            if reported_issue is not None:
-                _LOGGER.warning("%s", _diagnostic_issue_log_message(reported_issue))
-            elif previous_logged_issue is not None:
-                _LOGGER.info(
-                    "VentWise has the required data again and resumed recommendations."
-                )
-
-        if (
-            self._config.diagnostic_notification_level
-            != DIAGNOSTIC_NOTIFICATION_LEVEL_DIAGNOSTIC
-        ):
-            issue = None
-
-        if issue == self._diagnostic_issue:
-            return
-
-        previous_issue = self._diagnostic_issue
-        self._diagnostic_issue = issue
-        self._persist_runtime_state()
-        if previous_issue is not None:
-            await async_dismiss_persistent_notification(
-                self.hass,
-                home_assistant_diagnostic_notification_id(previous_issue),
-            )
-        if issue is not None:
-            title, message = build_diagnostic_notification_payload(
-                issue,
-                language=getattr(getattr(self.hass, "config", None), "language", None),
-            )
-            await async_create_persistent_notification(
-                self.hass,
-                title=title,
-                message=message,
-                notification_id=home_assistant_diagnostic_notification_id(issue),
-            )
 
     async def async_set_notification_enabled(self, enabled: bool) -> None:
         """Persist the notification enable flag in config entry options."""
@@ -839,222 +732,6 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
         self._update_room(room_key, {CONF_ROOM_TARGET_HUMIDITY_PERCENT_OVERRIDE: humidity_percent})
         await self._async_reload_after_options_update()
 
-    def _signature(self, summary: RecommendationSummary) -> tuple[str, str]:
-        return (summary.action.value, summary.best_room or "")
-
-    @staticmethod
-    def _notification_identity(recommendation) -> tuple[str, str]:
-        """Return the stable action identity stored for one room."""
-
-        return recommendation.action.value, recommendation.room_name
-
-    @staticmethod
-    def _notification_severity(score: float) -> str:
-        """Bucket a score so material urgency changes bypass the cooldown."""
-
-        if score >= URGENT_RECOMMENDATION_SCORE:
-            return "urgent"
-        if score >= ELEVATED_RECOMMENDATION_SCORE:
-            return "elevated"
-        return "normal"
-
-    def _matches_notification_marker(
-        self,
-        marker: NotificationMarker,
-        recommendation,
-        *,
-        title: str | None = None,
-        message: str | None = None,
-    ) -> bool:
-        """Return whether a marker represents the same semantic recommendation.
-
-        Rendered payload values are deliberately excluded from the comparison.
-        """
-
-        return (
-            marker.signature == self._notification_identity(recommendation)
-            and marker.reason == recommendation.reason_code
-            and marker.severity == self._notification_severity(recommendation.score)
-        )
-
-    def _should_bypass_notification_cooldown(
-        self,
-        marker: NotificationMarker,
-        recommendation,
-        *,
-        is_safety: bool = False,
-    ) -> bool:
-        """Allow only stable action changes and urgent escalations through a cooldown."""
-
-        if (
-            marker.signature != self._notification_identity(recommendation)
-            or marker.reason is None
-            or marker.severity is None
-        ):
-            return True
-        if is_safety:
-            return True
-        return (
-            self._notification_severity(recommendation.score) == "urgent"
-            and marker.severity != "urgent"
-        )
-
-    def _update_room_action_guards_from_core(self, result) -> None:
-        """Persist the state transition produced by the core evaluation."""
-
-        for state in result.guardrail_states:
-            self._room_action_guards[state.room_id] = RoomActionGuard(
-                accepted_action=state.accepted_action or RecommendationAction.NONE.value,
-                lockout_until=state.lockout_until,
-                pending_action=state.pending_action,
-                pending_since=state.pending_since,
-            )
-
-    def _load_runtime_state(self) -> RuntimeState:
-        return load_runtime_state({**self._config_entry.data, **self._config_entry.options})
-
-    def _refresh_state_listeners(self) -> None:
-        for unsub in self._state_listener_unsubs:
-            unsub()
-        self._state_listener_unsubs = []
-        entity_ids = self._watched_entity_ids()
-        if not entity_ids:
-            return
-        self._state_listener_unsubs.append(
-            async_track_state_change_event(
-                self.hass,
-                entity_ids,
-                self._async_source_state_changed,
-            )
-        )
-
-    def _refresh_time_listener(self, now: datetime, snapshot: RuntimeSnapshot) -> None:
-        for unsub in self._time_listener_unsubs:
-            unsub()
-        self._time_listener_unsubs = []
-
-        if not self._listeners_initialized:
-            return
-
-        next_refresh = self._next_time_refresh(now, snapshot)
-        if next_refresh is None:
-            return
-
-        self._time_listener_unsubs.append(
-            async_track_point_in_time(
-                self.hass,
-                self._async_time_refresh,
-                next_refresh,
-            )
-        )
-
-    def _next_time_refresh(self, now: datetime, snapshot: RuntimeSnapshot) -> datetime | None:
-        candidates: list[datetime] = []
-        stability_seconds = self._config.stability_minutes * 60
-        if snapshot.stable_for_seconds < stability_seconds:
-            target = self._last_action_started_at + timedelta(seconds=stability_seconds)
-            if target > now:
-                candidates.append(target)
-        if snapshot.cooldown_active:
-            marker = self._notification_markers.get(snapshot.summary.best_room or "")
-            if marker is not None:
-                target = marker.notified_at + timedelta(minutes=self._config.cooldown_minutes)
-                if target > now:
-                    candidates.append(target)
-        room_config_by_key = {
-            configured_room.room_id or configured_room.name: configured_room
-            for configured_room in self._config.rooms
-        }
-        for room_key, guard in self._room_action_guards.items():
-            if guard.pending_since is not None:
-                room = room_config_by_key.get(room_key)
-                if room is not None:
-                    target = guard.pending_since + timedelta(
-                        minutes=room.action_change_hold_minutes
-                    )
-                    if target > now:
-                        candidates.append(target)
-            if guard.lockout_until is not None and guard.lockout_until > now:
-                candidates.append(guard.lockout_until)
-        if self._config.quiet_hours_enabled:
-            quiet_hours_target = _next_quiet_hours_transition(
-                now,
-                self._config.quiet_hours_start,
-                self._config.quiet_hours_end,
-            )
-            if quiet_hours_target is not None:
-                candidates.append(quiet_hours_target)
-        if not candidates:
-            return None
-        return min(candidates)
-
-    @callback
-    def _async_source_state_changed(self, event: Any) -> None:
-        """Refresh when one of the watched source entities changes."""
-
-        self.hass.async_create_task(self.async_request_refresh())
-
-    @callback
-    def _async_time_refresh(self, now: datetime) -> None:
-        """Refresh when a time-based gate may have changed."""
-
-        self.hass.async_create_task(self.async_request_refresh())
-
-    def _watched_entity_ids(self) -> list[str]:
-        entity_ids: set[str] = set()
-        if self._config.outdoor_weather_entity_id:
-            entity_ids.add(self._config.outdoor_weather_entity_id)
-        if (
-            self._config.outdoor_temperature_source == OUTDOOR_SOURCE_OVERRIDE
-            and self._config.outdoor_temperature_entity_id
-        ):
-            entity_ids.add(self._config.outdoor_temperature_entity_id)
-        if (
-            self._config.outdoor_humidity_source == OUTDOOR_SOURCE_OVERRIDE
-            and self._config.outdoor_humidity_entity_id
-        ):
-            entity_ids.add(self._config.outdoor_humidity_entity_id)
-        if (
-            self._config.wind_speed_source == OUTDOOR_SOURCE_OVERRIDE
-            and self._config.wind_speed_entity_id
-        ):
-            entity_ids.add(self._config.wind_speed_entity_id)
-        for room in self._config.rooms:
-            entity_ids.add(room.temperature_entity_id)
-            if room.humidity_entity_id:
-                entity_ids.add(room.humidity_entity_id)
-            if room.co2_enabled and room.co2_entity_id:
-                entity_ids.add(room.co2_entity_id)
-            entity_ids.update(room.window_sensor_entity_ids)
-        return sorted(entity_ids)
-
-    def _async_remove_listeners(self) -> None:
-        """Remove all event listeners registered by the coordinator."""
-
-        for unsub in self._state_listener_unsubs:
-            unsub()
-        self._state_listener_unsubs = []
-        for unsub in self._time_listener_unsubs:
-            unsub()
-        self._time_listener_unsubs = []
-    def _persist_runtime_state(self) -> None:
-        runtime_state = RuntimeState(
-            last_action_signature=self._last_action_signature,
-            last_action_started_at=self._last_action_started_at,
-            notification_markers=dict(self._notification_markers),
-            room_action_guards=dict(self._room_action_guards),
-            diagnostic_issue=self._diagnostic_issue,
-        )
-        if runtime_state == self._runtime_state:
-            return
-        self._runtime_state = runtime_state
-        self.hass.config_entries.async_update_entry(
-            self._config_entry,
-            options={
-                **self._config_entry.options,
-                **dump_runtime_state(runtime_state),
-            },
-        )
 
     def _update_entry_options(self, updates: dict[str, Any]) -> None:
         self.hass.config_entries.async_update_entry(
@@ -1090,181 +767,22 @@ class VentWiseCoordinator(DataUpdateCoordinator[RuntimeSnapshot]):
         return str(room.get("name", "")).strip() == room_key
 
 
-def _next_quiet_hours_transition(
-    now: datetime,
-    start_value: str,
-    end_value: str,
-) -> datetime | None:
-    start_time = _parse_time(start_value)
-    end_time = _parse_time(end_value)
-    today = now.date()
-    start_today = datetime.combine(today, start_time, tzinfo=now.tzinfo)
-    end_today = datetime.combine(today, end_time, tzinfo=now.tzinfo)
-    if is_quiet_hours_active(now, start_value, end_value):
-        if start_time <= end_time:
-            return end_today if end_today > now else end_today + timedelta(days=1)
-        if now.time() < end_time:
-            return end_today
-        return end_today + timedelta(days=1)
-    if start_time <= end_time:
-        return start_today if start_today > now else start_today + timedelta(days=1)
-    return start_today if start_today > now else start_today + timedelta(days=1)
 
-
-def _parse_time(value: str) -> time:
-    parts = str(value).strip().split(":")
-    if len(parts) == 2:
-        parts.append("00")
-    return datetime.strptime(":".join(parts), "%H:%M:%S").time()
-
-
-def _weather_condition(
-    weather_entity_id: str | None,
-    state_getter: Any,
-) -> str | None:
-    if not weather_entity_id:
+def _number(reading) -> float | None:
+    if reading is None or not reading.available or isinstance(reading.value, str):
         return None
-    state = state_getter(weather_entity_id)
-    if state is None:
+    return reading.value
+
+
+def _text(reading) -> str | None:
+    if reading is None or not reading.available or not isinstance(reading.value, str):
         return None
-    raw_state = getattr(state, "state", None)
-    if raw_state is None:
-        return None
-    text = str(raw_state).strip()
-    return text or None
+    return reading.value
 
 
-def _diagnostic_issue_log_message(issue: str) -> str:
-    """Return the stable, non-sensitive log message for a diagnostic issue."""
+def _silence(decision: HomeDecision) -> HomeDecision:
+    """Present every advice as none while the integration is switched off."""
 
-    messages = {
-        "unavailable_data": (
-            "VentWise cannot calculate a recommendation because required weather or "
-            "room sensor data is unavailable."
-        ),
-        "no_enabled_rooms": (
-            "VentWise cannot calculate a recommendation because no enabled rooms are "
-            "configured."
-        ),
-    }
-    return messages.get(issue, f"VentWise diagnostic issue: {issue}")
-
-
-def _near_term_forecast(
-    forecasts: Any,
-    now: datetime,
-    *,
-    temperature_source_unit: str = DEFAULT_TEMPERATURE_UNIT,
-    wind_speed_source_unit: str = DEFAULT_WIND_SPEED_UNIT,
-) -> ForecastObservation | None:
-    """Pick the most adverse usable hourly forecast in the next two hours."""
-
-    if not isinstance(forecasts, list):
-        return None
-    candidates: list[tuple[datetime, ForecastObservation]] = []
-    for forecast in forecasts:
-        if not isinstance(forecast, dict):
-            continue
-        try:
-            forecast_at = datetime.fromisoformat(str(forecast["datetime"]))
-        except (KeyError, TypeError, ValueError):
-            continue
-        if forecast_at.tzinfo is None:
-            forecast_at = forecast_at.replace(tzinfo=now.tzinfo)
-        if now <= forecast_at <= now + timedelta(hours=DEFAULT_FORECAST_LOOKAHEAD_HOURS):
-            candidates.append((forecast_at, ForecastObservation(
-                temperature_c=_convert_optional_temperature(
-                    forecast.get("temperature"), temperature_source_unit
-                ),
-                humidity_percent=_optional_float(forecast.get("humidity")),
-                wind_speed_m_s=_convert_optional_wind_speed(
-                    forecast.get("wind_speed"), wind_speed_source_unit
-                ),
-                wind_gust_m_s=_convert_optional_wind_speed(
-                    forecast.get("wind_gust_speed"), wind_speed_source_unit
-                ),
-                weather_condition=_optional_string(forecast.get("condition")),
-                precipitation_probability=_optional_float(forecast.get("precipitation_probability")),
-            )))
-    return max(candidates, default=(None, None), key=lambda item: _forecast_risk(item[1]))[1]
-
-
-def _first_forecast_temperature(forecasts: Any, now: datetime) -> float | None:
-    """Return the legacy temperature view of the near-term forecast."""
-
-    if not isinstance(forecasts, list):
-        return None
-    candidates: list[tuple[datetime, float]] = []
-    for forecast in forecasts:
-        if not isinstance(forecast, dict):
-            continue
-        try:
-            forecast_at = datetime.fromisoformat(str(forecast["datetime"]))
-            temperature = float(forecast["temperature"])
-        except (KeyError, TypeError, ValueError):
-            continue
-        if forecast_at.tzinfo is None:
-            forecast_at = forecast_at.replace(tzinfo=now.tzinfo)
-        if forecast_at >= now:
-            candidates.append((forecast_at, temperature))
-    return min(candidates, default=(None, None), key=lambda item: item[0])[1]
-
-
-def _optional_float(value: Any) -> float | None:
-    try:
-        return float(value) if value is not None else None
-    except (TypeError, ValueError):
-        return None
-
-
-def _convert_optional_temperature(value: Any, unit: str) -> float | None:
-    parsed = _optional_float(value)
-    return temperature_to_celsius(parsed, unit) if parsed is not None else None
-
-
-def _convert_optional_wind_speed(value: Any, unit: str) -> float | None:
-    parsed = _optional_float(value)
-    return wind_speed_to_m_s(parsed, unit) if parsed is not None else None
-
-
-def _optional_string(value: Any) -> str | None:
-    text = str(value).strip() if value is not None else ""
-    return text or None
-
-
-def _forecast_risk(forecast: ForecastObservation) -> float:
-    return max(
-        forecast.precipitation_probability or 0.0,
-        forecast.wind_gust_m_s or forecast.wind_speed_m_s or 0.0,
-    )
-
-
-def _with_suggested_comfort_temperature(
-    summary: RecommendationSummary,
-    suggested_temperature_c: float,
-) -> RecommendationSummary:
-    """Keep the exposed adaptive target consistent across summary and rooms."""
-
-    room_recommendations = tuple(
-        replace(
-            recommendation,
-            suggested_comfort_temperature_c=suggested_temperature_c,
-        )
-        for recommendation in summary.room_recommendations
-    )
-    return replace(
-        summary,
-        suggested_comfort_temperature_c=suggested_temperature_c,
-        room_recommendations=room_recommendations,
-    )
-
-
-def _average_room_indoor_perceived_temperature(
-    summary: RecommendationSummary,
-) -> float | None:
-    """Return the mean perceived indoor temperature across available rooms."""
-
-    values = [recommendation.indoor_perceived_c for recommendation in summary.room_recommendations]
-    if not values:
-        return None
-    return fsum(values) / len(values)
+    off = Advice(Action.NONE, "disabled")
+    rooms = {rid: replace(r, desired=off, active=off) for rid, r in decision.rooms.items()}
+    return replace(decision, rooms=rooms, best_room_id=None)

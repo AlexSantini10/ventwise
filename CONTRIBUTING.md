@@ -6,7 +6,7 @@ Thanks for helping with VentWise.
 
 1. Read the [README](README.md) and [documentation index](docs/INDEX.md).
 2. Search existing [issues](https://github.com/AlexSantini10/ventwise/issues) before proposing work.
-3. For code changes, set up the project with the [development guide](docs/development.md) and run `python -m pytest -q`.
+3. For code changes, set up the project with the [development guide](docs/development.md) and run `python scripts/run_tests.py` (see [testing](docs/testing.md)).
 4. Open an issue before starting a new feature, bug fix, or documentation task that is not already tracked.
 
 ## How We Work

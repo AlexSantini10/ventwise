@@ -44,7 +44,9 @@ VentWise helps users decide when opening or closing windows is likely to improve
 
 ## At a glance
 
-- Comfort-based recommendation engine
+- Event-driven decision engine: observed window state, airing sessions, safety veto
+- Comfort-based recommendations (temperature, humidity, wind)
+- A separate air-quality recommendation per room: CO₂ above the limit, high humidity, or a rapid humidity rise
 - Multi-room support
 - Room management from the Home Assistant UI
 - Summer and winter behavior
@@ -71,7 +73,7 @@ Stable releases are published from `main`. Experimental prereleases from the
 - [User guide: installation, setup, updates, and removal](docs/user-guide.md)
 - [Docker Test Lab: local manual testing without hardware](docs/docker-test-lab.md)
 - [How the Home Assistant integration works](docs/home-assistant-integration.md)
-- [DDP plan: v0.18 scope and future exploration](docs/ddp-plan.md)
+- [Architecture](docs/ARCHITECTURE.md) and [decision model](docs/decision-model.md)
 - [Safety, beta status, and reporting guidance](docs/NOTICE.md)
 - [Contributing guide](CONTRIBUTING.md)
 - [Documentation index](docs/INDEX.md)

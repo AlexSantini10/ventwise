@@ -39,16 +39,19 @@ from .configuration_helpers import (
     build_notification_schema,
     build_override_schema,
     build_unit_schema,
-    _localized_room_kind_label,
+    DEFAULT_ROOM_LABEL,
+    async_room_label,
     normalize_room_config,
     normalize_comfort_config,
     normalize_notification_config,
     normalize_override_config,
     normalize_unit_config,
-    outdoor_source_unit_summary,
-    source_unit_summary,
+    outdoor_detected_unit_placeholders,
+    room_detected_unit_placeholders,
     split_config_data,
 )
+
+ADD_ROOM_OPTION = "add_room"  # translated through selector.room_selection
 
 
 class VentWiseOptionsFlowHandler(config_entries.OptionsFlowWithReload):
@@ -64,10 +67,12 @@ class VentWiseOptionsFlowHandler(config_entries.OptionsFlowWithReload):
         self._pending_room_input: dict[str, Any] | None = None
         self._pending_room_kind: str | None = None
         self._pending_room_index: int | None = None
+        self._room_label = DEFAULT_ROOM_LABEL
 
-    def _language(self) -> str | None:
-        hass = getattr(self, "hass", None)
-        return getattr(getattr(hass, "config", None), "language", None)
+    async def _ensure_room_label(self) -> None:
+        """Load the translated word for "room" once, before labels and defaults need it."""
+
+        self._room_label = await async_room_label(getattr(self, "hass", None))
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None):
         if user_input is not None:
@@ -142,9 +147,9 @@ class VentWiseOptionsFlowHandler(config_entries.OptionsFlowWithReload):
             step_id="overrides",
             data_schema=build_override_schema(self._current_config, self.hass),
             errors=errors,
-            description_placeholders={
-                "sensor_units_summary": outdoor_source_unit_summary(self._current_config, self.hass),
-            },
+            description_placeholders=outdoor_detected_unit_placeholders(
+                self._current_config, self.hass
+            ),
         )
 
     async def async_step_settings(self, user_input: dict[str, Any] | None = None):
@@ -155,10 +160,11 @@ class VentWiseOptionsFlowHandler(config_entries.OptionsFlowWithReload):
     async def async_step_rooms(self, user_input: dict[str, Any] | None = None):
         """Select an existing room or the final add-room option."""
 
+        await self._ensure_room_label()
         _, self._rooms = split_config_data(self._current_config)
         if user_input is not None:
             selection = user_input.get(CONF_ROOM_SELECTION)
-            if selection == self._add_room_label():
+            if selection == ADD_ROOM_OPTION:
                 return await self.async_step_add_room()
             try:
                 self._selected_room_index = self._room_selection_index(selection)
@@ -217,6 +223,7 @@ class VentWiseOptionsFlowHandler(config_entries.OptionsFlowWithReload):
     async def async_step_remove_room(self, user_input: dict[str, Any] | None = None):
         """Show explicit confirmation before deleting the selected room."""
 
+        await self._ensure_room_label()
         if user_input is not None:
             try:
                 self._selected_room_index = self._room_selection_index(
@@ -269,6 +276,7 @@ class VentWiseOptionsFlowHandler(config_entries.OptionsFlowWithReload):
         default_room: dict[str, Any] | None = None,
         step_id: str | None = None,
     ):
+        await self._ensure_room_label()
         errors: dict[str, str] = {}
         if user_input is not None:
             try:
@@ -303,7 +311,7 @@ class VentWiseOptionsFlowHandler(config_entries.OptionsFlowWithReload):
         return self.async_show_form(
             step_id=step_id or "add_room",
             data_schema=build_room_schema(
-                default_room, self._room_index, "room", self._language()
+                default_room, self._room_index, "room", self._room_label
             ),
             errors=errors,
             description_placeholders={
@@ -341,19 +349,9 @@ class VentWiseOptionsFlowHandler(config_entries.OptionsFlowWithReload):
             step_id="room_units",
             data_schema=build_room_unit_schema(self._pending_room_input, self.hass),
             errors=errors,
-            description_placeholders={
-                "sensor_units_summary": source_unit_summary(
-                    tuple(
-                        (label, self._pending_room_input.get(entity_field), measurement)
-                        for label, entity_field, measurement in (
-                            ("temperature", CONF_ROOM_TEMPERATURE_ENTITY_ID, "temperature"),
-                            ("humidity", CONF_ROOM_HUMIDITY_ENTITY_ID, "humidity"),
-                            ("CO₂", CONF_ROOM_CO2_ENTITY_ID, "co2"),
-                        )
-                    ),
-                    self.hass,
-                )
-            },
+            description_placeholders=room_detected_unit_placeholders(
+                self._pending_room_input, self.hass
+            ),
         )
 
     def _persist_rooms(self) -> None:
@@ -365,42 +363,38 @@ class VentWiseOptionsFlowHandler(config_entries.OptionsFlowWithReload):
         return vol.Schema(
             {
                 vol.Required(CONF_ROOM_SELECTION): SelectSelector(
-                    SelectSelectorConfig(options=self._room_selection_options())
+                    SelectSelectorConfig(
+                        options=[
+                            {"value": option, "label": option}
+                            for option in self._room_selection_options()
+                        ],
+                        translation_key=CONF_ROOM_SELECTION,
+                    )
                 )
             }
         )
 
     def _room_selection_options(self) -> list[str]:
+        """Saved-room labels followed by the translated ``add_room`` entry."""
+
         options = [
-            self._room_selection_label(room, index, self._language())
+            self._room_selection_label(room, index, self._room_label)
             for index, room in enumerate(self._rooms)
         ]
-        options.append(self._add_room_label())
+        options.append(ADD_ROOM_OPTION)
         return options
 
-    def _add_room_label(self) -> str:
-        labels = {
-            "it": "Aggiungi stanza",
-            "es": "Añadir habitación",
-            "fr": "Ajouter une pièce",
-            "de": "Raum hinzufügen",
-            "ru": "Добавить комнату",
-            "zh-hans": "添加房间",
-        }
-        language = (self._language() or "en").replace("_", "-").lower()
-        return labels.get(language, labels.get(language.split("-", 1)[0], "Add room"))
-
     def _room_selection_index(self, room_label: str) -> int:
-        if room_label == self._add_room_label():
+        if room_label == ADD_ROOM_OPTION:
             raise ValueError("add-room selection is not an existing room")
         return self._room_selection_options().index(room_label)
 
     @staticmethod
     def _room_selection_label(
-        room: dict[str, Any], index: int, language: str | None = None
+        room: dict[str, Any], index: int, room_label: str = DEFAULT_ROOM_LABEL
     ) -> str:
-        name = str(room.get(CONF_ROOM_NAME, f"Room {index + 1}")).strip()
-        return f"{index + 1}. {name} ({_localized_room_kind_label('room', language)})"
+        name = str(room.get(CONF_ROOM_NAME, f"{room_label} {index + 1}")).strip()
+        return f"{index + 1}. {name} ({room_label})"
 
     def _result_data(self) -> dict[str, Any]:
         data = dict(self._current_config)

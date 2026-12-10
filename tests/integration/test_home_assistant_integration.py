@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -13,6 +14,7 @@ if os.name == "nt":
 pytest.importorskip("pytest_homeassistant_custom_component")
 
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import SupportsResponse
 from homeassistant.config_entries import SOURCE_USER
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -53,7 +55,9 @@ from custom_components.ventwise.application.coordinator import VentWiseCoordinat
 from custom_components.ventwise.application.notifications.service import async_send_notification
 from custom_components.ventwise.application import coordinator as coordinator_module
 from custom_components.ventwise import IntegrationRuntimeData
-from ventwise_core import RecommendationAction
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from ventwise_core import Action, Opening
 
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
@@ -88,10 +92,52 @@ def _options(**overrides: object) -> dict[str, object]:
 def _seed_states(hass: HomeAssistant) -> None:
     """Publish complete fake sensor data through the real HA state machine."""
 
+    forecast_at = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
+
     hass.states.async_set(
         "weather.test_lab",
         "sunny",
-        {"temperature": 20.0, "humidity": 45.0, "wind_speed": 1.0},
+        {
+            "temperature": 24.0,
+            "humidity": 45.0,
+            "wind_speed": 1.0,
+            "forecast": [
+                {
+                    "datetime": forecast_at,
+                    "condition": "sunny",
+                    "temperature": 24.0,
+                    "humidity": 45.0,
+                    "wind_speed": 1.0,
+                    "wind_gust_speed": 2.0,
+                    "precipitation_probability": 0.0,
+                }
+            ],
+        },
+    )
+
+    async def _get_forecasts(_call) -> dict[str, object]:
+        now = max(coordinator_module.dt_util.now(), datetime.now(timezone.utc))
+        return {
+            "weather.test_lab": {
+                "forecast": [
+                    {
+                        "datetime": (now + timedelta(minutes=30)).isoformat(),
+                        "condition": "sunny",
+                        "temperature": 24.0,
+                        "humidity": 45.0,
+                        "wind_speed": 1.0,
+                        "wind_gust_speed": 2.0,
+                        "precipitation_probability": 0.0,
+                    }
+                ]
+            }
+        }
+
+    hass.services.async_register(
+        "weather",
+        "get_forecasts",
+        _get_forecasts,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     hass.states.async_set("sensor.test_temperature", "27")
     hass.states.async_set("sensor.test_co2", "700")
@@ -114,26 +160,198 @@ async def _setup_coordinator(
     return runtime.coordinator
 
 
+async def _advance(hass: HomeAssistant, freezer, **delta: float) -> None:
+    """Move the clock and fire the timers that fall due, like Home Assistant would."""
+
+    freezer.tick(timedelta(**delta))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+
 @pytest.mark.asyncio
-async def test_contact_and_co2_state_changes_refresh_a_real_ha_coordinator(
+async def test_contact_changes_commit_only_after_the_settle_window(
     hass: HomeAssistant,
+    freezer,
 ) -> None:
-    """No physical sensor is needed to exercise HA event delivery and refresh."""
+    """A real contact flip is an event: it settles, then becomes the physical state."""
 
     _seed_states(hass)
-    options = _options()
-    coordinator = await _setup_coordinator(hass, options)
-
-    assert coordinator.data.window_states["Test room"] == "closed"
+    coordinator = await _setup_coordinator(hass, _options())
+    assert coordinator.data.room("Test room").opening.state is Opening.CLOSED
 
     hass.states.async_set("binary_sensor.test_window_left", "on")
     await hass.async_block_till_done()
-    assert coordinator.data.window_states["Test room"] == "open"
+    room = coordinator.data.room("Test room")
+    assert room.opening.state is Opening.CLOSED
+    assert room.opening.pending is Opening.OPEN
+    assert coordinator.data.decision.next_deadline is not None
+
+    await _advance(hass, freezer, seconds=6)
+    room = coordinator.data.room("Test room")
+    assert room.opening.state is Opening.OPEN
+    assert hass.states.get("sensor.test_room_window_state").state == "open"
+
+
+@pytest.mark.asyncio
+async def test_a_bouncing_contact_never_changes_the_state(
+    hass: HomeAssistant,
+    freezer,
+) -> None:
+    _seed_states(hass)
+    coordinator = await _setup_coordinator(hass, _options())
+
+    hass.states.async_set("binary_sensor.test_window_left", "on")
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=2))
+    hass.states.async_set("binary_sensor.test_window_left", "off")
+    await hass.async_block_till_done()
+    await _advance(hass, freezer, seconds=10)
+
+    assert coordinator.data.room("Test room").opening.state is Opening.CLOSED
+    assert coordinator.data.room("Test room").session is None
+
+
+@pytest.mark.asyncio
+async def test_co2_change_is_reflected_in_the_published_state(hass: HomeAssistant) -> None:
+    _seed_states(hass)
+    coordinator = await _setup_coordinator(hass, _options())
+    assert hass.states.get("sensor.test_room_co2").state == "700"
 
     hass.states.async_set("sensor.test_co2", "1400")
     await hass.async_block_till_done()
-    recommendation = coordinator.data.summary.room_recommendations[0]
-    assert recommendation.co2_influence is not None
+
+    assert hass.states.get("sensor.test_room_co2").state == "1400"
+    assert coordinator.data.room("Test room").desired.action in {Action.OPEN, Action.VENTILATE}
+
+
+@pytest.mark.asyncio
+async def test_advised_airing_is_tracked_until_the_window_is_closed_again(
+    hass: HomeAssistant,
+    freezer,
+) -> None:
+    """The scenario the old engine could not represent: advice, opening, overdue, closing."""
+
+    _seed_states(hass)
+    hass.states.async_set("weather.test_lab", "sunny", {"temperature": 18.0, "humidity": 45.0, "wind_speed": 1.0})
+    hass.states.async_set("sensor.test_temperature", "24.5")
+    coordinator = await _setup_coordinator(hass, _options())
+    assert hass.states.get("sensor.test_room_recommendation").state == "ventilate"
+    assert hass.states.get("sensor.test_room_airing").state == "idle"
+
+    hass.states.async_set("binary_sensor.test_window_left", "on")
+    await hass.async_block_till_done()
+    await _advance(hass, freezer, seconds=6)
+    assert hass.states.get("sensor.test_room_airing").state == "advised"
+    assert hass.states.get("sensor.test_room_recommendation").state == "none"
+
+    await _advance(hass, freezer, minutes=11)
+    recommendation = hass.states.get("sensor.test_room_recommendation")
+    assert recommendation.state == "close"
+    assert recommendation.attributes["reason"] == "airing_complete"
+    assert hass.states.get("sensor.test_room_airing").state == "overdue"
+
+    hass.states.async_set("binary_sensor.test_window_left", "off")
+    await hass.async_block_till_done()
+    await _advance(hass, freezer, seconds=6)
+    assert hass.states.get("sensor.test_room_airing").state == "idle"
+    assert hass.states.get("sensor.test_room_window_state").state == "closed"
+    assert coordinator.data.room("Test room").session is None
+
+
+@pytest.mark.asyncio
+async def test_a_storm_closes_an_open_window_without_waiting_for_any_guardrail(
+    hass: HomeAssistant,
+    freezer,
+) -> None:
+    _seed_states(hass)
+    hass.states.async_set("binary_sensor.test_window_left", "on")
+    coordinator = await _setup_coordinator(hass, _options())
+    assert coordinator.data.room("Test room").opening.state is Opening.OPEN
+
+    hass.states.async_set("weather.test_lab", "lightning", {"temperature": 20.0, "humidity": 45.0, "wind_speed": 1.0})
+    await hass.async_block_till_done()
+
+    recommendation = hass.states.get("sensor.test_room_recommendation")
+    assert recommendation.state == "close"
+    assert recommendation.attributes["reason"] == "severe_weather"
+    assert recommendation.attributes["urgency"] == "safety"
+    assert hass.states.get("sensor.mock_title_data_health").state == "hazard"
+
+
+@pytest.mark.asyncio
+async def test_an_unavailable_contact_does_not_hide_a_storm_close(
+    hass: HomeAssistant,
+) -> None:
+    _seed_states(hass)
+    hass.states.async_set("binary_sensor.test_window_left", "unavailable")
+    hass.states.async_set("binary_sensor.test_window_right", "unavailable")
+    hass.states.async_set("weather.test_lab", "hail", {"temperature": 20.0, "humidity": 45.0, "wind_speed": 1.0})
+    await _setup_coordinator(hass, _options())
+
+    recommendation = hass.states.get("sensor.test_room_recommendation")
+    assert recommendation.state == "close"
+    assert hass.states.get("sensor.test_room_window_state").state == "unknown"
+
+
+@pytest.mark.asyncio
+async def test_a_hanging_notifier_never_blocks_state_updates(
+    hass: HomeAssistant,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _seed_states(hass)
+    release = asyncio.Event()
+    started: list[int] = []
+
+    async def _hanging_delivery(_hass, _entity_ids, **_kwargs: object) -> bool:
+        started.append(1)
+        await release.wait()
+        return True
+
+    monkeypatch.setattr(coordinator_module, "async_send_notification", _hanging_delivery)
+    options = _options(
+        **{
+            CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED: True,
+            CONF_NOTIFICATION_ENABLED: True,
+            CONF_QUIET_HOURS_ENABLED: False,
+        }
+    )
+    entry = MockConfigEntry(domain=DOMAIN, version=2, data={}, options=options)
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=False)
+    assert started == [1]
+
+    hass.states.async_set("sensor.test_temperature", "22")
+    await asyncio.sleep(0)
+    await hass.async_block_till_done(wait_background_tasks=False)
+    assert hass.states.get("sensor.test_room_recommendation").state == "none"
+
+    release.set()
+    await hass.async_block_till_done()
+
+
+@pytest.mark.asyncio
+async def test_runtime_memory_is_saved_in_a_store_not_in_the_config_entry(
+    hass: HomeAssistant,
+    hass_storage,
+) -> None:
+    _seed_states(hass)
+    entry = MockConfigEntry(domain=DOMAIN, version=2, data={}, options=_options())
+    entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+
+    saved = hass_storage[f"ventwise.{entry.entry_id}"]["data"]
+    assert saved["engine"]["version"] == 1
+    assert "Test room" in saved["engine"]["rooms"]
+    assert "_runtime_state" not in entry.options
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.test_room_recommendation") is not None
 
 
 @pytest.mark.asyncio
@@ -348,6 +566,7 @@ async def test_real_flow_manager_starts_the_ventwise_config_flow(
 @pytest.mark.asyncio
 async def test_real_window_events_suppress_satisfied_advice_and_notifications(
     hass: HomeAssistant,
+    freezer,
 ) -> None:
     """An open contact must prevent both repeated advice and another delivery."""
 
@@ -367,14 +586,15 @@ async def test_real_window_events_suppress_satisfied_advice_and_notifications(
     )
     coordinator = await _setup_coordinator(hass, options)
 
-    assert coordinator.data.summary.action is RecommendationAction.OPEN
+    assert coordinator.data.best().active.action is Action.OPEN
     assert len(deliveries) == 1
     assert deliveries[0].data["notification_id"] == "ventwise_recommendation_test_room"
 
     hass.states.async_set("binary_sensor.test_window_left", "on")
     await hass.async_block_till_done()
-    assert coordinator.data.summary.action is RecommendationAction.NONE
-    assert coordinator.data.summary.blocked_by == "window_state"
+    await _advance(hass, freezer, seconds=6)
+    assert coordinator.data.best() is None
+    assert coordinator.data.room("Test room").opening.state is Opening.OPEN
     assert len(deliveries) == 1
 
 
@@ -401,19 +621,19 @@ async def test_real_state_events_do_not_redeliver_an_unchanged_recommendation(
     )
     coordinator = await _setup_coordinator(hass, options)
 
-    assert coordinator.data.summary.action is RecommendationAction.OPEN
+    assert coordinator.data.best().active.action is Action.OPEN
     assert len(deliveries) == 1
     assert deliveries[0].data["notification_id"] == "ventwise_recommendation_test_room"
 
     hass.states.async_set("sensor.test_temperature", "27.1")
     await hass.async_block_till_done()
-    assert coordinator.data.summary.action is RecommendationAction.OPEN
+    assert coordinator.data.best().active.action is Action.OPEN
     assert coordinator.data.cooldown_active is True
     assert len(deliveries) == 1
 
     hass.states.async_set("sensor.test_temperature", "27.2")
     await hass.async_block_till_done()
-    assert coordinator.data.summary.action is RecommendationAction.OPEN
+    assert coordinator.data.best().active.action is Action.OPEN
     assert coordinator.data.cooldown_active is True
     assert len(deliveries) == 1
 
@@ -433,9 +653,6 @@ async def test_quiet_hours_block_automatic_delivery_in_a_real_ha_runtime(
         return True
 
     monkeypatch.setattr(coordinator_module, "async_send_notification", _capture_delivery)
-    fixed_now = datetime(2026, 1, 1, 12, 0, tzinfo=timezone.utc)
-    monkeypatch.setattr(coordinator_module.dt_util, "now", lambda: fixed_now)
-    monkeypatch.setattr(coordinator_module.dt_util, "utcnow", lambda: fixed_now)
     options = _options(
         **{
             CONF_HOME_ASSISTANT_NOTIFICATION_ENABLED: True,
@@ -447,7 +664,7 @@ async def test_quiet_hours_block_automatic_delivery_in_a_real_ha_runtime(
     )
     coordinator = await _setup_coordinator(hass, options)
 
-    assert coordinator.data.summary.action is RecommendationAction.OPEN
+    assert coordinator.data.best().active.action is Action.OPEN
     assert coordinator.data.quiet_hours_active is True
     assert deliveries == []
 
@@ -479,3 +696,66 @@ async def test_notification_delivery_uses_the_real_ha_service_registry(
         "message": "Open the window",
         "entity_id": "notify.test_phone",
     }
+
+
+@pytest.mark.asyncio
+async def test_forecast_is_refreshed_by_the_heartbeat_even_when_weather_is_silent(
+    hass: HomeAssistant,
+    freezer,
+) -> None:
+    """A quiet weather entity must not let the forecast age out into 'unverified'."""
+
+    _seed_states(hass)
+    calls: list[object] = []
+
+    async def _counting_get_forecasts(call) -> dict[str, object]:
+        calls.append(call)
+        return {"weather.test_lab": {"forecast": [{
+            "datetime": (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat(),
+            "condition": "sunny",
+            "precipitation_probability": 0.0,
+        }]}}
+
+    hass.services.async_register(
+        "weather", "get_forecasts", _counting_get_forecasts, supports_response=SupportsResponse.OPTIONAL
+    )
+    await _setup_coordinator(hass, _options())
+    before = len(calls)
+    assert before >= 1
+
+    await _advance(hass, freezer, minutes=31)
+
+    assert len(calls) > before
+
+
+@pytest.mark.asyncio
+async def test_a_failed_startup_forecast_is_retried_instead_of_blocking_for_half_an_hour(
+    hass: HomeAssistant,
+    freezer,
+) -> None:
+    """The weather entity may not be ready at startup; advice must recover quickly."""
+
+    _seed_states(hass)
+    hass.states.async_set("weather.test_lab", "sunny", {"temperature": 20.0, "humidity": 45.0, "wind_speed": 1.0})
+    attempts: list[int] = []
+
+    async def _flaky_get_forecasts(call) -> dict[str, object]:
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise RuntimeError("weather entity not ready yet")
+        return {"weather.test_lab": {"forecast": [{
+            "datetime": (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat(),
+            "condition": "sunny",
+            "precipitation_probability": 0.0,
+        }]}}
+
+    hass.services.async_register(
+        "weather", "get_forecasts", _flaky_get_forecasts, supports_response=SupportsResponse.OPTIONAL
+    )
+    coordinator = await _setup_coordinator(hass, _options())
+    assert coordinator.data.decision.safety == "unverified"
+
+    await _advance(hass, freezer, seconds=61)
+
+    assert len(attempts) >= 2
+    assert coordinator.data.decision.safety == "safe"

@@ -1,49 +1,51 @@
 # Testing
 
-## Source of Truth
+The test suite is the safety net for the engine and the Home Assistant adapter.
+It evolves with both.
 
-The test suite is the main safety net for the project. It should evolve with
-the core engine and the Home Assistant runtime layer.
+## Layers
 
-## What Must Be Verified
+| Layer | Path | Runs | Proves |
+|---|---|---|---|
+| Unit | `tests/unit/` | Locally or in Docker | The pure engine (`test_state_engine.py` with `engine_harness.py`), source mapping, forecast parsing, delivery policy, engine configuration, the replay CLI, psychrometrics, units, packaging and runners. |
+| Integration | `tests/integration/` | Docker only | Config and options flows, migration, entities and units, the coordinator with real Home Assistant state events, notifications. |
+| System | `tests/system/` | Docker only | End-to-end journeys from submitted setup data to advice. |
+| Translations | `tests/translations/` | Docker only | Catalog parity and placeholders, the UI field contract, and a walk of every real config and options flow screen (steps, menus, errors, aborts) against all seven locales. Also runs `scripts/check_localization.py --strict`. |
+| UI | `tests/ui/` | Docker only | The real Home Assistant frontend in a browser: one pinned, onboarded Home Assistant per language renders the setup flow and every options menu and screen with the catalog's text and no raw translation identifier. |
 
-### Functional behavior
+Every behaviour change needs a focused regression in the narrowest layer that
+proves it. Use integration or system tests when Home Assistant state delivery or
+the full configuration journey matters.
 
-- open recommendation when outside is clearly more comfortable
-- close recommendation when inside is already better
-- no recommendation when the advantage is marginal
-- room management keeps the saved configuration consistent
-- config flow rejects invalid entity domains and out-of-range values
+## Engine scenarios
 
-### Seasonal behavior
+Core behaviour is tested as **event scripts**: timestamped events fed to
+`Engine.step`, asserting opening, session, desired and active advice and
+`next_deadline` after each step. Because the engine takes `now` as an argument,
+these tests are deterministic and need no Home Assistant, sleeping or mocking.
 
-- summer scenario with outside cooler
-- summer scenario with outside warm but still better perceived
-- winter scenario with outside warmer and more comfortable
-- winter scenario with no real benefit
+Scenarios that must stay covered:
 
-### Noise control
+- contact bounce inside the settle window produces no transition;
+- several contacts: one open wins even if another is unavailable; all
+  unavailable is `unknown`; an inverted contact;
+- an advised ventilation: window opens, `advised` session, `airing_complete`
+  close at the planned end, session ends on close; a spontaneous opening;
+- freshness: a steady sensor that keeps reporting stays fresh; a silent sensor
+  expires at its maximum age and `next_deadline` equals that expiry; future
+  timestamps are rejected;
+- safety with the window open, unknown, closed and without contacts, plus a
+  forecast hazard, each bypassing the stabilizer; `unverified` blocks openings
+  without closing a window;
+- stabilizer: reversal held by lockout then hold, same-direction change
+  immediate, `none` clears pending, physical transition clears the lockout;
+- directional humidity at the settled temperature, wind and tie/benefit thresholds;
+- the air-quality section: CO₂ and humidity needs, rapid rise, hysteresis, safety block, bounded extension of an open window, rooms without contacts;
+- restart: persisted memory round-trips; a stale persisted session is dropped.
 
-- notifications do not repeat too often
-- cooldown works
-- quiet hours block notifications correctly
-- short-lived spikes do not trigger alerts
-- persisted runtime markers survive a restart
-
-## Test Types
-
-- `tests/unit/`: pure decision-engine, psychrometric, runtime parsing, sensor aggregation, package, and runner tests
-- `tests/integration/`: configuration, entities, coordinator, notifications, translations, and Home Assistant framework tests
-- `tests/system/`: end-to-end user journeys from submitted setup data to advice
-
-Every user-visible behavior change needs a focused regression in the narrowest
-layer that proves it; use integration or system tests when Home Assistant state
-delivery or the full configuration journey matters.
-
-The documentation-to-test traceability matrix is maintained in
-`tests/fixtures/documentation_decision_matrix.yaml`. Core scenarios must be
-executable without Home Assistant; adapter tests separately verify that
-delivery filters suppress notifications without changing the core result.
+Adapter tests separately prove that delivery filters suppress notifications
+without changing the engine's decision, that notification sending never blocks
+state updates, and that rapid state changes are processed in order.
 
 ## Supported Home Assistant Version
 
@@ -52,32 +54,10 @@ VentWise currently tests the latest stable Home Assistant release only.
 The Home Assistant job uses Python 3.14.2 so the selected release can be
 installed in CI.
 
-## Recommended Test Matrix
-
-- inside hotter, outside cooler
-- inside cooler, outside hotter
-- inside more humid, outside drier
-- windy cold outside with warm inside
-- neutral conditions near the target
-- multi-room evaluation with rooms treated independently
-- configured window contacts suppress only advice already satisfied; multiple
-  contacts aggregate deterministically
-- quiet hours and cooldown gate notification delivery without changing the core recommendation
-- safety notifications bypass stability and cooldown, respect quiet hours by default, and optionally bypass quiet hours when configured
-- identical safety notifications remain deduplicated even when the safety quiet-hours bypass is enabled
-- Home Assistant state events trigger one eligible notification, suppress
-  duplicates, and use the configured notify service target
-- persisted state is reloaded after restart
-- debug attributes expose summary and per-room details
-- every configuration save completes only after the entry reload and entity states
-  expose the new settings; no previous sensor value may remain visible
-- verify the same behavior for Options Flow settings and direct switch, number,
-  and time entity controls; ordinary source-sensor events use coordinator refresh
-
 ## Local Workflow
 
-Run the complete local/CI-equivalent suite through Docker Desktop or Docker
-Engine:
+One command runs everything, needs no manual step and no credentials, and runs
+the layers concurrently. It needs Docker Desktop or Docker Engine:
 
 ```powershell
 python scripts/run_tests.py
@@ -87,112 +67,106 @@ python scripts/run_tests.py
 python3 scripts/run_tests.py
 ```
 
-It uses the Python, Home Assistant and test dependency versions pinned in
-`requirements-test.txt`; no project Python packages are installed on the host.
-The checkout is mounted read-only, the container is removed after every run,
-and per-layer JUnit, XML/HTML coverage, and timing reports are saved under
-`.test-artifacts/`. Select a layer or pass pytest flags after `--`:
+What it does, unattended:
+
+1. builds the pinned test image (cached after the first run);
+2. starts, at the same time, one container running the unit, integration,
+   system and translation layers in a single shared pytest-xdist pool sized to
+   the CPUs, and the UI layer;
+3. for the UI layer, pulls the pinned Home Assistant image, installs the
+   **release package** (not the source tree) into a throw-away profile per
+   language, onboards each instance over HTTP, and drives Chromium through
+   Playwright. The owner account and tokens live only in memory;
+4. merges coverage, prints one table (tests, failures, skips per layer) with
+   the tail of the log of any failing job, and always removes containers,
+   networks and profiles.
+
+Options:
+
+```powershell
+python scripts/run_tests.py --fast                      # no coverage: quickest feedback
+python scripts/run_tests.py --skip-ui                   # everything except the browser layer
+python scripts/run_tests.py --layer unit                # one layer
+python scripts/run_tests.py --layer integration -- -k config_flow
+$env:VENTWISE_UI_LANGUAGES = "it,en"                    # UI layer for some languages only
+python scripts/run_ui_tests.py                          # UI layer on its own
+```
+
+The checkout is mounted read-only. Reports are written under `.test-artifacts/`:
+`junit-*.xml`, `coverage.xml`, `htmlcov/`, `timing.json` and one `logs/<job>.log`
+per job; start there when a layer fails. A failing job never stops the others
+and the command exits non-zero. Coverage is a diagnostic report, not a
+percentage gate.
+
+Reference timings on a 4-CPU machine, warm caches: about 25 s for everything
+except the UI layer with `--fast`, about 50 s with coverage, and about 2 minutes
+for the complete run including the UI layer (Home Assistant boot is about
+35 s of that, in parallel for all seven languages). The first run also builds
+the images once (about 2 minutes).
 
 Tests that cannot run reliably on Windows must be executed through this Docker
 workflow. In particular, Home Assistant integration/system tests and checks
 that depend on the pinned CI environment must not be validated only with the
 host Python interpreter.
 
-```powershell
-python scripts/run_tests.py --layer unit
-python scripts/run_tests.py --layer integration -- -k config_flow
-```
+CI runs the same runner (`--skip-ui`) for the unit, integration, system and
+translation layers and publishes `timing.json`. The UI layer is a separate CI
+job; see `docs/development.md` for when it runs. Hassfest, HACS and package
+validation remain separate CI-only gates and run in parallel with the tests.
+Home Assistant tests create states in memory and require no physical sensors;
+the UI layer uses only template entities.
 
-CI invokes the same command for unit, integration and system tests. The
-complete run executes the layers sequentially in that order, writes one JUnit
-file per layer, and records per-layer plus total duration in `timing.json`. The
-first failing layer determines the non-zero test exit status, while later
-layers still run to preserve actionable diagnostics. Coverage is published as
-a diagnostic report, not a percentage gate. Hassfest, HACS and package
-validation remain separate CI-only gates. Home Assistant tests create states
-in memory and require no physical sensors or an installed Home Assistant
-profile.
+### Visual review of the UI
 
-## Local Home Assistant Sandbox
-
-For complete startup, dashboard, update, reset, and troubleshooting
-instructions, see [Docker Test Lab](docker-test-lab.md).
-
-Use the local Docker Lab to test the integration manually without physical
-hardware. It is completely isolated from any existing Home Assistant instance.
+The UI tests compare text; they cannot see a clipped label, an overlapped
+button or an English word inside another language. For that,
 
 ```powershell
-python scripts/ha-local-docker-test.py
+python scripts/run_ui_tests.py review
 ```
 
-Every `up` or `restart` builds `ventwise-lab.zip` from the current checkout,
-installs that package into the Lab profile, and starts Home Assistant. The
-profile is persistent; reset it explicitly when a clean onboarding state is
-needed:
+starts the same throw-away Home Assistant per language, walks every setup and
+options screen, and writes `.test-artifacts/ui-review/<language>/<screen>.png`
+plus the visible text (`.txt`) of each screen. `ui-review/sheets/<screen>.png`
+puts one screen in all languages side by side; `INDEX.md` lists them. It takes
+about two minutes, is not a pass/fail test and is not part of
+`run_tests.py` or CI. A reviewer (a person, or Claude reading the sheets)
+looks for clipped or overflowing text, untranslated or raw identifiers, covered
+controls and mis-rendered scripts, and reports findings. Run it after
+significant changes to flows, menus, translations or entity names.
 
-```powershell
-python scripts/ha-local-docker-test.py restart
-python scripts/ha-local-docker-test.py reset
-```
+### Writing translation and UI tests
 
-The script keeps all runtime data and the generated ZIP outside the repository
-under `%LOCALAPPDATA%\VentWise-HA-Test`. It does not bind-mount integration
-sources, use HACS, or inspect another HA profile.
+- The language list lives in `scripts/check_localization.py`
+  (`REQUIRED_LOCALES`); the UI runner and its tests derive from it.
+- `tests/translations/flow_walker.py` drives the real flow managers and records
+  every screen; extend it, rather than a hand-written list, when a flow gains a
+  step or branch. Errors and abort reasons the code can raise are discovered
+  statically from the flow sources. The same walk fails on dead catalog keys:
+  every step and menu entry in a locale file must be reachable through a flow.
+- User-facing words never live in flow code. Selectors with fixed options need a
+  `translation_key` (and `selector.<key>.options` labels), and
+  `description_placeholders` carry only language-neutral values such as unit
+  symbols; the sentence around them belongs to the catalog.
+  `scripts/check_localization.py` flags literal placeholder values and fixed-option
+  selectors without a `translation_key`.
+- `tests/ui/dialog.py` reads the open flow dialog across shadow roots. Assert
+  against the catalog, never a hard-coded string, so a new language or wording
+  needs no UI-test change. A menu must list only the options the flow offers at
+  that point.
+- Typing into Home Assistant's entity picker before its search box has focus
+  triggers global shortcuts; use `pick_entity`.
 
-The Lab verifies that the installed package version equals the generated ZIP
-version before it reports success. A mismatch stops the command before manual
-testing can use stale code.
+## Manual testing
 
-VentWise entity IDs in the Lab are deterministic English technical IDs (for
-example `sensor.camera_test_recommendation`), independent of the Home Assistant
-UI language. Entity labels and supported sensor state labels are resolved from
-Home Assistant's native translation catalog, so the frontend can reflect a
-language change without changing the technical entity IDs. Automations and
-dashboards therefore remain stable when users change language.
-
-The sandbox automatically provisions adjustable test fixtures:
-
-- `input_number.ventwise_test_bedroom_temperature` and `_humidity`
-- bedroom and living-room CO₂ helpers
-- `input_number.ventwise_test_living_room_temperature` and `_humidity`
-- `input_number.ventwise_test_outdoor_temperature`, `_humidity`, and `_wind_speed`
-- `input_select.ventwise_test_weather_condition` (`sunny`, `rainy`, or `thunderstorm`)
-- `weather.ventwise_test_weather`, which reads the outdoor helpers
-- one living-room and two bedroom window contacts, represented by adjustable
-  `input_boolean` helpers and derived `binary_sensor` entities
-
-VentWise is configured automatically on the first Lab startup with a two-room
-test entry. Change the helpers from the **VentWise Test Lab** sidebar dashboard
-to create repeatable open, close, humidity, CO₂, wind, and multiple-window
-scenarios. The dashboard displays the resulting recommendation, score, reason,
-active flag, and aggregate window state for each room.
-
-The Lab also provisions a **VentWise Units Lab** entry and sidebar dashboard.
-Its adjustable helpers use Kelvin for temperature, ratio for humidity, and
-km/h for wind speed. The corresponding VentWise entities must continue to use
-the converted canonical values (Â°C, %, and m/s).
-
-For immediate use, the first dashboard control is **Ricevi consiglio ora**: it
-waits for pending Home Assistant state updates, refreshes the evaluation, and
-creates a persistent notification with the current result. The same screen
-offers quick window toggles, integration, notification, automatic-comfort and
-quiet-hours controls, and the quiet-hours time range.
-
-For the window-contact regression scenario, keep all contacts closed, make a
-room warmer than the outdoor data and press **Ricevi consiglio ora**. Then open
-one bedroom contact and press it again: the room must not be advised to open a
-window that is already open. Repeat with the other bedroom contact to verify
-the multi-contact aggregate.
-
-`tests/system/test_user_journey.py` covers the automated path from the submitted setup
-data through room sensor readings, scoring, and the Italian explanation shown to
-the user. It runs in the Home Assistant CI job.
+The [Docker Test Lab](docker-test-lab.md) is an isolated local Home Assistant for
+manual and visual checks without hardware. It complements, and never replaces,
+the automated layers above.
 
 ## Expectations
 
-- keep the reusable core fully testable without Home Assistant
-- add a focused regression test for every new scoring rule
-- prefer parametrized tests for scenario matrices
-- keep runtime helper tests small and deterministic
-- use `docs/project-rules.md` as the pre-merge checklist for quality gates and
-  product rules
+- keep the core testable without Home Assistant, with time passed as an argument
+- add a focused regression test for every behaviour change and bug fix
+- prefer parametrized tests and event scripts for scenario matrices
+- keep tests isolated, deterministic and independent of wall-clock time
+- `docs/project-rules.md` holds the pre-merge checklist

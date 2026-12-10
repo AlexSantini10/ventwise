@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -13,6 +14,7 @@ pytest.importorskip("pytest_homeassistant_custom_component")
 
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
+from homeassistant.core import SupportsResponse
 
 from custom_components.ventwise.const import (
     CONF_AUTO_COMFORT_TEMPERATURE,
@@ -38,17 +40,48 @@ from custom_components.ventwise.const import (
     CONF_WIND_SPEED_OVERRIDE,
     DOMAIN,
 )
-from ventwise_core import RecommendationAction
+from ventwise_core import Action
 
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
 
 def _seed_states(hass: HomeAssistant) -> None:
+    forecast_at = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
     hass.states.async_set(
         "weather.ventwise_test_weather",
         "sunny",
-        {"temperature": 20.0, "humidity": 45.0, "wind_speed": 1.0},
+        {
+            "temperature": 20.0,
+            "humidity": 45.0,
+            "wind_speed": 1.0,
+            "forecast": [{
+                "datetime": forecast_at,
+                "condition": "sunny",
+                "temperature": 20.0,
+                "humidity": 45.0,
+                "wind_speed": 1.0,
+                "wind_gust_speed": 2.0,
+                "precipitation_probability": 0.0,
+            }],
+        },
+    )
+
+    async def _get_forecasts(_call) -> dict[str, object]:
+        now = datetime.now(timezone.utc)
+        return {"weather.ventwise_test_weather": {"forecast": [{
+            "datetime": (now + timedelta(minutes=30)).isoformat(),
+            "condition": "sunny",
+            "temperature": 20.0,
+            "humidity": 45.0,
+            "wind_speed": 1.0,
+            "wind_gust_speed": 2.0,
+            "precipitation_probability": 0.0,
+        }]}}
+
+    hass.services.async_register(
+        "weather", "get_forecasts", _get_forecasts,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     hass.states.async_set("sensor.ventwise_test_temperature", "27")
     hass.states.async_set("sensor.ventwise_test_humidity", "50")
@@ -116,7 +149,7 @@ async def test_onboarding_sensor_update_and_reload_journey(hass: HomeAssistant) 
 
     recommendation = hass.states.get("sensor.camera_test_recommendation")
     assert recommendation is not None
-    assert recommendation.state == RecommendationAction.OPEN.value
+    assert recommendation.state == Action.OPEN.value
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get("sensor.camera_test_recommendation") is not None

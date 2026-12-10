@@ -125,3 +125,35 @@ def test_inline_ui_scanner_allows_translation_keys_and_flags_literal_labels(tmp_
     issues = localization.scan_inline_ui_text((flow,))
 
     assert any(issue.category == "inline_ui_text" for issue in issues)
+
+
+def test_inline_ui_scanner_flags_literal_placeholder_values(tmp_path: Path) -> None:
+    flow = tmp_path / "flow.py"
+    flow.write_text(
+        "return self.async_show_form(step_id='user', "
+        "description_placeholders={'summary': 'temperature: 20', 'count': str(n)})\n",
+        encoding="utf-8",
+    )
+
+    issues = localization.scan_inline_ui_text((flow,))
+
+    assert [issue.detail for issue in issues] == ["temperature: 20"]
+
+
+def test_inline_ui_scanner_requires_translation_key_for_fixed_option_selectors(
+    tmp_path: Path,
+) -> None:
+    flow = tmp_path / "flow.py"
+    flow.write_text(
+        "bad = SelectSelectorConfig(options=['essential', 'diagnostic'])\n"
+        "good = SelectSelectorConfig(options=['a', 'b'], translation_key='level')\n"
+        "dynamic = SelectSelectorConfig(options=list(UNITS))\n",
+        encoding="utf-8",
+    )
+
+    issues = localization.scan_inline_ui_text((flow,))
+
+    assert [(issue.category, issue.key) for issue in issues] == [
+        ("selector_translation_key", "flow.py:1")
+    ]
+

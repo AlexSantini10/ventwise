@@ -12,9 +12,9 @@ from .application.coordinator import VentWiseCoordinator
 from .application.runtime.integration_runtime import RoomConfig
 from .entities.base import VentWiseEntity, VentWiseRoomEntity
 try:
-    from .ventwise_core import RecommendationAction
+    from .ventwise_core import Action
 except ImportError:  # Local source-tree development uses the standalone package.
-    from ventwise_core import RecommendationAction
+    from ventwise_core import Action
 
 _DEBUG_BUTTON_SUFFIXES = ("_debug_open_notification", "_debug_close_notification")
 
@@ -78,7 +78,7 @@ class _VentWiseDebugNotificationButton(VentWiseRoomEntity, ButtonEntity):
         self,
         coordinator: VentWiseCoordinator,
         room: RoomConfig,
-        action: RecommendationAction,
+        action: Action,
         entity_suffix: str,
         name_key: str,
         icon: str,
@@ -100,7 +100,7 @@ class VentWiseDebugOpenNotificationButton(_VentWiseDebugNotificationButton):
         super().__init__(
             coordinator,
             room,
-            RecommendationAction.OPEN,
+            Action.OPEN,
             "debug_open_notification",
             "debug_open_notification",
             "mdi:window-open-variant",
@@ -114,7 +114,7 @@ class VentWiseDebugCloseNotificationButton(_VentWiseDebugNotificationButton):
         super().__init__(
             coordinator,
             room,
-            RecommendationAction.CLOSE,
+            Action.CLOSE,
             "debug_close_notification",
             "debug_close_notification",
             "mdi:window-closed-variant",

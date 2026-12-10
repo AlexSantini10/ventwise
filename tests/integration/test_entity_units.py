@@ -19,6 +19,7 @@ from custom_components.ventwise.number import (
     ComfortTemperatureNumber,
     RoomTargetTemperatureOverrideNumber,
 )
+from custom_components.ventwise.application.runtime.snapshot import OutdoorValues, RoomValues, RuntimeSnapshot
 from custom_components.ventwise.sensor import (
     IndoorOutdoorHumidityDifferenceSensor,
     MoistureExchangeDirectionSensor,
@@ -64,24 +65,11 @@ def _room() -> SimpleNamespace:
 
 def _coordinator_with_psychrometric_data() -> tuple[SimpleNamespace, SimpleNamespace]:
     room = _room()
-    outdoor = SimpleNamespace(
-        temperature_c=SimpleNamespace(value=20.0),
-        humidity_percent=SimpleNamespace(value=50.0),
-        pressure_hpa=SimpleNamespace(value=1013.25),
-    )
-    indoor = SimpleNamespace(
-        room_id="Camera",
-        temperature_c=SimpleNamespace(value=24.0),
-        humidity_percent=SimpleNamespace(value=60.0),
-    )
+    outdoor = OutdoorValues(temperature_c=20.0, humidity_percent=50.0, pressure_hpa=1013.25)
+    indoor = RoomValues(temperature_c=24.0, humidity_percent=60.0)
     coordinator = _coordinator()
     coordinator.config.rooms = [room]
-    coordinator.data = SimpleNamespace(
-        core_snapshot=SimpleNamespace(outdoor=outdoor, rooms=[indoor]),
-        outdoor_temperature_c=20.0,
-        outdoor_humidity_percent=50.0,
-        outdoor_pressure_hpa=1013.25,
-    )
+    coordinator.data = RuntimeSnapshot(decision=None, outdoor=outdoor, rooms={"Camera": indoor})
     return coordinator, room
 
 
@@ -221,3 +209,35 @@ def test_disabling_debug_mode_removes_only_debug_button_registry_entries(
     _remove_debug_button_registry_entries(SimpleNamespace(), "entry-1")
 
     assert removed == ["button.camera_open", "button.camera_close"]
+
+
+def test_air_section_sensors_report_the_room_air_advice_and_have_stable_ids() -> None:
+    from datetime import datetime, timezone
+
+    from custom_components.ventwise.sensor import RoomAirReasonSensor, RoomAirRecommendationSensor
+    from ventwise_core import Action, Advice, HomeDecision, OpeningStatus, RoomDecision, RoomMetrics, Urgency
+
+    coordinator = _coordinator()
+    room = _room()
+    room.enabled = True
+    coordinator.config.rooms = [room]
+    now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    advice = Advice(Action.VENTILATE, "humidity_surge", Urgency.COMFORT, 0.7, now)
+    room_decision = RoomDecision(
+        "Camera", OpeningStatus(), None, Advice(), Advice(), RoomMetrics(), air=advice
+    )
+    coordinator.data = RuntimeSnapshot(
+        decision=HomeDecision(now, {"Camera": room_decision}, None, "safe", None, None, (), "Camera")
+    )
+
+    recommendation = RoomAirRecommendationSensor(coordinator, room)
+    reason = RoomAirReasonSensor(coordinator, room)
+    reason.hass = coordinator.hass
+
+    assert recommendation.unique_id == "entry-1_Camera_air_recommendation"
+    assert reason.unique_id == "entry-1_Camera_air_reason"
+    assert recommendation.native_value == "ventilate"
+    assert recommendation.extra_state_attributes == {
+        "reason": "humidity_surge", "score": 0.7, "since": now.isoformat(),
+    }
+    assert "Humidity rose quickly" in reason.native_value
