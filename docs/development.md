@@ -138,6 +138,11 @@ that owns the behavior.
 
 - The integration release version is driven by `custom_components/ventwise/manifest.json`.
 - To create a new release, update the manifest version and let the release workflow publish from that value.
+- To add release notes, create `docs/release-notes/v<manifest version>.md`
+  (for example `v0.20.0.md`). The release workflow prepends it to the
+  auto-generated list of merged pull requests; without the file only the
+  generated list is published. Put a "Breaking release" callout at the top
+  when users must reinstall or change their setup.
 - the core package should remain versioned through `pyproject.toml`
 - HACS publication continues to use the integration manifest version
   - experimental builds use prerelease tags derived from the manifest version and a zero-padded numeric `b` suffix

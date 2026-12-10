@@ -24,4 +24,4 @@
 5. [Docker Test Lab](docker-test-lab.md) — manual testing without hardware.
 6. [HACS packaging](hacs-packaging.md) — releases, discovery, packaging.
 7. [Brand assets](brand-assets.md) — artwork and runtime icons.
-8. [Release notes](release-notes-v0.20.0.md) — latest release; older notes are on the GitHub releases page.
+8. [Release notes](release-notes/) — one file per release, `v<manifest version>.md`; older notes are on the GitHub releases page.

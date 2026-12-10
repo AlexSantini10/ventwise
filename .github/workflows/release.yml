@@ -123,4 +123,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          gh release create "${{ steps.version.outputs.tag }}" dist/ventwise.zip --target "${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}" --title "VentWise v${{ steps.version.outputs.version }}" --generate-notes --latest
+          # Hand-written notes (docs/release-notes/v<version>.md) are prepended
+          # to the auto-generated list of merged pull requests when present.
+          notes_args=(--generate-notes)
+          notes_file="docs/release-notes/${{ steps.version.outputs.tag }}.md"
+          if [ -f "$notes_file" ]; then
+            notes_args+=(--notes-file "$notes_file")
+          else
+            echo "No hand-written notes at $notes_file; using generated notes only."
+          fi
+          gh release create "${{ steps.version.outputs.tag }}" dist/ventwise.zip --target "${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}" --title "VentWise v${{ steps.version.outputs.version }}" "${notes_args[@]}" --latest
