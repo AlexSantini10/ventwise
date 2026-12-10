@@ -59,29 +59,28 @@ def test_migration_preserves_settings_and_notification_devices() -> None:
     )
 
     assert asyncio.run(async_migrate_entry(hass, entry)) is True
-    assert entry.version == 7
+    assert entry.version == 8
     assert entry.data == {
         "target_temperature_c": 21.0,
         CONF_NOTIFICATION_DEVICE_ID: ["device-alice", "device-bob"],
     }
     assert entry.options["target_temperature_c"] == 22.0
-    assert entry.options[CONF_RUNTIME_STATE] == {
-        CONF_RUNTIME_LAST_ACTION_SIGNATURE: ["open", "Bedroom"],
-        CONF_RUNTIME_LAST_NOTIFICATION_AT: "2026-09-05T10:15:00+00:00",
-    }
+    # Runtime memory now lives in a Store; the disposable legacy markers are dropped.
+    assert CONF_RUNTIME_STATE not in entry.options
+    assert CONF_RUNTIME_LAST_NOTIFICATION_AT not in entry.options
     assert entry.options[CONF_SAFETY_BYPASS_QUIET_HOURS] is False
 
 
 def test_migration_rejects_a_future_entry_version(caplog: pytest.LogCaptureFixture) -> None:
     hass = SimpleNamespace(config_entries=_FakeConfigEntries())
-    entry = _entry(version=8, data={}, options={})
+    entry = _entry(version=9, data={}, options={})
 
     assert asyncio.run(async_migrate_entry(hass, entry)) is False
     assert hass.config_entries.updates == []
     assert "unsupported future version" in caplog.text
 
 
-def test_migration_keeps_current_runtime_state_and_unknown_option_data() -> None:
+def test_migration_drops_stale_runtime_state_but_keeps_unknown_option_data() -> None:
     """Version-two entries remain usable even when optional legacy data is sparse."""
 
     hass = SimpleNamespace(config_entries=_FakeConfigEntries())
@@ -92,9 +91,9 @@ def test_migration_keeps_current_runtime_state_and_unknown_option_data() -> None
     )
 
     assert asyncio.run(async_migrate_entry(hass, entry)) is True
-    assert entry.version == 7
+    assert entry.version == 8
     assert entry.data == {"legacy_data": "kept"}
-    assert entry.options[CONF_RUNTIME_STATE] == {"future_marker": "kept"}
+    assert CONF_RUNTIME_STATE not in entry.options
     assert entry.options["future_option"] is True
     assert entry.options[CONF_SAFETY_BYPASS_QUIET_HOURS] is False
 
@@ -155,7 +154,7 @@ def test_migration_removes_legacy_room_automations_and_warns(
     with caplog.at_level("WARNING"):
         assert asyncio.run(async_migrate_entry(hass, entry)) is True
 
-    assert entry.version == 7
+    assert entry.version == 8
     assert entry.options[CONF_ROOMS] == [
         {
             CONF_ROOM_NAME: "Bedroom",
@@ -189,8 +188,22 @@ def test_migration_converts_macro_rooms_without_changing_room_ids() -> None:
     assert asyncio.run(async_migrate_entry(hass, entry)) is True
 
     room = entry.options[CONF_ROOMS][0]
-    assert entry.version == 7
+    assert entry.version == 8
     assert room["kind"] == "room"
     assert room["room_id"] == "upstairs"
     assert room["co2_entity_id"] == "sensor.upstairs_co2"
     assert room["future_room_setting"] == {"enabled": True}
+
+
+def test_migration_from_the_previous_version_only_removes_runtime_state() -> None:
+    hass = SimpleNamespace(config_entries=_FakeConfigEntries())
+    entry = _entry(
+        version=7,
+        data={},
+        options={CONF_RUNTIME_STATE: {"room_action_guards": {"r1": {}}}, "target_temperature_c": 21.5},
+    )
+
+    assert asyncio.run(async_migrate_entry(hass, entry)) is True
+    assert entry.version == 8
+    assert entry.options["target_temperature_c"] == 21.5
+    assert CONF_RUNTIME_STATE not in entry.options

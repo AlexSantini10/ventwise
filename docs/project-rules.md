@@ -1,195 +1,81 @@
-# Project Rules
+# Project rules
 
-This document collects the working rules and product decisions that should stay
-stable over time. It is derived from the project docs, the issue backlog, and
-the implementation decisions agreed during development.
+Product and UX rules that stay stable across releases. Engineering policy is in
+`CLAUDE.md` and [CONTRIBUTING](../CONTRIBUTING.md); how the engine decides is in
+the [decision model](decision-model.md).
 
-## Core Principles
+## Product
 
-- Keep the Home Assistant UI as the primary configuration path.
-- Avoid manual YAML for normal setup and day-to-day changes.
-- Keep the reusable scoring core independent from Home Assistant APIs.
-- Keep the repository backlog in GitHub issues, not duplicated as TODO lists in
-  the repo.
-- Keep the UX understandable for non-technical users.
+- VentWise is advisory. It never actuates windows or devices; it observes,
+  decides and notifies. Automation is the user's own Home Assistant automation
+  on VentWise entities.
+- Window state comes only from observed contacts, never from VentWise's own
+  advice.
+- Summer and winter must both work; the logic is bidirectional.
+- Advice is based on perceived temperature (humidity-aware), not raw
+  temperature, and only when the net benefit is meaningful. Otherwise `none`.
+- Safety is a veto, not a score, and is never delayed by comfort logic,
+  hysteresis or notification timing.
+- Missing, stale or implausible data is reported and never invented.
+- Anti-spam is central: advice is stabilised per room and notifications are
+  deduplicated, stabilised and rate-limited. Cooldown, quiet hours and the
+  stability window affect delivery only; the recommendation entities keep
+  showing the engine's decision.
+- The master enable disables the whole integration; the notification enable
+  disables delivery only.
 
-## User-Facing UI Rules
+## User interface
 
-- Every user-facing field must have a clear human-readable label.
-- Every user-facing field must have a short explanation when the meaning is not
-  obvious.
-- Every user-facing string must be translated.
-- Keep `en.json` complete and treat it as the fallback source of truth for all
-  locales.
-- If a locale file or a specific key is missing, Home Assistant must fall back
-  to English automatically.
-- When a UI element is added, it must be added once, with one clear source of
-  truth.
-- Do not keep legacy UI residues after replacing a setting or flow.
-- Prefer one obvious control for each setting.
-- The only allowed exception is a global setting that may also accept a room
-  override.
-- If a setting is optional, keep it optional.
-- If a setting can be provided by the integration itself, do not force the user
-  to create helpers manually.
-- Helper entities created by the integration should be exposed in a simple and
-  understandable way.
+- The Home Assistant UI is the only configuration path; normal use needs no YAML.
+- Every user-facing field has a clear label and, when not obvious, a short
+  description. Every user-facing string is translated; `en.json` is complete and
+  the fallback for all locales.
+- One obvious control per setting, with one source of truth. The only allowed
+  duplicate is a global setting that a room may override. Remove legacy UI
+  residue when a setting or flow is replaced.
+- Optional stays optional. Do not force the user to create helpers the
+  integration can provide itself.
+- Setup is short: collect the minimum to work. Later settings are grouped by
+  purpose, not by internal detail. A room can be added during setup but is not
+  required.
+- Supported forecast sources are explicit. Unsupported sources are requested
+  through GitHub issues.
+- Outdoor overrides are unlocked by a checkbox, and only then ask for the entity.
 
-## Setup Flow Rules
+## Entities
 
-- The setup flow should stay short, readable, and approachable.
-- Initial setup should collect only the minimum needed to make VentWise work.
-- Post-setup settings should be grouped by purpose, not by internal technical
-  details.
-- Rooms should be configurable independently from the UI.
-- A room can be added during the initial setup, but it must not be required.
-- Supported forecast sources should be explicit in the UI.
-- Unsupported forecast sources should be requested through GitHub issues.
+- One global device for shared controls and sensors; one device per room for
+  room-specific entities.
+- Names are descriptive and non-technical; entity IDs are technical, English and
+  independent of the interface language.
+- Expose what helps the user act; avoid noise. Diagnostic category only for
+  core/debug values.
 
-## Entity Exposure Rules
+## Data flow
 
-- Expose one global VentWise device for shared controls and global sensors.
-- Expose one device per room for room-specific entities.
-- Keep entity names descriptive and non-technical.
-- Expose useful controls and sensors, but avoid exposing noise that does not
-  help the user act.
-- Global controls remain global by default.
-- Room overrides are allowed only where they add real value.
+- Event-driven by default. State changes are processed immediately and in order.
+- Time-based work exists only for deadlines the engine reports (evidence expiry,
+  settle window, airing end, stabilizer) and a 60 s heartbeat as a safety net.
+- No fixed polling loops for internal state propagation.
+- Slow work (forecast, notifications, storage) never blocks state updates.
 
-## Data Flow Rules
+## Maintenance
 
-- Prefer event-driven updates whenever possible.
-- Entity state changes should refresh the integration immediately.
-- Avoid periodic polling unless a small time-based refresh is required.
-- Time-based refreshes are allowed for gates such as stability windows,
-  cooldowns, and quiet hours.
-- Do not introduce fixed polling loops for internal state propagation when an
-  entity change or config change can trigger a refresh instead.
+- Keep tests aligned with the current runtime API; every behaviour change and
+  bug fix has a regression test in the narrowest layer that proves it.
+- Remove obsolete constants, flow steps, translations and documents when the
+  product model changes. Documentation describes the code as it is.
+- A new UI setting ships with translations and documentation.
+- The backlog lives in GitHub issues, not in the repository.
+- Release version is driven by `custom_components/ventwise/manifest.json`.
+  Stable releases come from `main`; experimental prereleases from the `test`
+  branch family.
 
-## Recommendation Rules
+## Before merging
 
-- Base the recommendation on perceived temperature, not raw temperature alone.
-- Perceived temperature must consider humidity.
-- Open/close recommendations should be produced only when they create a
-  meaningful advantage.
-- If the gain is too small, return `none`.
-- The recommendation score and the recommendation action are different things.
-- The score expresses strength or confidence.
-- The action expresses what the user should do.
-- Notification cooldown must affect notifications only.
-- Recommendation logic must keep working even when notifications are in
-  cooldown.
-- A master enable must disable the whole integration.
-- A notification enable must control notifications only.
-- Quiet hours must suppress notifications only; recommendation entities must
-  continue to expose the core decision.
-
-## Comfort Rules
-
-- Comfort temperature is the global baseline comfort target.
-- Rooms may override the comfort target if that is useful.
-- Comfort humidity can also be configured.
-- The stability window should be configured in the initial setup.
-- If the user is unsure about the stability window, the default should be kept.
-- Outdoor data can come either from the forecast or from manual numeric
-  overrides.
-- Outdoor manual overrides should be enabled with checkboxes and only then ask
-  for the corresponding numeric entity.
-
-## Room Rules
-
-- A room must expose its own indoor sensors and room-specific recommendation
-  data.
-- Room-level temperature and humidity sensors should be exposed when available.
-- Room-specific comfort overrides are allowed for temperature and humidity.
-- Do not keep room automation patterns that are no longer part of the product
-  model.
-
-## Release Rules
-
-- The integration release version is driven by `custom_components/ventwise/manifest.json`.
-- To create a new release, update the manifest version and let the release
-  workflow publish from that value.
-- Stable releases are published from `main`.
-- Experimental prereleases are published from the `test` branch family.
-- Repositories should stay clean and reproducible for releases.
-
-## Maintenance Rules
-
-- Keep tests aligned with the current runtime API.
-- Remove obsolete constants, flow steps, and translations when the product
-  model changes.
-- If a new UI setting is added, add translations and documentation at the same
-  time.
-- If a new scoring rule is added, add a focused regression test.
-- If a new product decision is made in chat or an issue, record it here once it
-  becomes a stable rule.
-
-## Operational Checklist
-
-Use this checklist before merging any change:
-
-- [ ] The change is tracked by a GitHub issue, or it is a direct follow-up to
-      an existing issue.
-- [ ] The user-facing wording is human-readable.
-- [ ] Every new UI field has a short description if needed.
-- [ ] Every new UI string has translations.
-- [ ] `en.json` stays complete and all locale files fall back to English.
-- [ ] No old UI residue remains in the flow or entity labels.
-- [ ] There is one clear source of truth for every setting.
-- [ ] The UI stays consistent with the product model.
-- [ ] Optional fields stay optional.
-- [ ] Global settings and room overrides are the only intentional duplicate
-      control path.
-- [ ] The setup flow remains short and understandable.
-- [ ] The flow only asks for entities or helpers when they are actually needed.
-- [ ] Outdoor manual overrides use checkboxes to unlock the numeric selectors.
-- [ ] Room settings remain separate from global settings.
-- [ ] Entity names are descriptive for non-technical users.
-- [ ] Global and room entities are exposed in the expected device structure.
-- [ ] The data flow is event-driven wherever possible.
-- [ ] Only stability, cooldown, and quiet-hours checks may rely on time-based
-      refreshes.
-- [ ] Recommendations are based on perceived temperature, not raw temperature
-      alone.
-- [ ] Humidity is considered in the recommendation model.
-- [ ] The recommendation only returns `open` or `close` when the gain is
-      meaningful.
-- [ ] If the gain is small, the result is `none`.
-- [ ] Notification cooldown affects notifications only.
-- [ ] Master enable disables the whole integration.
-- [ ] Notification enable only controls notification delivery.
-- [ ] Quiet hours block notification delivery, not the entire scoring engine.
-- [ ] Every new scoring rule has a regression test.
-- [ ] Every bug fix that changes behavior has a regression test.
-- [ ] Every config-flow or options-flow change includes valid, invalid, and
-      persistence regression coverage in the appropriate test layer.
-- [ ] The canonical `python scripts/run_tests.py` workflow passes for code
-      changes; use a focused layer only for interim feedback.
-- [ ] Tests still reflect the current runtime API.
-- [ ] The repo tree stays clean after the change.
-- [ ] Release-related changes update the manifest-driven versioning flow.
-
-## PR / Merge Checklist
-
-Before opening or merging a PR:
-
-- [ ] `git status` is clean except for the intended change.
-- [ ] The relevant unit tests pass locally.
-- [ ] The relevant integration or runtime tests pass locally when available.
-- [ ] `py_compile` or equivalent syntax checks pass for touched Python files.
-- [ ] The docs that describe the changed behavior are updated.
-- [ ] The issue list is updated if the change closes or splits work.
-- [ ] Any obsolete branch, step, constant, or translation has been removed.
-- [ ] The commit message is Conventional Commits style.
-- [ ] The change has been reviewed for readable UI text and translations.
-- [ ] The change has been reviewed for event-driven behavior and storage
-      consistency.
-
-## Related Sources
-
-- `docs/ARCHITECTURE.md`
-- `docs/home-assistant-integration.md`
-- `docs/scoring-model.md`
-- `docs/development.md`
-- GitHub issues `#16`, `#22`, `#23`, `#49`, `#50`, `#51`, `#52`, `#53`, `#54`, `#61`, `#62`, `#63`
+- [ ] Change is tracked by a GitHub issue or is a direct follow-up.
+- [ ] `python scripts/run_tests.py` passes (unit, integration, system).
+- [ ] `python scripts/check_localization.py --strict` passes for UI changes.
+- [ ] Docs that describe the changed behaviour are updated.
+- [ ] No obsolete branch, constant, step or translation remains.
+- [ ] Commit messages follow Conventional Commits.

@@ -12,11 +12,9 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 try:
-    from ...ventwise_core import RecommendationSummary
-    from ...ventwise_core.domain.decision_contracts import RoomRecommendation
+    from ...ventwise_core import Action, Advice, RoomDecision
 except ImportError:  # Local source-tree development uses the standalone package.
-    from ventwise_core import RecommendationSummary
-    from ventwise_core.domain.decision_contracts import RoomRecommendation
+    from ventwise_core import Action, Advice, RoomDecision
 from ...const import LAB_NOTIFICATION_ENTITY_ID
 
 _LOGGER = logging.getLogger(__name__)
@@ -25,6 +23,11 @@ _PERSISTENT_ON_DEMAND_RECOMMENDATION_ID = "ventwise_on_demand_recommendation"
 _PERSISTENT_DELIVERY_FAILURE_ID = "ventwise_notification_delivery_failure"
 _PERSISTENT_DIAGNOSTIC_ID = "ventwise_diagnostic"
 _LANGUAGE_PREFIXES: tuple[str, ...] = ("en", "it", "es", "fr", "de", "ru", "zh-hans")
+_AIR_REASON_TEXTS = {
+    "co2_ventilation": "air_co2",
+    "humidity_high": "air_humidity_high",
+    "humidity_surge": "air_humidity_surge",
+}
 _NOTIFICATION_CATALOG_DIR = Path(__file__).parents[2] / "translations" / "notifications"
 _NOTIFICATION_CATALOG: dict[str, dict[str, str]] = {
     path.stem.lower(): json.loads(path.read_text(encoding="utf-8"))
@@ -104,64 +107,101 @@ def notification_entity_ids_for_device_ids(
     return tuple(entity_ids)
 
 
-def build_notification_payload(
-    summary: RecommendationSummary,
-    *,
-    language: str | None = None,
-) -> tuple[str, str]:
-    """Build a readable notification title and body."""
-
-    recommendation = _best_room_recommendation(summary)
-    if recommendation is not None:
-        return build_room_notification_payload(recommendation, language=language)
-    else:
-        room_name = summary.best_room or "VentWise"
-        title = _notification_action_title(summary.action.value, language)
-        body = f"VentWise · {room_name}"
-    return title, body
 
 
-def build_on_demand_notification_payload(
-    summary: RecommendationSummary,
-    *,
-    language: str | None = None,
-) -> tuple[str, str]:
-    """Build a clearly informational recommendation requested by a user."""
 
-    title = _notification_texts(language)["on_demand_title"]
-    if summary.action.value == "none":
-        return title, build_recommendation_status(
-            blocked_by=getattr(summary, "blocked_by", None),
-            language=language,
-        )
-    _, message = build_notification_payload(summary, language=language)
-    return title, message
+
+
+
+
+
+def home_assistant_notification_id_for_room(room_id: str) -> str:
+    """Return a stable persistent-notification ID for one room."""
+
+    return f"{_PERSISTENT_RECOMMENDATION_ID}_{_safe_identifier(room_id, 'room')}"
 
 
 def build_room_notification_payload(
-    recommendation: RoomRecommendation,
+    room_name: str,
+    decision: RoomDecision,
     *,
+    ventilate_minutes: int,
     language: str | None = None,
+    advice: Advice | None = None,
 ) -> tuple[str, str]:
-    """Build a notification payload for one specific room."""
+    """Build a notification title and body for one room's advice.
 
+    ``advice`` selects the section: the active comfort advice by default, or
+    the air-quality advice when the caller passes ``decision.air``.
+    """
+
+    advice = advice or decision.active
     return (
-        _notification_action_title(recommendation.action.value, language),
-        build_recommendation_explanation(
-            recommendation,
+        _notification_action_title(advice.action.value, language),
+        build_advice_explanation(
+            decision,
+            ventilate_minutes=ventilate_minutes,
             language=language,
-            include_room_name=True,
+            room_name=room_name,
+            advice=advice,
         ),
     )
 
 
-def home_assistant_notification_id_for_room(
-    recommendation: RoomRecommendation,
-) -> str:
-    """Return a stable persistent-notification ID for one room."""
+def build_on_demand_notification_payload(
+    title_room: tuple[str, RoomDecision] | None,
+    *,
+    ventilate_minutes: int,
+    blocked_by: str | None = None,
+    language: str | None = None,
+) -> tuple[str, str]:
+    """Build an informational payload for a user-requested recommendation."""
 
-    identifier = recommendation.room_id or recommendation.room_name
-    return f"{_PERSISTENT_RECOMMENDATION_ID}_{_safe_identifier(identifier, 'room')}"
+    title = _notification_texts(language)["on_demand_title"]
+    if title_room is None:
+        return title, build_recommendation_status(blocked_by=blocked_by, language=language)
+    _, message = build_room_notification_payload(
+        title_room[0], title_room[1], ventilate_minutes=ventilate_minutes, language=language
+    )
+    return title, message
+
+
+def build_advice_explanation(
+    decision: RoomDecision,
+    *,
+    ventilate_minutes: int,
+    language: str | None = None,
+    room_name: str | None = None,
+    advice: Advice | None = None,
+) -> str:
+    """Explain one advice of a room in the user's language (comfort by default)."""
+
+    texts = _notification_texts(language)
+    advice = advice or decision.active
+    prefix = f"VentWise · {room_name}: " if room_name else ""
+    reason = advice.reason
+    if advice.action is Action.NONE:
+        return f"{prefix}{texts['none']}"
+    if reason == "airing_complete":
+        return f"{prefix}{texts['airing_complete']}"
+    if reason in {"severe_weather", "unsafe_wind"}:
+        return f"{prefix}{texts['safety_close']}"
+    if reason.startswith("forecast_"):
+        return f"{prefix}{texts['forecast_reason']}"
+    air_key = _AIR_REASON_TEXTS.get(reason)
+    if air_key is not None:
+        return f"{prefix}{texts[air_key].format(minutes=ventilate_minutes)}"
+    if advice.action is Action.VENTILATE:
+        return f"{prefix}{_ventilation_reason(language, ventilate_minutes)}"
+    metrics = decision.metrics
+    if None not in (metrics.indoor_perceived_c, metrics.outdoor_perceived_c, metrics.target_perceived_c):
+        indoor = abs(metrics.indoor_perceived_c - metrics.target_perceived_c)
+        outdoor = abs(metrics.outdoor_perceived_c - metrics.target_perceived_c)
+        if advice.action is Action.OPEN and outdoor < indoor - 0.05:
+            return f"{prefix}{texts['open_reason'].format(delta=indoor - outdoor)}"
+        if advice.action is Action.CLOSE and indoor < outdoor - 0.05:
+            return f"{prefix}{texts['close_reason'].format(delta=outdoor - indoor)}"
+    return f"{prefix}{texts[advice.action.value].capitalize()}"
 
 
 def home_assistant_on_demand_notification_id() -> str:
@@ -195,56 +235,7 @@ def build_diagnostic_notification_payload(
     key = issue if issue in {"unavailable_data", "no_enabled_rooms"} else "unavailable_data"
     return texts[f"diagnostic_{key}_title"], texts[f"diagnostic_{key}_message"]
 
-    diagnostics = {
-        "unavailable_data": {
-            "en": ("VentWise data unavailable", "Required weather or room sensor data is unavailable."),
-            "fr": ("Données VentWise indisponibles", "Les données météo ou des capteurs de la pièce sont indisponibles."),
-            "de": ("VentWise-Daten nicht verfügbar", "Erforderliche Wetter- oder Raumsensordaten sind nicht verfügbar."),
-            "it": ("Dati VentWise non disponibili", "I dati meteo o dei sensori della stanza richiesti non sono disponibili."),
-            "es": ("Datos de VentWise no disponibles", "Los datos meteorol\u00f3gicos o de sensores de habitaci\u00f3n necesarios no est\u00e1n disponibles."),
-            "ru": ("\u0414\u0430\u043d\u043d\u044b\u0435 VentWise \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b", "\u041d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u044b \u043d\u0435\u043e\u0431\u0445\u043e\u0434\u0438\u043c\u044b\u0435 \u0434\u0430\u043d\u043d\u044b\u0435 \u043f\u043e\u0433\u043e\u0434\u044b \u0438\u043b\u0438 \u0434\u0430\u0442\u0447\u0438\u043a\u043e\u0432 \u043a\u043e\u043c\u043d\u0430\u0442\u044b."),
-            "zh-hans": ("VentWise \u6570\u636e\u4e0d\u53ef\u7528", "\u65e0\u6cd5\u83b7\u53d6\u5fc5\u9700\u7684\u5929\u6c14\u6216\u623f\u95f4\u4f20\u611f\u5668\u6570\u636e\u3002"),
-        },
-        "no_enabled_rooms": {
-            "en": ("VentWise needs an enabled room", "No enabled rooms are configured."),
-            "fr": ("VentWise nécessite une pièce activée", "Aucune pièce activée n'est configurée."),
-            "de": ("VentWise benötigt einen aktivierten Raum", "Es sind keine aktivierten Räume konfiguriert."),
-            "it": ("VentWise richiede una stanza attiva", "Non sono configurate stanze attive."),
-            "es": ("VentWise necesita una habitaci\u00f3n activa", "No hay habitaciones activas configuradas."),
-            "ru": ("VentWise \u043d\u0443\u0436\u043d\u0430 \u0430\u043a\u0442\u0438\u0432\u043d\u0430\u044f \u043a\u043e\u043c\u043d\u0430\u0442\u0430", "\u041d\u0435\u0442 \u043d\u0430\u0441\u0442\u0440\u043e\u0435\u043d\u043d\u044b\u0445 \u0430\u043a\u0442\u0438\u0432\u043d\u044b\u0445 \u043a\u043e\u043c\u043d\u0430\u0442."),
-            "zh-hans": ("VentWise \u9700\u8981\u542f\u7528\u7684\u623f\u95f4", "\u672a\u914d\u7f6e\u542f\u7528\u7684\u623f\u95f4\u3002"),
-        },
-    }
-    return diagnostics.get(issue, diagnostics["unavailable_data"]).get(
-        _normalize_language_key(language), diagnostics["unavailable_data"]["en"]
-    )
 
-
-def build_recommendation_explanation(
-    recommendation: RoomRecommendation,
-    *,
-    language: str | None = None,
-    include_room_name: bool = False,
-) -> str:
-    """Build a concise user-facing explanation for one room recommendation."""
-
-    texts = _notification_texts(language)
-    action = recommendation.action.value
-    prefix = f"VentWise · {recommendation.room_name}: " if include_room_name else ""
-    if action == "ventilate":
-        minutes = getattr(recommendation, "ventilation_duration_minutes", None) or 10
-        return f"{prefix}{_ventilation_reason(language, minutes)}"
-    if action == "open":
-        if getattr(recommendation, "reason_code", None) == "forecast":
-            return f"{prefix}{texts['forecast_reason']}"
-        reason = _localized_temperature_reason(recommendation, texts, use_outside=True)
-        return f"{prefix}{reason}" if reason else f"{prefix}{texts['none']}"
-    if action == "close":
-        if getattr(recommendation, "reason_code", None) == "forecast":
-            return f"{prefix}{texts['forecast_reason']}"
-        reason = _localized_temperature_reason(recommendation, texts, use_outside=False)
-        return f"{prefix}{reason}" if reason else f"{prefix}{texts['none']}"
-    return f"{prefix}{texts['none']}"
 
 
 def build_recommendation_status(
@@ -257,58 +248,6 @@ def build_recommendation_status(
     texts = _notification_texts(language)
     if blocked_by in {"quiet_hours", "cooldown", "stability", "unavailable", "disabled"}:
         return texts[f"status_{blocked_by}"]
-    return texts["none"]
-
-    status_texts = {
-        "quiet_hours": {
-            "en": "Recommendations are paused during quiet hours.",
-            "fr": "Les recommandations sont suspendues pendant les heures calmes.",
-            "de": "Empfehlungen sind während der Ruhezeiten pausiert.",
-            "it": "Le raccomandazioni sono sospese durante la fascia silenziosa.",
-            "es": "Las recomendaciones están pausadas durante las horas de silencio.",
-            "ru": "Рекомендации приостановлены в режиме тишины.",
-            "zh-hans": "建议会在静默时段暂停。",
-        },
-        "cooldown": {
-            "en": "The same recommendation was sent recently.",
-            "fr": "La même recommandation a été envoyée récemment.",
-            "de": "Dieselbe Empfehlung wurde kürzlich gesendet.",
-            "it": "La stessa raccomandazione è stata inviata di recente.",
-            "es": "La misma recomendación se envió recientemente.",
-            "ru": "Та же рекомендация была отправлена недавно.",
-            "zh-hans": "相同的建议最近已发送。",
-        },
-        "stability": {
-            "en": "Waiting for the recommendation to remain stable.",
-            "fr": "La recommandation doit encore rester stable.",
-            "de": "Die Empfehlung muss noch stabil bleiben.",
-            "it": "In attesa che la raccomandazione resti stabile.",
-            "es": "Esperando a que la recomendación se mantenga estable.",
-            "ru": "Ожидание стабилизации рекомендации.",
-            "zh-hans": "正在等待建议保持稳定。",
-        },
-        "unavailable": {
-            "en": "Waiting for the required sensor data.",
-            "fr": "En attente des données nécessaires des capteurs.",
-            "de": "Warten auf die erforderlichen Sensordaten.",
-            "it": "In attesa dei dati richiesti dai sensori.",
-            "es": "Esperando los datos necesarios de los sensores.",
-            "ru": "Ожидание необходимых данных датчиков.",
-            "zh-hans": "正在等待所需的传感器数据。",
-        },
-        "disabled": {
-            "en": "VentWise is disabled.",
-            "fr": "VentWise est désactivé.",
-            "de": "VentWise ist deaktiviert.",
-            "it": "VentWise è disabilitato.",
-            "es": "VentWise está deshabilitado.",
-            "ru": "VentWise отключён.",
-            "zh-hans": "VentWise 已禁用。",
-        },
-    }
-    language_key = _normalize_language_key(language)
-    if blocked_by in status_texts:
-        return status_texts[blocked_by].get(language_key, status_texts[blocked_by]["en"])
     return texts["none"]
 
 
@@ -461,15 +400,6 @@ def _notification_action_title(action: str, language: str | None) -> str:
 
     if action == "ventilate":
         return _notification_texts(language)["action_ventilate"]
-        return {
-            "en": "Ventilate briefly",
-            "it": "Arieggia brevemente",
-            "es": "Ventila brevemente",
-            "fr": "Aérer brièvement",
-            "de": "Kurz lüften",
-            "ru": "Кратко проветрите",
-            "zh-hans": "短时通风",
-        }.get(_normalize_language_key(language), "Ventilate briefly")
     texts = _notification_texts(language)
     return texts.get(action, texts["none"]).rstrip(".。 ").capitalize()
 
@@ -496,33 +426,5 @@ def _ventilation_reason(language: str | None, minutes: int) -> str:
     return _notification_texts(language)["ventilation_reason"].format(minutes=minutes)
 
 
-def _localized_temperature_reason(
-    recommendation: RoomRecommendation,
-    texts: dict[str, str],
-    *,
-    use_outside: bool,
-) -> str | None:
-    """Return a brief localized explanation based on the best room metrics."""
-
-    indoor_delta = abs(recommendation.indoor_perceived_c - recommendation.target_perceived_c)
-    outdoor_delta = abs(recommendation.outdoor_perceived_c - recommendation.target_perceived_c)
-    if abs(indoor_delta - outdoor_delta) < 0.05:
-        return None
-
-    if use_outside and outdoor_delta < indoor_delta:
-        return texts["open_reason"].format(delta=indoor_delta - outdoor_delta)
-    if not use_outside and indoor_delta < outdoor_delta:
-        return texts["close_reason"].format(delta=outdoor_delta - indoor_delta)
-    return None
 
 
-def _best_room_recommendation(summary: RecommendationSummary):
-    """Return the recommendation matching the summary's best room, if any."""
-
-    if not summary.best_room:
-        return None
-
-    for recommendation in summary.room_recommendations:
-        if recommendation.room_name == summary.best_room:
-            return recommendation
-    return summary.room_recommendations[0] if summary.room_recommendations else None

@@ -1,129 +1,264 @@
-# VentWise Architecture
+# Architecture
 
-## Purpose
+VentWise is an **advisory** Home Assistant integration. It observes sensors and
+window contacts, decides whether opening, ventilating or closing a window would
+help, and tells the user. It never actuates windows, shutters, thermostats or
+any other device.
 
-This project is a Home Assistant custom integration distributed through HACS.
-The goal is to help users decide when opening or closing windows improves
-comfort, while keeping the configuration simple from the Home Assistant UI.
+This document describes how the system is built and why. The rules that turn
+sensor data into advice are in the [decision model](decision-model.md); the
+Home Assistant surface (entities, configuration, storage) is in
+[Home Assistant integration](home-assistant-integration.md).
 
-## Final Delivery Model
+## Design goals
 
-- Reusable deterministic decision core in Python.
-- Home Assistant custom integration on top of the core.
-- HACS as the distribution channel.
-- UI-first configuration with no manual YAML required for normal use.
-- No AppDaemon layer.
-- VentWise exposes decisions and informative notifications; users own any
-  automations that act on those decisions.
+1. **Physical truth is observed, never inferred.** The state of a window comes
+   only from contact sensors. VentWise never assumes a window is open because
+   it advised opening.
+2. **Coherent state.** What the integration shows is derived from one immutable
+   state value, advanced by one function, so the represented state cannot
+   drift from the observed one.
+3. **Deterministic and replayable.** Same events in, same decisions out. Time
+   is an input, not something the engine reads.
+4. **Ordered, real-time event handling.** Every state change is processed
+   immediately and in order. Nothing is debounced, merged or dropped.
+5. **Failure containment.** A hanging notifier, a missing forecast or a dead
+   contact degrades one capability; it never blocks or corrupts state.
 
-## High-Level Layers
+## System context
 
-### 1. Decision Engine
+```
+ Home Assistant                          VentWise
+ ─────────────                           ────────
+ sensors, contacts ─┐
+ weather entity    ─┼─► sources.py ─► Events ─► Engine.step ─► HomeDecision
+ weather.get_forecasts ┘     (adapter)            (pure core)        │
+                                                                     ▼
+                   Store ◄──── Coordinator ────► snapshot ──► entities
+                                   │
+                                   └──► notification policy ──► notify services
+```
 
-- Pure Python logic.
-- Independent from Home Assistant APIs.
-- Handles:
-  - immutable canonical observations and quality states
-  - baseline-relative temperature and humidity decisions
-  - safety constraints before candidate scoring
-  - deterministic actions, reason codes, and traces
+## Two packages, one-way dependency
 
-### 2. Home Assistant Integration
+| Package | Path | Knows about Home Assistant |
+|---|---|---|
+| Core | `src/ventwise_core/` | No. Standard library only. |
+| Adapter | `custom_components/ventwise/` | Yes. Imports the core. |
 
-- Exposes a `config flow` to create the integration.
-- Exposes an `options flow` to edit the configuration later.
-- The config flow collects weather and comfort temperature first, then lets
-  the user choose forecast or override per outdoor metric before the initial
-  room manager.
-- Creates a single visible device for the recommender.
-- Creates entities for:
-  - current recommendation
-  - score
-  - reason
-  - master enable/disable
-  - quiet hours / do-not-disturb controls
-  - notification target or delivery state
-- Stores room configuration and thresholds in the integration config entry.
-- Stores runtime markers in the integration config entry so cooldown and
-  last-action state survive restarts.
-- Keeps all user-editable entity references and comfort settings in the
-  config entry, surfaced through the UI.
-- Collects the weather source during setup and lets each outdoor metric
-  choose between the forecast value and a numeric override.
-- Lets the user skip room creation entirely during initial setup.
-- Falls back to the standard weather forecast whenever a metric is left on
-  forecast.
-- Treats the standard Home Assistant weather entity as the only supported
-  forecast source for now, and routes new forecast integrations through GitHub
-  issues so the supported source list stays explicit.
-- Validates room definitions and numeric limits in the config flow and options
-  flow before data is saved.
+The core never imports from the adapter. In a release the core is vendored as
+`custom_components/ventwise/ventwise_core/` (see [HACS packaging](hacs-packaging.md));
+the adapter falls back to the top-level `ventwise_core` package in a source
+checkout. Both import paths resolve to the same code, so Home Assistant runs
+exactly what the standalone [replay CLI](replay-cli.md) and the unit tests run.
 
-### 3. HACS Packaging
+## Core (`src/ventwise_core/`)
 
-- The repository is meant to be published as a HACS custom repository.
-- HACS installs the integration into Home Assistant.
-- The user updates it from HACS like any other custom integration.
+The public entry point is
 
-## User Experience in Home Assistant
+```python
+Engine.step(state: HomeState, events: Iterable[Event], now: datetime)
+    -> tuple[HomeState, HomeDecision]
+```
 
-The user should be able to:
+It is a pure function of its arguments: no I/O, no clock, no globals. The
+caller owns the clock and the persistence.
 
-- define rooms from the UI
-- choose the sensors for each room
-- choose notification targets and devices
-- set the ideal comfort temperature
-- configure all entity selectors used by the integration
-- configure notification frequency
-- configure quiet hours and do-not-disturb windows, such as night silence
-- temporarily block notifications without disabling the whole integration
-- inspect detailed debug attributes on the recommendation sensors
+| Module | Responsibility |
+|---|---|
+| `model.py` | Immutable dataclasses: state, events, advice, decisions. No behaviour. |
+| `config.py` | `EngineConfig` and `RoomSettings`, validated at construction. |
+| `constants.py` | Every default, limit, freshness age and plausibility range in one place. |
+| `reducer.py` | **Physical state**: ingests events, aggregates contacts, commits opening transitions after the settle window, starts and ends airing sessions. Makes no recommendation. |
+| `evidence.py` | Turns a raw `Reading` into a trusted value or a named failure (`missing`, `unavailable`, `stale`, `future`, `invalid`) and reports when it will expire. |
+| `safety.py` | Hard veto from severe weather, wind, gusts and the short-term forecast: `safe`, `unverified` or `hazard`. |
+| `comfort.py` | Net-benefit objectives for OPEN, VENTILATE and CLOSE: thermal, humidity-after-exchange, wind. |
+| `air.py` | The separate air-quality section: CO₂ and moisture needs (high humidity, rapid rise) with hysteresis; produces its own advice per room and tells the policy when a need keeps an open window open. |
+| `policy.py` | Per-room **desire**: safety, then airing, then comfort, from the observed baseline. |
+| `stabilizer.py` | Per-room hysteresis between *desired* and *active* advice. |
+| `engine.py` | Orchestrates one step and computes `next_deadline`. |
+| `persistence.py` | Versioned export/restore of the small part of state that survives a restart. |
+| `calculations/psychrometrics.py` | Vapour pressure, absolute humidity, perceived temperature. |
+| `__main__.py` | Replay CLI. |
 
-## Recommended Entity Model
+### One step
 
-- `sensor.*` for score and explanation
-- `binary_sensor.*` for action state or active recommendation
-- `switch.*` or `input_boolean.*` for master enable
-- `device` to group all recommender entities neatly in the UI
+```
+events ──► reducer.reduce_all ──► evidence ──► safety ──► policy.decide_room ──► stabilizer ──► HomeDecision
+           (physical state)       (per signal)  (verdict)   (desired, per room)   (active)       + next_deadline
+```
 
-## Reusability Rules
+1. **Reduce.** Events update readings, contacts and forecast. Each room's
+   contact aggregate is compared with its committed opening; a differing
+   aggregate is committed only after it has survived the settle window.
+2. **Evaluate evidence** once per step for every outdoor signal; each room
+   evaluates its own indoor signals.
+3. **Assess safety** once for the whole home.
+4. **Decide** each room: the *desired* advice.
+5. **Stabilize** each room: the *active* advice that is actually published.
+6. **Collect deadlines** (see below) and return the new state and decision.
 
-- Do not hardcode entity IDs in the core engine.
-- Keep room definitions in configuration data.
-- Support multiple rooms from the start.
-- Make the configuration understandable to non-developers.
+### State, events, decisions
 
-## Current Repo Mapping
+- `HomeState` holds, per room, the readings, per-contact readings, the committed
+  `OpeningStatus`, the current `AiringSession` and the `Stabilizer` memory; plus
+  the outdoor readings and the last `Forecast`.
+- Events are `ReadingUpdated`, `ContactUpdated`, `ForecastUpdated` and `Tick`.
+  A `Tick` carries no data: it only advances time so that deadlines are
+  honoured without any new observation.
+- `HomeDecision` holds, per room, the committed opening, the session, the
+  `desired` and `active` advice, derived metrics, evidence issues and a trace;
+  plus the home-wide safety verdict, the best room and `next_deadline`.
 
-- `src/ventwise_core/`: canonical pure decision contracts, engine,
-  serialization, and psychrometric calculations, organized by responsibility.
-  The release builder embeds it into the integration package for Home Assistant.
-- `custom_components/ventwise/`: Home Assistant integration code.
-- `tests/`: decision-engine, integration, and behavior tests.
-- `examples/`: sample configurations and scenarios.
-- `docs/`: design and usage notes.
+All of these are frozen dataclasses. A step returns new values; it never
+mutates its input, which is what makes replay and testing trivial.
 
-## Distribution Direction
+### Time is an input
 
-VentWise is installable now as a HACS custom repository. Inclusion in HACS's
-public catalogue is a separate publication step; see
-[HACS packaging](hacs-packaging.md).
-# Decision and delivery boundary
+The engine never reads a clock. `now` is passed in, and every observation
+carries its own timestamps. The engine reports the earliest future instant at
+which its output could change without new events (`next_deadline`), taken as
+the minimum of:
 
-`src/ventwise_core/` is the only source of VentWise domain decisions. It is
-dependency-free, deterministic, and consumes a canonical `DecisionSnapshot`.
-The Home Assistant integration converts entity states into that snapshot and
-projects the returned core result directly onto entities and diagnostics.
+- the expiry of any evidence in use (a sensor stops being fresh);
+- the end of an opening settle window;
+- the planned end of an airing session;
+- the end of a stabilizer lockout or hold;
+- the expiry of the forecast.
 
-Notification delivery is an adapter concern. Quiet hours, stability,
-cooldown, duplicate suppression, and notifier availability can suppress a
-notification, but they must never change the core action, score, reason code,
-trace, or data-quality result. Safety notifications bypass stability and
-cooldown; quiet-hours bypass is an explicit user option and is disabled by
-default. The pure delivery policy lives in
-`custom_components/ventwise/application/notifications/policy.py` so it can be tested
-without a Home Assistant instance.
+The adapter arms exactly one timer for that instant. This is what lets an
+advised ventilation end on time and a silent sensor expire on time, with no
+polling inside the core.
 
-VentWise never selects, confirms, or triggers a Home Assistant automation.
-Users can build their own automations from the recommendation sensor states
-and structured attributes exposed by the integration.
+### Freshness
+
+Freshness uses `max(last_updated, last_reported)` from Home Assistant. A sensor
+that holds a steady value but keeps reporting stays fresh; one that stops
+reporting expires after its signal's maximum age. Contacts are event-based and
+have no age limit; they are judged only by availability. See the table in the
+[decision model](decision-model.md#evidence-and-freshness).
+
+## Adapter (`custom_components/ventwise/`)
+
+The adapter translates between Home Assistant and the core. It contains **no
+decision logic**.
+
+| Area | Path | Responsibility |
+|---|---|---|
+| Entry points | `__init__.py`, `config_flow.py`, `configuration/` | Setup, config and options flows, config-entry migration (current version 8). |
+| Runtime | `application/coordinator.py` | Owns the engine state; feeds events; publishes snapshots; schedules timers; plans and runs notification delivery; persists runtime memory. |
+| Source mapping | `application/runtime/sources.py` | Stateless map from a Home Assistant `State` to an engine event (units, inversion, availability, timestamps). |
+| Configuration | `application/runtime/integration_runtime.py`, `engine_config.py` | Parses the config entry into `IntegrationConfig` and builds `EngineConfig`. |
+| Forecast | `application/runtime/forecast.py` | Parses `weather.get_forecasts` output into the core `Forecast`. |
+| Snapshot | `application/runtime/snapshot.py` | The view model entities read: decision + outdoor/room values + notification flags. |
+| Notifications | `application/notifications/` | Pure delivery policy, payload text, notify-service calls. |
+| Entities | `sensor.py`, `binary_sensor.py`, `button.py`, `switch.py`, `number.py`, `time.py`, `entities/` | Pure projections of the snapshot, plus user controls. |
+
+### Event pipeline
+
+`VentWiseCoordinator` is a `DataUpdateCoordinator` with `update_interval=None`:
+it never polls. Everything flows through one method, `_step`:
+
+```
+state change ─┐
+heartbeat 60s ─┼─► events ─► Engine.step ─► snapshot ─► async_set_updated_data ─► entities
+deadline timer ┤                  │
+forecast task ─┘                  ├─► arm next deadline timer
+                                  ├─► schedule delayed Store save
+                                  └─► plan deliveries ─► background tasks
+```
+
+- **State changes** are delivered by `async_track_state_change_event` and
+  processed synchronously in the event loop, in arrival order. A rapid
+  open → close → open sequence therefore produces three ordered events; the
+  *settle window* in the core, not a debouncer, decides which are real.
+- **Heartbeat (60 s)** is a safety net: it sends a `Tick` so a missed timer can
+  never leave stale advice on screen.
+- **Deadline timer** is a single `async_track_point_in_utc_time` re-armed after
+  every step to `next_deadline`.
+- **Forecast** is fetched through `weather.get_forecasts` (hourly) at startup
+  and then at most every 30 minutes, triggered by the heartbeat or a change of
+  the weather entity, under a 15 s timeout. Only a *successful* fetch starts the
+  30-minute throttle; a failed one (for example while the weather entity is
+  still starting) is retried by the next heartbeat. Until a fetch succeeds the
+  safety verdict is `unverified` (new openings blocked). It is never fatal.
+- **Disabled integration**: the decision is replaced by `none / disabled` after
+  the step, so the engine state stays consistent while nothing is advised.
+
+### Startup
+
+1. Restore runtime memory from `Store` (stabilizer, airing session, notification
+   markers). Malformed data is logged and discarded; the engine starts clean.
+2. Fetch the forecast.
+3. **Re-read the physical state** from `hass.states`. Contacts and readings are
+   never restored from disk: the world is observed again.
+4. Subscribe to state changes, arm the heartbeat, take the first decision with
+   delivery enabled.
+
+A restored airing session is attached only if the contact aggregate becomes
+`OPEN` within two minutes of the session's start; otherwise it is dropped. A
+window that closed while Home Assistant was down therefore cannot leave a
+phantom session behind.
+
+### Persistence
+
+Runtime memory lives in `homeassistant.helpers.storage.Store`
+(`ventwise.<entry_id>`, versioned), saved with a 30 s delay and on unload. It
+holds the per-room stabilizer memory, the running airing session and the
+notification markers. Configuration stays in the config entry. Runtime memory
+no longer lives in config-entry options, so an options-flow save cannot race
+with it.
+
+### Notification delivery
+
+Delivery is **planned synchronously, sent asynchronously**:
+
+1. After a step is committed, the coordinator evaluates the pure policy in
+   `notifications/policy.py` for each room (see [notifications](notifications.md)).
+2. Accepted rooms get their marker *reserved* immediately, which makes delivery
+   idempotent even if several steps run while a notifier is slow.
+3. Each send runs as a Home Assistant **background task**, so a hanging notify
+   service cannot block setup, state publication or shutdown.
+4. If a send fails, the reservation is rolled back so the next step can retry.
+
+### Entities
+
+Entities hold no state of their own. They read the latest `RuntimeSnapshot` and
+project it. Lookups are by stable `room_id`, never by position. A room without
+valid input stays visible as `unavailable` instead of disappearing.
+
+## Concurrency model
+
+Everything that touches engine state runs on the Home Assistant event loop in
+`@callback` functions, so steps are strictly serial. Slow work (forecast fetch,
+notification send, storage write) is asynchronous and communicates back only by
+submitting a new event or by mutating its own reservation. A delivery lock
+serialises notifier calls.
+
+## Error handling
+
+| Failure | Behaviour |
+|---|---|
+| Sensor unavailable, stale, future-dated, implausible | Named in `issues`; the signal is unusable. Comfort needs both temperatures, otherwise `none / insufficient_evidence`. |
+| Contact unavailable | Opening becomes `unknown` unless another contact proves `open`. |
+| Safety evidence unusable | Verdict `unverified`: new openings are blocked, an open window is not closed on absence of evidence alone. |
+| Forecast fetch fails or the forecast is older than 75 minutes | Verdict `unverified`: new openings blocked until a fetch succeeds. |
+| Notifier fails or hangs | Logged; marker rolled back; state unaffected. |
+| Corrupt stored runtime state | Logged; engine starts clean. |
+
+## Package layout
+
+```
+src/ventwise_core/           pure engine (vendored into the release)
+custom_components/ventwise/  Home Assistant integration
+tests/unit/                  engine, sources, forecast parser, delivery policy, tooling
+tests/integration/           Home Assistant framework tests (Docker)
+tests/system/                end-to-end journeys (Docker)
+scripts/                     test runner, release builder, localization check, Docker Lab
+docs/                        this documentation
+```
+
+## Decisions
+
+Significant choices are recorded under [decisions/](decisions/). The
+event-driven state engine is [ADR 0001](decisions/0001-event-driven-state-engine.md).

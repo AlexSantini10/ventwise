@@ -1,45 +1,27 @@
-# VentWise Documentation
-
-Start with the document for your role.
+# VentWise documentation
 
 ## Using VentWise
 
-1. [README](../README.md) for the short introduction and HACS button.
-2. [User guide](user-guide.md) for installation, first setup, updates, and removal.
-3. [Home Assistant integration](home-assistant-integration.md) for the configured data and entities.
-4. [Notice](NOTICE.md) for beta status, safe use, and defect reporting.
+1. [README](../README.md) — short introduction and HACS button.
+2. [User guide](user-guide.md) — install, set up, use, update, remove, get help.
+3. [Home Assistant integration](home-assistant-integration.md) — what it reads, configuration, entities, runtime behaviour.
+4. [Notifications](notifications.md) — when and how advice is delivered.
+5. [Notice](NOTICE.md) — beta status, safe use, license and defect reporting.
 
-## Contributing to VentWise
+## Understanding the design
 
-1. [Contributing guide](../CONTRIBUTING.md) for issues, branches, and pull requests.
-2. [Development workflow](development.md) for local setup and common commands.
-3. [Testing](testing.md) for the test layers and Home Assistant sandbox.
-4. [Docker Test Lab](docker-test-lab.md) for local manual testing without hardware.
-5. [Standalone engine evaluator](standalone-evaluator.md) for deterministic JSON evaluation outside Home Assistant.
-6. [Architecture](ARCHITECTURE.md), [domain model](domain-model.md), and [scoring model](scoring-model.md) for design details.
-7. [HACS packaging](hacs-packaging.md) for releases, discovery, and packaging.
-8. [Brand assets](brand-assets.md) for Home Assistant and repository artwork.
+1. [Architecture](ARCHITECTURE.md) — layers, modules, event pipeline, persistence, failure handling.
+2. [Decision model](decision-model.md) — evidence, window state, airing sessions, safety, comfort, stabilizer, reason codes.
+3. [Replay CLI](replay-cli.md) — run any scenario offline from a JSON event script.
+4. [Decision records](decisions/) — why significant choices were made.
 
-## Deterministic decision pipeline
+## Contributing
 
-- [DDP architecture and decision pipeline](ddp-architecture.md)
-- [DDP plan: v0.18 scope and future exploration](ddp-plan.md)
-- [DDP data, physical models, and objective function](ddp-data-models.md)
-- [DDP software architecture and implementation plan](ddp-implementation-plan.md)
-
-## Purpose
-
-The project is intended to provide:
-
-- a reusable Python comfort engine
-- a Home Assistant custom integration
-- a HACS-installable custom integration
-
-## Development Rules
-
-- Keep the core engine independent from Home Assistant APIs.
-- Keep room configuration in HA config entries, not hardcoded in Python.
-- Keep the UI as the primary configuration path.
-- Keep the logic bidirectional: summer and winter must both work.
-- Keep anti-spam behavior central to the design.
-- Keep the backlog only in GitHub issues; do not duplicate it in the repo.
+1. [Contributing guide](../CONTRIBUTING.md) — issues, branches, pull requests.
+2. [Development workflow](development.md) — setup, commands, layout, CI.
+3. [Project rules](project-rules.md) — product and UX rules that stay stable.
+4. [Testing](testing.md) — test layers and what each must prove.
+5. [Docker Test Lab](docker-test-lab.md) — manual testing without hardware.
+6. [HACS packaging](hacs-packaging.md) — releases, discovery, packaging.
+7. [Brand assets](brand-assets.md) — artwork and runtime icons.
+8. [Release notes](release-notes/) — one file per release, `v<manifest version>.md`; older notes are on the GitHub releases page.

@@ -62,7 +62,7 @@ def test_room_selection_helpers_expose_stable_labels() -> None:
     assert flow._room_selection_options() == [
         "1. Living room (Room)",
         "2. Upstairs (Room)",
-        "Add room",
+        "add_room",
     ]
     assert flow._room_selection_index("2. Upstairs (Room)") == 1
 
@@ -229,7 +229,7 @@ def test_options_flow_supports_units_and_immediate_room_changes() -> None:
 
     rooms = asyncio.run(flow.async_step_rooms())
     assert rooms["type"] == "form"
-    assert flow._room_selection_options()[-1] == "Add room"
+    assert flow._room_selection_options()[-1] == "add_room"
     assert asyncio.run(flow.async_step_add_room())["step_id"] == "add_room"
     assert asyncio.run(
         flow.async_step_add_room(

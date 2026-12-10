@@ -163,18 +163,14 @@ ventwise_test_bedroom_window_right:
   name: VentWise Test Bedroom Window Right
 ventwise_test_living_room_window:
   name: VentWise Test Living Room Window
-ventwise_test_bedroom_start:
-  name: VentWise Test Bedroom Start Action
-ventwise_test_bedroom_stop:
-  name: VentWise Test Bedroom Stop Action
-ventwise_test_living_room_start:
-  name: VentWise Test Living Room Start Action
-ventwise_test_living_room_stop:
-  name: VentWise Test Living Room Stop Action
 """
 
 CONDITION_YAML = """ventwise_test_weather_condition:
   name: VentWise Test Weather Condition
+  options: [sunny, rainy, lightning-rainy]
+  initial: sunny
+ventwise_test_forecast_condition:
+  name: VentWise Test Forecast Condition
   options: [sunny, rainy, lightning-rainy]
   initial: sunny
 """
@@ -183,6 +179,21 @@ SCRIPTS_YAML = """ventwise_test_reset:
   alias: VentWise Lab - Reset neutral
   mode: restart
   sequence:
+    # A forecast hazard is only re-read every 30 minutes; reload to drop it now.
+    - if:
+        - condition: not
+          conditions:
+            - condition: state
+              entity_id: input_select.ventwise_test_forecast_condition
+              state: sunny
+      then:
+        - service: input_select.select_option
+          target:
+            entity_id: input_select.ventwise_test_forecast_condition
+          data: {option: sunny}
+        - service: homeassistant.reload_config_entry
+          target:
+            entity_id: switch.ventwise_test_lab_master_enable
     - service: input_number.set_value
       target:
         entity_id: input_number.ventwise_test_bedroom_temperature
@@ -226,6 +237,10 @@ SCRIPTS_YAML = """ventwise_test_reset:
     - service: input_select.select_option
       target:
         entity_id: input_select.ventwise_test_weather_condition
+      data: {option: sunny}
+    - service: input_select.select_option
+      target:
+        entity_id: input_select.ventwise_test_forecast_condition
       data: {option: sunny}
     - service: input_boolean.turn_off
       target:
@@ -482,15 +497,19 @@ ventwise_test_close_recommendation:
   mode: restart
   sequence:
     - service: script.ventwise_test_reset
+    # The window is already open (nobody advised it) when outdoor air turns bad.
+    # Changing the values first would advise a brief ventilation, which the
+    # opening would then follow and turn into an advised airing.
+    - service: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.ventwise_test_bedroom_window_left
+    - delay: "00:00:07"
     - service: input_number.set_value
       target: {entity_id: input_number.ventwise_test_bedroom_temperature}
       data: {value: 20}
     - service: input_number.set_value
       target: {entity_id: input_number.ventwise_test_outdoor_temperature}
       data: {value: 30}
-    - service: input_boolean.turn_on
-      target:
-        entity_id: input_boolean.ventwise_test_bedroom_window_left
 
 ventwise_test_ventilate:
   alias: VentWise Lab - Ventilate recommendation
@@ -546,6 +565,47 @@ ventwise_test_window_already_open:
       target:
         entity_id: input_boolean.ventwise_test_bedroom_window_left
 
+ventwise_test_advised_airing:
+  alias: VentWise Lab - Advised airing
+  mode: restart
+  sequence:
+    - service: script.ventwise_test_open_recommendation
+    # Let VentWise advise a brief ventilation first, then follow it.
+    - delay: "00:00:08"
+    - service: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.ventwise_test_bedroom_window_left
+
+ventwise_test_forecast_safety:
+  alias: VentWise Lab - Forecast safety
+  mode: restart
+  sequence:
+    - service: script.ventwise_test_open_recommendation
+    - service: input_select.select_option
+      target:
+        entity_id: input_select.ventwise_test_forecast_condition
+      data: {option: lightning-rainy}
+    # The forecast is read at most every 30 minutes; reload to read it now.
+    - service: homeassistant.reload_config_entry
+      target:
+        entity_id: switch.ventwise_test_lab_master_enable
+
+ventwise_test_forecast_close:
+  alias: VentWise Lab - Forecast urgent close
+  mode: restart
+  sequence:
+    - service: script.ventwise_test_open_recommendation
+    - service: input_boolean.turn_on
+      target:
+        entity_id: input_boolean.ventwise_test_bedroom_window_left
+    - service: input_select.select_option
+      target:
+        entity_id: input_select.ventwise_test_forecast_condition
+      data: {option: lightning-rainy}
+    - service: homeassistant.reload_config_entry
+      target:
+        entity_id: switch.ventwise_test_lab_master_enable
+
 ventwise_test_multiple_windows:
   alias: VentWise Lab - Multiple window contacts
   mode: restart
@@ -581,6 +641,16 @@ TEMPLATE_YAML = """- binary_sensor:
       wind_speed_template: "{{ states('input_number.ventwise_test_wind_speed') | float(2) }}"
       wind_speed_unit: "m/s"
       wind_gust_speed_template: "{{ states('input_number.ventwise_test_wind_gust') | float(2) }}"
+      forecast_hourly_template: >-
+        {{ [{
+          "datetime": (now() + timedelta(minutes=30)).isoformat(),
+          "condition": states('input_select.ventwise_test_forecast_condition'),
+          "temperature": states('input_number.ventwise_test_outdoor_temperature') | float(23),
+          "humidity": states('input_number.ventwise_test_outdoor_humidity') | float(45),
+          "wind_speed": states('input_number.ventwise_test_wind_speed') | float(2),
+          "wind_gust_speed": states('input_number.ventwise_test_wind_gust') | float(2),
+          "precipitation_probability": 0 if is_state('input_select.ventwise_test_forecast_condition', 'sunny') else 100
+        }] }}
 """
 
 DASHBOARD_CONFIG_YAML = """dashboards:
@@ -590,12 +660,6 @@ DASHBOARD_CONFIG_YAML = """dashboards:
     icon: mdi:test-tube
     show_in_sidebar: true
     filename: ventwise_test_dashboard.yaml
-  ventwise-core-lab:
-    mode: yaml
-    title: VentWise Core Lab
-    icon: mdi:cpu-64-bit
-    show_in_sidebar: true
-    filename: ventwise_core_dashboard.yaml
   ventwise-units-lab:
     mode: yaml
     title: VentWise Units Lab
@@ -638,142 +702,6 @@ views:
           - sensor.units_lab_room_wind_speed
 """
 
-CORE_DASHBOARD_YAML = """title: VentWise Core Lab
-views:
-  - title: Motore deterministico
-    path: ventwise-core-lab
-    icon: mdi:cpu-64-bit
-    cards:
-      - type: markdown
-        content: |
-          # VentWise Core Lab
-
-          Questa pagina usa una seconda istanza VentWise con una sola stanza,
-          nessun contatto finestra e nessuna delivery notification. L'unico
-          risultato mostrato è quello prodotto dal motore deterministico.
-
-          Premi un preset, poi **Ricevi consiglio core**.
-      - type: grid
-        columns: 2
-        square: false
-        cards:
-          - type: button
-            name: Reset neutral
-            icon: mdi:restore
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target: {entity_id: script.ventwise_test_reset}
-          - type: button
-            name: Open
-            icon: mdi:window-open
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target: {entity_id: script.ventwise_test_open_recommendation}
-          - type: button
-            name: Close
-            icon: mdi:window-closed
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target: {entity_id: script.ventwise_test_close_recommendation}
-          - type: button
-            name: Ventilate
-            icon: mdi:air-filter
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target: {entity_id: script.ventwise_test_ventilate}
-          - type: button
-            name: Humidity exchange
-            icon: mdi:water-percent
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target: {entity_id: script.ventwise_test_humidity_exchange}
-          - type: button
-            name: CO2 influence
-            icon: mdi:molecule-co2
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target: {entity_id: script.ventwise_test_co2}
-          - type: button
-            name: Weather block
-            icon: mdi:weather-lightning-rainy
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target: {entity_id: script.ventwise_test_weather_block}
-          - type: button
-            name: Wind block
-            icon: mdi:weather-windy
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target: {entity_id: script.ventwise_test_wind_block}
-          - type: button
-            name: Gust block
-            icon: mdi:weather-windy-variant
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target: {entity_id: script.ventwise_test_gust_block}
-          - type: button
-            name: Winter symmetry
-            icon: mdi:snowflake-thermometer
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target: {entity_id: script.ventwise_test_winter_symmetry}
-          - type: button
-            name: Marginal benefit
-            icon: mdi:scale-balance
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target: {entity_id: script.ventwise_test_marginal_benefit}
-          - type: button
-            name: CO2 threshold
-            icon: mdi:molecule-co2
-            tap_action:
-              action: perform-action
-              perform_action: script.turn_on
-              target: {entity_id: script.ventwise_test_co2_threshold}
-      - type: entities
-        title: Core inputs
-        entities:
-          - {entity: input_number.ventwise_test_outdoor_temperature, name: Outdoor temp}
-          - {entity: input_number.ventwise_test_outdoor_humidity, name: Outdoor RH}
-          - {entity: input_number.ventwise_test_wind_speed, name: Wind speed}
-          - {entity: input_number.ventwise_test_wind_gust, name: Wind gust}
-          - {entity: input_select.ventwise_test_weather_condition, name: Weather}
-          - {entity: input_number.ventwise_test_bedroom_temperature, name: Bedroom temp}
-          - {entity: input_number.ventwise_test_bedroom_humidity, name: Bedroom RH}
-          - {entity: input_number.ventwise_test_bedroom_co2, name: Bedroom CO2}
-      - type: button
-        entity: button.ventwise_core_lab_request_recommendation
-        name: Ricevi consiglio core
-        icon: mdi:cpu-64-bit
-        tap_action:
-          action: perform-action
-          perform_action: button.press
-          target: {entity_id: button.ventwise_core_lab_request_recommendation}
-      - type: entities
-        title: Core deterministic output
-        entities:
-          - sensor.core_engine_room_recommendation
-          - sensor.core_engine_room_score
-          - sensor.core_engine_room_reason
-          - binary_sensor.core_engine_room_active
-      - type: markdown
-        content: |
-          ```json
-          {{ state_attr('sensor.core_engine_room_recommendation', 'core_result') | tojson }}
-          ```
-"""
-
 DASHBOARD_YAML = """title: VentWise Test Lab
 views:
   - title: Prova VentWise
@@ -809,10 +737,16 @@ views:
               action: toggle
       - type: markdown
         content: |
-          ## Preset v0.18
+          ## Presets
 
           Each button sets the complete scenario. Press **Receive recommendation
           now** after selecting a preset. **Reset neutral** restores the baseline.
+
+          **Advised airing:** advises a brief ventilation, then opens the window.
+          The airing becomes `advised`; ten minutes later the advice turns into
+          `close` (`airing_complete`). **Forecast presets** reload VentWise so
+          the new forecast is read at once (it is otherwise refreshed every 30
+          minutes).
       - type: grid
         columns: 2
         square: false
@@ -945,6 +879,30 @@ views:
               perform_action: script.turn_on
               target:
                 entity_id: script.ventwise_test_multiple_windows
+          - type: button
+            name: Advised airing
+            icon: mdi:timer-sand
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.ventwise_test_advised_airing
+          - type: button
+            name: Forecast safety
+            icon: mdi:weather-lightning-rainy
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.ventwise_test_forecast_safety
+          - type: button
+            name: Forecast urgent close
+            icon: mdi:window-shutter-alert
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_on
+              target:
+                entity_id: script.ventwise_test_forecast_close
       - type: entities
         title: Dati esterni simulati
         entities:
@@ -953,6 +911,7 @@ views:
           - {entity: input_number.ventwise_test_wind_speed, name: Wind speed}
           - {entity: input_number.ventwise_test_wind_gust, name: Wind gust}
           - {entity: input_select.ventwise_test_weather_condition, name: Weather}
+          - {entity: input_select.ventwise_test_forecast_condition, name: Forecast (next hour)}
           - {entity: weather.ventwise_test_weather, name: Outdoor weather}
       - type: entities
         title: Dati simulati — Camera
@@ -997,6 +956,8 @@ views:
           - {entity: sensor.camera_test_score, name: Score}
           - {entity: sensor.camera_test_reason, name: Reason}
           - {entity: sensor.camera_test_window_state, name: Window state}
+          - {entity: sensor.camera_test_airing, name: Airing}
+          - {entity: sensor.camera_test_core_recommendation, name: Desired (before stabilizer)}
           - {entity: binary_sensor.camera_test_active, name: Active}
       - type: entities
         title: Risultati VentWise — Soggiorno
@@ -1005,31 +966,44 @@ views:
           - {entity: sensor.living_room_score, name: Score}
           - {entity: sensor.living_room_reason, name: Reason}
           - {entity: sensor.living_room_window_state, name: Window state}
+          - {entity: sensor.living_room_airing, name: Airing}
+          - {entity: sensor.living_room_core_recommendation, name: Desired (before stabilizer)}
           - {entity: binary_sensor.living_room_active, name: Active}
+      - type: entities
+        title: Data health
+        entities:
+          - {entity: sensor.ventwise_test_lab_data_health, name: Data health}
       - type: markdown
         content: |
-          ## Raw engine output
+          ## Engine output
 
-          The cards below expose structured, non-localized diagnostics. `core_action`
-          is the pure engine result; `delivered_action` includes HA delivery filters.
+          Structured, non-localized diagnostics. `desired` is the engine's wish;
+          the recommendation state is the **active** advice after the per-room
+          stabilizer.
 
-          **Camera** — core: `{{ state_attr('sensor.camera_test_recommendation', 'core_action') }}`; delivered: `{{ state_attr('sensor.camera_test_recommendation', 'delivered_action') }}`
+          **Camera** — desired: `{{ state_attr('sensor.camera_test_recommendation', 'desired') }}`
+          (`{{ state_attr('sensor.camera_test_recommendation', 'desired_reason') }}`);
+          active reason: `{{ state_attr('sensor.camera_test_recommendation', 'reason') }}`;
+          urgency: `{{ state_attr('sensor.camera_test_recommendation', 'urgency') }}`
 
           ```json
-          {{ state_attr('sensor.camera_test_recommendation', 'core_result') | tojson }}
+          {{ {'scores': state_attr('sensor.camera_test_recommendation', 'scores'), 'issues': state_attr('sensor.camera_test_recommendation', 'issues'), 'trace': state_attr('sensor.camera_test_recommendation', 'trace')} | tojson }}
           ```
 
-          **Living room** — core: `{{ state_attr('sensor.living_room_recommendation', 'core_action') }}`; delivered: `{{ state_attr('sensor.living_room_recommendation', 'delivered_action') }}`
+          **Living room** — desired: `{{ state_attr('sensor.living_room_recommendation', 'desired') }}`
+          (`{{ state_attr('sensor.living_room_recommendation', 'desired_reason') }}`);
+          active reason: `{{ state_attr('sensor.living_room_recommendation', 'reason') }}`;
+          urgency: `{{ state_attr('sensor.living_room_recommendation', 'urgency') }}`
 
           ```json
-          {{ state_attr('sensor.living_room_recommendation', 'core_result') | tojson }}
+          {{ {'scores': state_attr('sensor.living_room_recommendation', 'scores'), 'issues': state_attr('sensor.living_room_recommendation', 'issues'), 'trace': state_attr('sensor.living_room_recommendation', 'trace')} | tojson }}
           ```
 
       - type: markdown
         content: |
           ## Delivery filter checks
 
-          The core result must remain unchanged while delivery is filtered.
+          The recommendation entities must remain unchanged while delivery is filtered.
           Enable quiet hours and set its active interval around the current
           time to verify `quiet_hours`. Set a non-zero stability interval and
           press **Receive recommendation now** before it expires to verify
@@ -1040,43 +1014,34 @@ views:
 
 BOOTSTRAP_MANIFEST = '{"domain":"ventwise_lab_bootstrap","name":"VentWise Test Lab Bootstrap","version":"1.0.0","integration_type":"helper","config_flow":true,"requirements":[],"codeowners":[]}'
 BOOTSTRAP_INIT = '''"""Provision the repeatable VentWise Lab config entries."""
+from datetime import timedelta
+
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import SupportsResponse
+from homeassistant.util import dt as dt_util
 
 DOMAIN = "ventwise_lab_bootstrap"
 FULL_DATA = {
     "outdoor_weather_entity_id": "weather.ventwise_test_weather",
     "target_temperature_c": 22.0, "target_humidity_percent": 50.0,
     "co2_enabled": True, "co2_threshold_ppm": 1000.0,
-    "stability_minutes": 0, "co2_enabled": True, "co2_threshold_ppm": 1000.0,
+    "stability_minutes": 0,
     "home_assistant_notification_enabled": True,
+    # Presets follow each other within seconds; the default 30 min lockout would
+    # hold their reversals. The stabilizer itself is covered by the unit tests.
     "rooms": [
         {"kind": "room", "room_id": "camera_test", "name": "Camera test", "enabled": True,
          "temperature_entity_id": "input_number.ventwise_test_bedroom_temperature",
          "humidity_entity_id": "input_number.ventwise_test_bedroom_humidity",
          "co2_entity_id": "input_number.ventwise_test_bedroom_co2",
          "window_sensor_entity_ids": ["binary_sensor.ventwise_test_bedroom_window_left", "binary_sensor.ventwise_test_bedroom_window_right"],
-         "start_entity_id": "input_boolean.ventwise_test_bedroom_start", "stop_entity_id": "input_boolean.ventwise_test_bedroom_stop"},
+         "action_change_hold_minutes": 0, "action_lockout_minutes": 0},
         {"kind": "room", "room_id": "living_room", "name": "Living room", "enabled": True,
          "temperature_entity_id": "input_number.ventwise_test_living_room_temperature",
          "humidity_entity_id": "input_number.ventwise_test_living_room_humidity",
          "co2_entity_id": "input_number.ventwise_test_living_room_co2",
          "window_sensor_entity_ids": ["binary_sensor.ventwise_test_living_room_window"],
-         "start_entity_id": "input_boolean.ventwise_test_living_room_start", "stop_entity_id": "input_boolean.ventwise_test_living_room_stop"},
-    ],
-}
-
-CORE_DATA = {
-    "outdoor_weather_entity_id": "weather.ventwise_test_weather",
-    "target_temperature_c": 22.0, "target_humidity_percent": 50.0,
-    "co2_enabled": True, "co2_threshold_ppm": 1000.0,
-    "stability_minutes": 0, "cooldown_minutes": 0,
-    "quiet_hours_enabled": False, "notification_enabled": False,
-    "home_assistant_notification_enabled": False,
-    "rooms": [
-        {"kind": "room", "room_id": "core_engine_room", "name": "Core engine room", "enabled": True,
-         "temperature_entity_id": "input_number.ventwise_test_bedroom_temperature",
-         "humidity_entity_id": "input_number.ventwise_test_bedroom_humidity",
-         "co2_entity_id": "input_number.ventwise_test_bedroom_co2"},
+         "action_change_hold_minutes": 0, "action_lockout_minutes": 0},
     ],
 }
 
@@ -1099,12 +1064,32 @@ UNITS_DATA = {
 
 ENTRIES = (
     ("ventwise_test_full_lab", "VentWise Test Lab", FULL_DATA),
-    ("ventwise_test_core_lab", "VentWise Core Lab", CORE_DATA),
     ("ventwise_test_units_lab", "VentWise Units Lab", UNITS_DATA),
 )
 
 async def async_setup(hass, config):
     hass.data["ventwise_lab_bootstrap"] = True
+
+    async def get_forecasts(_call):
+        condition = hass.states.get("input_select.ventwise_test_forecast_condition")
+        wind = hass.states.get("input_number.ventwise_test_wind_speed")
+        gust = hass.states.get("input_number.ventwise_test_wind_gust")
+        condition_value = condition.state if condition is not None else "sunny"
+        return {"weather.ventwise_test_weather": {"forecast": [{
+            "datetime": (dt_util.now() + timedelta(minutes=30)).isoformat(),
+            "condition": condition_value,
+            "temperature": 23.0,
+            "humidity": 45.0,
+            "wind_speed": float(wind.state) if wind is not None else 2.0,
+            "wind_gust_speed": float(gust.state) if gust is not None else 2.0,
+            "precipitation_probability": 0.0 if condition_value == "sunny" else 100.0,
+        }]}}
+
+    if not hass.services.has_service("weather", "get_forecasts"):
+        hass.services.async_register(
+            "weather", "get_forecasts", get_forecasts,
+            supports_response=SupportsResponse.OPTIONAL,
+        )
     existing = {
         entry.unique_id
         for entry in hass.config_entries.async_entries("ventwise")
@@ -1114,7 +1099,7 @@ async def async_setup(hass, config):
             continue
         entry = ConfigEntry(
             domain="ventwise", title=title, data=data, options={}, source="user",
-            version=4, minor_version=1, unique_id=unique_id,
+            version=8, minor_version=1, unique_id=unique_id,
             discovery_keys={}, subentries_data=None,
         )
         await hass.config_entries.async_add(entry)
@@ -1278,7 +1263,6 @@ def ensure_config(config_root: Path) -> Path:
         "ventwise_test_weather_condition.yaml": CONDITION_YAML, "ventwise_test_template.yaml": TEMPLATE_YAML,
         "ventwise_test_scripts.yaml": SCRIPTS_YAML,
         "ventwise_test_dashboards.yaml": DASHBOARD_CONFIG_YAML, "ventwise_test_dashboard.yaml": DASHBOARD_YAML,
-        "ventwise_core_dashboard.yaml": CORE_DASHBOARD_YAML,
         "ventwise_units_dashboard.yaml": UNITS_DASHBOARD_YAML,
     }.items():
         (config_dir / name).write_text(content, encoding="utf-8")

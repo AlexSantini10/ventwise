@@ -7,22 +7,14 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 
+from .application.constants import DEFAULT_VENTILATION_DURATION_MINUTES
 from .application.coordinator import VentWiseCoordinator
-from .application.notifications.service import build_recommendation_explanation, build_recommendation_status
-from .application.runtime.integration_runtime import (
-    RoomConfig,
-    WINDOW_STATE_NOT_CONFIGURED,
-    build_debug_attributes,
-    find_room_recommendation,
-    build_room_diagnostic_attributes,
-    room_co2_reading,
-    state_to_float,
-    state_to_temperature_c,
-)
+from .application.notifications.service import build_advice_explanation, build_recommendation_status
+from .application.runtime.integration_runtime import RoomConfig, room_key
 from .entities.base import VentWiseEntity, VentWiseRoomEntity
 try:
-    from .ventwise_core import (
-        RecommendationAction,
+    from .ventwise_core import Action
+    from .ventwise_core.calculations.psychrometrics import (
         absolute_humidity_g_m3,
         humidity_ratio_g_kg,
         moisture_exchange_direction,
@@ -30,8 +22,8 @@ try:
         vapor_pressure_hpa,
     )
 except ImportError:  # Local source-tree development uses the standalone package.
-    from ventwise_core import (
-        RecommendationAction,
+    from ventwise_core import Action
+    from ventwise_core.calculations.psychrometrics import (
         absolute_humidity_g_m3,
         humidity_ratio_g_kg,
         moisture_exchange_direction,
@@ -40,8 +32,6 @@ except ImportError:  # Local source-tree development uses the standalone package
     )
 from .units import (
     display_value,
-    normalize_measurement,
-    state_unit,
     temperature_from_celsius,
     wind_speed_from_m_s,
 )
@@ -81,6 +71,7 @@ async def async_setup_entry(
         AggregateRecommendationScoreSensor(coordinator),
         AggregateRecommendationReasonSensor(coordinator),
         AggregateCalculatedRecommendationSensor(coordinator),
+        DataHealthSensor(coordinator),
         WeatherConditionSensor(coordinator),
         PerceivedIndoorTemperatureSensor(coordinator),
         PerceivedOutdoorTemperatureSensor(coordinator),
@@ -105,8 +96,11 @@ async def async_setup_entry(
                 RoomRecommendationScoreSensor(coordinator, room),
                 RoomVentilationScoreSensor(coordinator, room),
                 RoomRecommendationReasonSensor(coordinator, room),
+                RoomAirRecommendationSensor(coordinator, room),
+                RoomAirReasonSensor(coordinator, room),
                 RoomCalculatedRecommendationSensor(coordinator, room),
                 RoomWindowStateSensor(coordinator, room),
+                RoomAiringSensor(coordinator, room),
                 RoomWeatherConditionSensor(coordinator, room),
                 RoomPerceivedIndoorTemperatureSensor(coordinator, room),
                 RoomPerceivedOutdoorTemperatureSensor(coordinator, room),
@@ -131,35 +125,10 @@ async def async_setup_entry(
     async_add_entities(entities)
 
 
-def _room_core_result(coordinator: VentWiseCoordinator, room: RoomConfig):
-    """Return the latest core result for a configured room."""
-
-    room_id = room.room_id or room.name
-    return next(
-        (
-            result
-            for result in (coordinator.data.core_result.room_results if coordinator.data.core_result else ())
-            if result.room_id == room_id
-        ),
-        None,
-    )
 
 
-def _outdoor_reading(coordinator: VentWiseCoordinator):
-    """Return the normalized outdoor observation, when available."""
-
-    core_snapshot = getattr(coordinator.data, "core_snapshot", None)
-    return None if core_snapshot is None else core_snapshot.outdoor
 
 
-def _room_reading(coordinator: VentWiseCoordinator, room: RoomConfig):
-    """Return the normalized room observation, when available."""
-
-    core_snapshot = getattr(coordinator.data, "core_snapshot", None)
-    if core_snapshot is None:
-        return None
-    room_id = room.room_id or room.name
-    return next((item for item in core_snapshot.rooms if item.room_id == room_id), None)
 
 
 def _psychrometric_values(temperature_c, humidity_percent, pressure_hpa=None):
@@ -180,15 +149,8 @@ def _psychrometric_values(temperature_c, humidity_percent, pressure_hpa=None):
 
 
 def _outdoor_psychrometrics(coordinator: VentWiseCoordinator):
-    """Return outdoor calculated values from normalized coordinator data."""
+    """Return outdoor calculated values from the published snapshot."""
 
-    reading = _outdoor_reading(coordinator)
-    if reading is not None:
-        return _psychrometric_values(
-            reading.temperature_c.value,
-            reading.humidity_percent.value if reading.humidity_percent else None,
-            reading.pressure_hpa.value if reading.pressure_hpa else None,
-        )
     snapshot = coordinator.data
     return _psychrometric_values(
         snapshot.outdoor_temperature_c,
@@ -198,17 +160,15 @@ def _outdoor_psychrometrics(coordinator: VentWiseCoordinator):
 
 
 def _room_psychrometrics(coordinator: VentWiseCoordinator, room: RoomConfig):
-    """Return room indoor calculated values from normalized data."""
+    """Return room indoor calculated values from the published snapshot."""
 
-    reading = _room_reading(coordinator, room)
-    if reading is None or reading.humidity_percent is None:
+    values = coordinator.data.rooms.get(room_key(room))
+    if values is None:
         return None
-    outdoor = _outdoor_reading(coordinator)
-    pressure = outdoor.pressure_hpa.value if outdoor and outdoor.pressure_hpa else None
     return _psychrometric_values(
-        reading.temperature_c.value,
-        reading.humidity_percent.value,
-        pressure,
+        values.temperature_c,
+        values.humidity_percent,
+        coordinator.data.outdoor_pressure_hpa,
     )
 
 
@@ -260,8 +220,64 @@ def _global_moisture_direction(coordinator: VentWiseCoordinator):
     return moisture_exchange_direction(sum(values) / len(values), outdoor["absolute"])
 
 
+def _blocked_by(snapshot, decision=None) -> str | None:
+    """Why no advice is active, as a key understood by the status texts."""
+
+    if not snapshot.enabled:
+        return "disabled"
+    if snapshot.decision is None:
+        return "unavailable"
+    reasons = [decision.active.reason] if decision is not None else [
+        r.active.reason for r in snapshot.decision.rooms.values()
+    ]
+    if any(r == "insufficient_evidence" for r in reasons):
+        return "unavailable"
+    return None
+
+
+def build_room_attributes(snapshot, room_id: str) -> dict:
+    """Structured, recorder-safe attributes of one room's decision."""
+
+    decision = snapshot.room(room_id)
+    if decision is None:
+        return {}
+    return {
+        "desired": decision.desired.action.value,
+        "desired_reason": decision.desired.reason,
+        "reason": decision.active.reason,
+        "urgency": decision.active.urgency.value,
+        "since": decision.active.since.isoformat() if decision.active.since else None,
+        "scores": dict(decision.metrics.scores),
+        "window_state": decision.opening.state.value,
+        "issues": list(decision.issues),
+        "trace": list(decision.trace),
+    }
+
+
+def build_aggregate_attributes(coordinator) -> dict:
+    snapshot = coordinator.data
+    decision = snapshot.decision
+    if decision is None:
+        return {}
+    return {
+        "best_room": decision.best_room_id,
+        "best_air_room": decision.best_air_room_id,
+        "safety": decision.safety,
+        "rooms": {
+            rid: {
+                "action": r.active.action.value,
+                "reason": r.active.reason,
+                "window": r.opening.state.value,
+                "air_action": r.air.action.value,
+                "air_reason": r.air.reason,
+            }
+            for rid, r in decision.rooms.items()
+        },
+    }
+
+
 class AggregateRecommendationSensor(VentWiseEntity, SensorEntity):
-    """Aggregate core recommendation across enabled rooms."""
+    """Active recommendation of the most relevant room."""
 
     _attr_icon = "mdi:window-open-variant"
 
@@ -270,15 +286,16 @@ class AggregateRecommendationSensor(VentWiseEntity, SensorEntity):
 
     @property
     def native_value(self) -> str:
-        return self.coordinator.data.summary.action.value
+        best = self.coordinator.data.best_advice()
+        return Action.NONE.value if best is None else best[1].action.value
 
     @property
     def extra_state_attributes(self) -> dict:
-        return build_debug_attributes(self.coordinator.config, self.coordinator.data)
+        return build_aggregate_attributes(self.coordinator)
 
 
 class AggregateRecommendationScoreSensor(VentWiseEntity, SensorEntity):
-    """Aggregate recommendation score across enabled rooms."""
+    """Score of the active recommendation of the most relevant room."""
 
     _attr_icon = "mdi:chart-line"
 
@@ -287,11 +304,12 @@ class AggregateRecommendationScoreSensor(VentWiseEntity, SensorEntity):
 
     @property
     def native_value(self) -> float:
-        return round(self.coordinator.data.summary.score, 2)
+        best = self.coordinator.data.best_advice()
+        return 0.0 if best is None else round(best[1].score, 2)
 
 
 class AggregateRecommendationReasonSensor(VentWiseEntity, SensorEntity):
-    """Localized aggregate recommendation explanation."""
+    """Localized explanation of the most relevant active recommendation."""
 
     _attr_icon = "mdi:text-box-outline"
 
@@ -300,25 +318,23 @@ class AggregateRecommendationReasonSensor(VentWiseEntity, SensorEntity):
 
     @property
     def native_value(self) -> str:
-        summary = self.coordinator.data.summary
-        if summary.best_room:
-            recommendation = next(
-                (item for item in summary.room_recommendations if item.room_name == summary.best_room),
-                None,
+        snapshot = self.coordinator.data
+        best = snapshot.best_advice()
+        if best is not None:
+            decision, advice = best
+            return build_advice_explanation(
+                decision,
+                ventilate_minutes=DEFAULT_VENTILATION_DURATION_MINUTES,
+                language=self.hass.config.language,
+                advice=advice,
             )
-            if recommendation is not None:
-                return build_recommendation_explanation(
-                    recommendation,
-                    language=self.hass.config.language,
-                )
         return build_recommendation_status(
-            blocked_by=summary.blocked_by,
-            language=self.hass.config.language,
+            blocked_by=_blocked_by(snapshot), language=self.hass.config.language
         )
 
 
 class AggregateCalculatedRecommendationSensor(VentWiseEntity, SensorEntity):
-    """Immediate aggregate recommendation before stabilization guardrails."""
+    """Desired recommendation before the per-room stabilizer."""
 
     _attr_icon = "mdi:calculator-variant"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -328,8 +344,8 @@ class AggregateCalculatedRecommendationSensor(VentWiseEntity, SensorEntity):
 
     @property
     def native_value(self) -> str:
-        result = self.coordinator.data.calculated_result
-        return RecommendationAction.NONE.value if result is None else result.core_action.value
+        best = self.coordinator.data.best_desired()
+        return Action.NONE.value if best is None else best.desired.action.value
 
 
 class ForecastTemperatureSensor(TemperatureUnitMixin, VentWiseEntity, SensorEntity):
@@ -383,17 +399,7 @@ class WeatherConditionSensor(VentWiseEntity, SensorEntity):
 
     @property
     def native_value(self) -> str | None:
-        weather_entity_id = self.coordinator.config.outdoor_weather_entity_id
-        if not weather_entity_id:
-            return None
-        state = self.hass.states.get(weather_entity_id)
-        if state is None:
-            return None
-        raw_state = getattr(state, "state", None)
-        if raw_state is None:
-            return None
-        text = str(raw_state).strip()
-        return text or None
+        return self.coordinator.data.outdoor.weather_condition
 
 
 class PerceivedIndoorTemperatureSensor(TemperatureUnitMixin, VentWiseEntity, SensorEntity):
@@ -583,49 +589,39 @@ class WindSpeedSensor(WindSpeedUnitMixin, VentWiseEntity, SensorEntity):
 
 
 class RoomRecommendationStateSensor(VentWiseRoomEntity, SensorEntity):
-    """Current recommendation for a single room."""
+    """Active recommendation for a single room."""
 
     _attr_icon = "mdi:window-open-variant"
 
-    def __init__(self, coordinator: VentWiseCoordinator, room) -> None:
+    def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
         super().__init__(coordinator, room, "recommendation", "recommendation")
 
     @property
     def native_value(self) -> str:
-        recommendation = find_room_recommendation(self.coordinator.data.summary, self.room)
-        if recommendation is None:
-            return RecommendationAction.NONE.value
-        return recommendation.action.value
+        decision = self.coordinator.data.room(room_key(self.room))
+        return Action.NONE.value if decision is None else decision.active.action.value
 
     @property
     def extra_state_attributes(self) -> dict:
-        """Expose structured core output without localized presentation text."""
-
-        snapshot = self.coordinator.data
-        if snapshot is None:
-            return {}
-        return build_room_diagnostic_attributes(
-            snapshot,
-            self.room.room_id or self.room.name,
-        )
+        return build_room_attributes(self.coordinator.data, room_key(self.room))
 
 
 class RoomRecommendationScoreSensor(VentWiseRoomEntity, SensorEntity):
-    """Recommendation score for a single room."""
+    """Score of a room's active recommendation."""
 
     _attr_icon = "mdi:chart-line"
 
-    def __init__(self, coordinator: VentWiseCoordinator, room) -> None:
+    def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
         super().__init__(coordinator, room, "score", "recommendation_score")
 
     @property
     def native_value(self) -> float:
-        recommendation = find_room_recommendation(self.coordinator.data.summary, self.room)
-        return 0.0 if recommendation is None else round(recommendation.score, 2)
+        decision = self.coordinator.data.room(room_key(self.room))
+        return 0.0 if decision is None else round(decision.active.score, 2)
 
 
 class RoomVentilationScoreSensor(VentWiseRoomEntity, SensorEntity):
-    """Core short-ventilation candidate score for the room."""
+    """Benefit of a short ventilation for the room."""
 
     _attr_icon = "mdi:fan-clock"
 
@@ -634,39 +630,87 @@ class RoomVentilationScoreSensor(VentWiseRoomEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
-        result = _room_core_result(self.coordinator, self.room)
-        return None if result is None else round(result.candidate_scores.ventilate, 2)
+        decision = self.coordinator.data.room(room_key(self.room))
+        if decision is None or "ventilate" not in decision.metrics.scores:
+            return None
+        return round(decision.metrics.scores["ventilate"], 2)
 
 
 class RoomRecommendationReasonSensor(VentWiseRoomEntity, SensorEntity):
-    """Recommendation reason for a single room."""
+    """Localized explanation of a room's active recommendation."""
 
     _attr_icon = "mdi:text-box-outline"
 
-    def __init__(self, coordinator: VentWiseCoordinator, room) -> None:
+    def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
         super().__init__(coordinator, room, "reason", "recommendation_reason")
 
     @property
     def native_value(self) -> str:
+        language = self.hass.config.language
         if not self.room.enabled:
-            return build_recommendation_status(
-                blocked_by="disabled",
-                language=self.hass.config.language,
-            )
-        recommendation = find_room_recommendation(self.coordinator.data.summary, self.room)
-        if recommendation is None:
-            return build_recommendation_status(
-                blocked_by=self.coordinator.data.summary.blocked_by,
-                language=self.hass.config.language,
-            )
-        return build_recommendation_explanation(
-            recommendation,
-            language=self.hass.config.language,
+            return build_recommendation_status(blocked_by="disabled", language=language)
+        snapshot = self.coordinator.data
+        decision = snapshot.room(room_key(self.room))
+        if decision is None or decision.active.action is Action.NONE:
+            return build_recommendation_status(blocked_by=_blocked_by(snapshot, decision), language=language)
+        return build_advice_explanation(
+            decision, ventilate_minutes=DEFAULT_VENTILATION_DURATION_MINUTES, language=language
+        )
+
+
+class RoomAirRecommendationSensor(VentWiseRoomEntity, SensorEntity):
+    """Air-quality advice of a room (CO2 and moisture), separate from comfort."""
+
+    _attr_icon = "mdi:air-filter"
+
+    def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
+        super().__init__(coordinator, room, "air_recommendation", "air_recommendation")
+
+    @property
+    def native_value(self) -> str:
+        decision = self.coordinator.data.room(room_key(self.room))
+        return Action.NONE.value if decision is None else decision.air.action.value
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        decision = self.coordinator.data.room(room_key(self.room))
+        if decision is None:
+            return {}
+        air = decision.air
+        return {
+            "reason": air.reason,
+            "score": round(air.score, 2),
+            "since": air.since.isoformat() if air.since else None,
+        }
+
+
+class RoomAirReasonSensor(VentWiseRoomEntity, SensorEntity):
+    """Localized explanation of a room's air-quality advice."""
+
+    _attr_icon = "mdi:text-box-outline"
+
+    def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
+        super().__init__(coordinator, room, "air_reason", "air_reason")
+
+    @property
+    def native_value(self) -> str:
+        language = self.hass.config.language
+        if not self.room.enabled:
+            return build_recommendation_status(blocked_by="disabled", language=language)
+        snapshot = self.coordinator.data
+        decision = snapshot.room(room_key(self.room))
+        if decision is None or decision.air.action is Action.NONE:
+            return build_recommendation_status(blocked_by=None, language=language)
+        return build_advice_explanation(
+            decision,
+            ventilate_minutes=DEFAULT_VENTILATION_DURATION_MINUTES,
+            language=language,
+            advice=decision.air,
         )
 
 
 class RoomCalculatedRecommendationSensor(VentWiseRoomEntity, SensorEntity):
-    """Immediate room recommendation before stabilization guardrails."""
+    """Desired room recommendation before the stabilizer."""
 
     _attr_icon = "mdi:calculator-variant"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -676,24 +720,12 @@ class RoomCalculatedRecommendationSensor(VentWiseRoomEntity, SensorEntity):
 
     @property
     def native_value(self) -> str:
-        room_id = self.room.room_id or self.room.name
-        result = next(
-            (
-                item
-                for item in (
-                    self.coordinator.data.calculated_result.room_results
-                    if self.coordinator.data.calculated_result
-                    else ()
-                )
-                if item.room_id == room_id
-            ),
-            None,
-        )
-        return RecommendationAction.NONE.value if result is None else result.core_action.value
+        decision = self.coordinator.data.room(room_key(self.room))
+        return Action.NONE.value if decision is None else decision.desired.action.value
 
 
 class RoomCo2Sensor(VentWiseRoomEntity, SensorEntity):
-    """Effective indoor CO₂ reading used by the decision engine."""
+    """Effective indoor CO₂ reading used by the engine."""
 
     _attr_icon = "mdi:molecule-co2"
     _attr_native_unit_of_measurement = "ppm"
@@ -701,44 +733,53 @@ class RoomCo2Sensor(VentWiseRoomEntity, SensorEntity):
     def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
         super().__init__(coordinator, room, "co2", "co2")
 
+    def _values(self):
+        return self.coordinator.data.rooms.get(room_key(self.room))
+
     @property
     def native_unit_of_measurement(self) -> str | None:
         """Expose ppm only while the state contains a numeric reading."""
 
-        value, _ = room_co2_reading(self.room, self.hass.states.get)
-        return "ppm" if value is not None else None
+        values = self._values()
+        return "ppm" if values is not None and values.co2_ppm is not None else None
 
     @property
     def native_value(self) -> float | str:
-        if not self.room.co2_enabled:
+        values = self._values()
+        if values is None:
             return "disabled"
-        if not self.room.co2_entity_id:
-            return "not_configured"
-        value, _ = room_co2_reading(
-            self.room,
-            self.hass.states.get,
-        )
-        if value is None:
-            return "sensor_unavailable"
-        if value is not None and value.is_integer():
-            return int(value)
-        return round(value, 2)
+        if values.co2_ppm is None:
+            return "sensor_unavailable" if values.co2_status == "unavailable" else values.co2_status
+        value = values.co2_ppm
+        return int(value) if float(value).is_integer() else round(value, 2)
 
 
 class RoomWindowStateSensor(VentWiseRoomEntity, SensorEntity):
-    """Aggregated open/closed state from the room's optional contacts."""
+    """Committed opening state of the room, from its contacts."""
 
     _attr_icon = "mdi:window-shutter-cog"
 
-    def __init__(self, coordinator: VentWiseCoordinator, room) -> None:
+    def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
         super().__init__(coordinator, room, "window_state", "window_state")
 
     @property
     def native_value(self) -> str:
-        return self.coordinator.data.window_states.get(
-            self.room.room_id or self.room.name,
-            WINDOW_STATE_NOT_CONFIGURED,
-        )
+        decision = self.coordinator.data.room(room_key(self.room))
+        if decision is None or decision.opening.reason == "no_contacts":
+            return "not_configured"
+        return decision.opening.state.value
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        decision = self.coordinator.data.room(room_key(self.room))
+        if decision is None:
+            return {}
+        opening = decision.opening
+        return {
+            "since": opening.since.isoformat() if opening.since else None,
+            "reason": opening.reason,
+            "pending": opening.pending.value if opening.pending else None,
+        }
 
 
 class RoomWeatherConditionSensor(VentWiseRoomEntity, SensorEntity):
@@ -751,93 +792,55 @@ class RoomWeatherConditionSensor(VentWiseRoomEntity, SensorEntity):
 
     @property
     def native_value(self) -> str | None:
-        weather_entity_id = self.coordinator.config.outdoor_weather_entity_id
-        if not weather_entity_id:
-            return None
-        state = self.hass.states.get(weather_entity_id)
-        if state is None:
-            return None
-        raw_state = getattr(state, "state", None)
-        if raw_state is None:
-            return None
-        text = str(raw_state).strip()
-        return text or None
+        return self.coordinator.data.outdoor.weather_condition
 
 
 class RoomPerceivedIndoorTemperatureSensor(TemperatureUnitMixin, VentWiseRoomEntity, SensorEntity):
-    """Perceived indoor temperature for a room."""
-
     _attr_icon = "mdi:thermometer-lines"
 
     def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
-        super().__init__(
-            coordinator,
-            room,
-            "perceived_indoor_temperature",
-            "perceived_indoor_temperature",
-        )
+        super().__init__(coordinator, room, "perceived_indoor_temperature", "perceived_indoor_temperature")
 
     @property
     def native_value(self) -> float | None:
-        recommendation = find_room_recommendation(self.coordinator.data.summary, self.room)
-        return None if recommendation is None else self._temperature(recommendation.indoor_perceived_c)
+        decision = self.coordinator.data.room(room_key(self.room))
+        return None if decision is None else self._temperature(decision.metrics.indoor_perceived_c)
 
 
 class RoomPerceivedOutdoorTemperatureSensor(TemperatureUnitMixin, VentWiseRoomEntity, SensorEntity):
-    """Perceived outdoor temperature shown on a room device."""
-
     _attr_icon = "mdi:thermometer-lines"
 
     def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
-        super().__init__(
-            coordinator,
-            room,
-            "perceived_outdoor_temperature",
-            "perceived_outdoor_temperature",
-        )
+        super().__init__(coordinator, room, "perceived_outdoor_temperature", "perceived_outdoor_temperature")
 
     @property
     def native_value(self) -> float | None:
-        recommendation = find_room_recommendation(self.coordinator.data.summary, self.room)
-        return None if recommendation is None else self._temperature(recommendation.outdoor_perceived_c)
+        decision = self.coordinator.data.room(room_key(self.room))
+        return None if decision is None else self._temperature(decision.metrics.outdoor_perceived_c)
 
 
 class RoomPerceivedComfortTemperatureSensor(TemperatureUnitMixin, VentWiseRoomEntity, SensorEntity):
-    """Effective comfort temperature shown on a room device."""
-
     _attr_icon = "mdi:thermometer-check"
 
     def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
-        super().__init__(
-            coordinator,
-            room,
-            "perceived_comfort_temperature",
-            "effective_comfort_temperature",
-        )
+        super().__init__(coordinator, room, "perceived_comfort_temperature", "perceived_comfort_temperature")
 
     @property
     def native_value(self) -> float | None:
-        recommendation = find_room_recommendation(self.coordinator.data.summary, self.room)
-        return None if recommendation is None else self._temperature(recommendation.target_perceived_c)
+        decision = self.coordinator.data.room(room_key(self.room))
+        return None if decision is None else self._temperature(decision.metrics.target_perceived_c)
 
 
 class RoomSuggestedComfortTemperatureSensor(TemperatureUnitMixin, VentWiseRoomEntity, SensorEntity):
-    """Suggested comfort temperature shown on a room device."""
-
     _attr_icon = "mdi:thermometer-auto"
 
     def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
-        super().__init__(
-            coordinator,
-            room,
-            "suggested_comfort_temperature",
-            "suggested_comfort_temperature",
-        )
+        super().__init__(coordinator, room, "suggested_comfort_temperature", "suggested_comfort_temperature")
 
     @property
     def native_value(self) -> float | None:
-        recommendation = find_room_recommendation(self.coordinator.data.summary, self.room)
-        return None if recommendation is None else self._temperature(recommendation.suggested_comfort_temperature_c)
+        decision = self.coordinator.data.room(room_key(self.room))
+        return None if decision is None else self._temperature(decision.metrics.suggested_temperature_c)
 
 
 class RoomIndoorTemperatureSensor(TemperatureUnitMixin, VentWiseRoomEntity, SensorEntity):
@@ -850,7 +853,8 @@ class RoomIndoorTemperatureSensor(TemperatureUnitMixin, VentWiseRoomEntity, Sens
 
     @property
     def native_value(self) -> float | None:
-        return self._temperature(state_to_temperature_c(self.hass.states.get(self.room.temperature_entity_id)))
+        values = self.coordinator.data.rooms.get(room_key(self.room))
+        return None if values is None else self._temperature(values.temperature_c)
 
 
 class RoomIndoorHumiditySensor(VentWiseRoomEntity, SensorEntity):
@@ -864,13 +868,8 @@ class RoomIndoorHumiditySensor(VentWiseRoomEntity, SensorEntity):
 
     @property
     def native_value(self) -> float | None:
-        if not self.room.humidity_entity_id:
-            return None
-        state = self.hass.states.get(self.room.humidity_entity_id)
-        value = state_to_float(state)
-        source_unit = self.room.humidity_unit or state_unit(state, "%", "humidity")
-        normalized, _, reason = normalize_measurement(value, source_unit, "humidity")
-        return None if reason is not None else round(normalized, 2)
+        values = self.coordinator.data.rooms.get(room_key(self.room))
+        return None if values is None or values.humidity_percent is None else round(values.humidity_percent, 2)
 
 
 class RoomIndoorAbsoluteHumiditySensor(VentWiseRoomEntity, SensorEntity):
@@ -1043,3 +1042,68 @@ class RoomWindSpeedSensor(WindSpeedUnitMixin, VentWiseRoomEntity, SensorEntity):
     @property
     def native_value(self) -> float | None:
         return self._wind_speed(self.coordinator.data.wind_speed_m_s)
+
+
+class RoomAiringSensor(VentWiseRoomEntity, SensorEntity):
+    """Current airing session of a room."""
+
+    _attr_icon = "mdi:timer-sand"
+
+    def __init__(self, coordinator: VentWiseCoordinator, room: RoomConfig) -> None:
+        super().__init__(coordinator, room, "airing", "airing")
+
+    @property
+    def native_value(self) -> str:
+        decision = self.coordinator.data.room(room_key(self.room))
+        if decision is None or decision.session is None:
+            return "idle"
+        planned_end = decision.session.planned_end
+        if planned_end is not None and self.coordinator.data.last_updated >= planned_end:
+            return "overdue"
+        return decision.session.origin.value
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        decision = self.coordinator.data.room(room_key(self.room))
+        session = None if decision is None else decision.session
+        if session is None:
+            return {}
+        return {
+            "started_at": session.started_at.isoformat(),
+            "planned_end": session.planned_end.isoformat() if session.planned_end else None,
+            "kind": session.kind.value,
+        }
+
+
+class DataHealthSensor(VentWiseEntity, SensorEntity):
+    """Whether the evidence behind the decisions is complete and fresh."""
+
+    _attr_icon = "mdi:heart-pulse"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: VentWiseCoordinator) -> None:
+        super().__init__(coordinator, "data_health", "data_health")
+
+    @property
+    def native_value(self) -> str:
+        decision = self.coordinator.data.decision
+        if decision is None:
+            return "unknown"
+        if decision.safety == "hazard":
+            return "hazard"
+        if decision.safety == "unverified" or decision.issues or any(r.issues for r in decision.rooms.values()):
+            return "degraded"
+        return "ok"
+
+    @property
+    def extra_state_attributes(self) -> dict:
+        decision = self.coordinator.data.decision
+        if decision is None:
+            return {}
+        return {
+            "safety": decision.safety,
+            "safety_reason": decision.safety_reason,
+            "issues": list(decision.issues),
+            "room_issues": {rid: list(r.issues) for rid, r in decision.rooms.items() if r.issues},
+            "next_deadline": decision.next_deadline.isoformat() if decision.next_deadline else None,
+        }

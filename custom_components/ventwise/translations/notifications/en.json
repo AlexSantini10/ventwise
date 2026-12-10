@@ -18,5 +18,10 @@
   "diagnostic_unavailable_data_title": "VentWise data unavailable",
   "diagnostic_unavailable_data_message": "Required weather or room sensor data is unavailable.",
   "diagnostic_no_enabled_rooms_title": "VentWise needs an enabled room",
-  "diagnostic_no_enabled_rooms_message": "No enabled rooms are configured."
+  "diagnostic_no_enabled_rooms_message": "No enabled rooms are configured.",
+  "safety_close": "Close the windows now: unsafe weather outside.",
+  "airing_complete": "The airing time is over: close the window.",
+  "air_co2": "Indoor CO₂ is high: air the room for about {minutes} minutes, then close and check again.",
+  "air_humidity_high": "Indoor humidity is high and the outside air is drier: air the room for about {minutes} minutes, then close and check again.",
+  "air_humidity_surge": "Humidity rose quickly and the outside air is drier: air the room for about {minutes} minutes, then close and check again."
 }

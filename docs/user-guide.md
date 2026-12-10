@@ -77,6 +77,9 @@ VentWise treats the room as open when any selected contact is open, and only
 asks you to open or close windows when that action has not already happened.
 The room's **Window state** entity shows whether the contacts are open, closed,
 unavailable, or not configured.
+A room without contacts cannot know whether its window is open, so it only ever
+advises opening or briefly ventilating, never closing; closing is advised for
+safety hazards only.
 
 VentWise reads each source sensor's Home Assistant `unit_of_measurement` and
 converts supported units to its canonical calculation units. After selecting
@@ -99,19 +102,43 @@ sensors themselves are different: those are delivered through the coordinator's
 normal Home Assistant state-event refresh path.
 
 To use indoor CO₂ for a room, select its optional CO₂ sensor and enable **Use
-CO₂ for this room**. The room's CO₂ entity is then shown in ppm and contributes
-to recommendations when it reaches the configured global threshold. Clear the
+CO₂ for this room**. The room's CO₂ entity is then shown in ppm and, when it
+reaches the configured global threshold, the room's **air-quality
+recommendation** advises ventilating (see below). Clear the
 sensor selector to remove the source; VentWise keeps the room's derived CO₂
 entity but clears its source binding. It then reports the entity as unconfigured
 until a new source is selected, without deleting the original Home Assistant
 sensor. The same rule applies to optional humidity and window-contact entities.
 
+## Air-quality recommendations
+
+Besides the comfort recommendation, each room has an **Air quality -
+Recommendation** and **Air quality - Reason**. They do not depend on whether
+outside is more comfortable; they answer whether the room needs fresh air:
+
+- **CO₂** reaches the threshold (default 1000 ppm), when the room's CO₂ is
+  enabled. The need ends below 90 % of the threshold.
+- **High humidity**: indoor relative humidity is at least 65 % *and* the outside
+  air holds clearly less moisture (at least 1 g/m³ less). It ends below 60 %.
+- **Rapid humidity rise**: the indoor absolute
+  humidity rose by at least 2 g/m³ within 15 minutes and relative humidity is at
+  least 55 %, while the outside air is drier. It ends below 55 %.
+
+The advice is `ventilate` (briefly) or `none`. It never advises opening while
+the weather is unsafe or the safety evidence is missing. While the window is
+open and a need persists, the comfort recommendation does not ask to close it,
+for at most 30 minutes from when it was opened. The room's notifications
+for this section are separate from the comfort ones. The global recommendation
+shows the most urgent advice across both sections.
+
 ## Everyday Use
 
 VentWise exposes its recommendation and supporting measurements through Home
 Assistant entities. Check the recommendation before opening or closing a
-window. A recommendation can be delayed by the configured stability period,
-quiet hours, cooldown, missing data, or a disabled room.
+window. A notification can be delayed by the configured stability period, quiet hours
+or cooldown; the recommendation entity itself is not delayed by them. Missing or
+stale data, an unknown window state, or a disabled room can leave the
+recommendation at `none`; the **Data health** entity explains why.
 
 Each room device also includes the shared outdoor context. Alongside the
 measured temperature and humidity, VentWise exposes calculated absolute
@@ -126,9 +153,14 @@ can recommend **brief ventilation** instead of leaving a window open. In that
 case, air the room for about 10 minutes, close the window, and check the sensor
 again. The duration is a conservative reminder rather than a calculation of
 your home's heat-transfer rate; VentWise does not control or verify the window.
-Its comfort score also treats temperatures below 18 °C and above 26 °C as
-health-relevant conditions, even if a personal comfort target is outside that
-range.
+Ventilation is not recommended just to cool or warm a room when the outdoor air
+would push it past your comfort target to the other side (for example, very
+cold air for a room that is only a little too warm). It is still recommended
+when humidity is the real reason.
+When you open a window after a brief-ventilation recommendation, VentWise
+notices (from your window contacts) and starts a timer; when the ten minutes are
+over and the window is still open it tells you to close it. The automatic
+comfort target is kept between 18 °C and 26 °C.
 
 Use **Configure** on the integration to change settings through separate
 **Comfort settings**, **Notifications**, **Outdoor overrides**, and **Rooms**

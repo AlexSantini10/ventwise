@@ -30,7 +30,7 @@ from .const import (
 )
 
 _LOGGER = logging.getLogger(__name__)
-_CONFIG_ENTRY_VERSION = 7
+_CONFIG_ENTRY_VERSION = 8
 _LEGACY_ROOM_AUTOMATION_KEYS = ("start_entity_id", "stop_entity_id")
 _LEGACY_RUNTIME_KEYS = (
     CONF_RUNTIME_LAST_ACTION_SIGNATURE,
@@ -103,6 +103,7 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         migrated_options.pop(CONF_CO2_ENABLED, None)
         migrated_options.pop(CONF_CO2_ENTITY_ID, None)
     removed_room_automation_count = 0
+    converted_macro_room_count = 0
     if entry.version < 6:
         for container in (migrated_data, migrated_options):
             rooms = container.get(CONF_ROOMS)
@@ -117,7 +118,6 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 migrated_rooms.append(room)
             container[CONF_ROOMS] = migrated_rooms
     if entry.version < 7:
-        converted_macro_room_count = 0
         for container in (migrated_data, migrated_options):
             rooms = container.get(CONF_ROOMS)
             if not isinstance(rooms, list):
@@ -130,18 +130,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     converted_macro_room_count += 1
                 migrated_rooms.append(room)
             container[CONF_ROOMS] = migrated_rooms
-    runtime_state = migrated_options.get(
-        CONF_RUNTIME_STATE, migrated_data.get(CONF_RUNTIME_STATE)
-    )
-    if not isinstance(runtime_state, Mapping):
-        legacy_runtime_state: dict[str, Any] = {}
+    # Runtime memory moved from config-entry options to a dedicated Store.
+    # It is disposable by design: physical state is re-read on startup.
+    for container in (migrated_data, migrated_options):
+        container.pop(CONF_RUNTIME_STATE, None)
         for key in _LEGACY_RUNTIME_KEYS:
-            if key in migrated_data:
-                legacy_runtime_state[key] = migrated_data.pop(key)
-            elif key in migrated_options:
-                legacy_runtime_state[key] = migrated_options.pop(key)
-        if legacy_runtime_state:
-            migrated_options[CONF_RUNTIME_STATE] = legacy_runtime_state
+            container.pop(key, None)
 
     _LOGGER.info(
         "Migrating VentWise config entry %s from version %s to %s",
